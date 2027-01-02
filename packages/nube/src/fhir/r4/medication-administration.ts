@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { choice, dateTime, many, one, oneOf, required, string, uri } from '../fields';
+import { choice, dateTime, listedCode, many, one, required, string, uri } from '../fields';
 import { domainResource } from '../resource';
 import { Annotation, CodeableConcept, Identifier, Period, Quantity, Ratio, Reference } from './datatypes';
 
@@ -32,7 +32,7 @@ export const MedicationAdministration: FhirSchema<MedicationAdministration> = do
   identifier: many(Identifier, "External identifier."),
   instantiates: many(uri, "Instantiates protocol or definition."),
   partOf: many(Reference, "Part of referenced event. Refers to: MedicationAdministration, Procedure."),
-  status: required(one(oneOf("in-progress", "not-done", "on-hold", "completed", "entered-in-error", "stopped", "unknown"), "Will generally be set to show that the administration has been completed.")),
+  status: required(one(listedCode("in-progress", "not-done", "on-hold", "completed", "entered-in-error", "stopped", "unknown"), "Will generally be set to show that the administration has been completed.")),
   statusReason: many(CodeableConcept, "Reason administration not performed."),
   category: one(CodeableConcept, "Type of medication usage."),
   medication: required(choice({ CodeableConcept, Reference }, "What was administered. Refers to: Medication.")),

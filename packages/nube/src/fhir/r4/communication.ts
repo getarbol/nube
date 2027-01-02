@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { canonical, choice, dateTime, many, one, oneOf, required, string, uri } from '../fields';
+import { canonical, choice, dateTime, listedCode, many, one, required, string, uri } from '../fields';
 import { domainResource } from '../resource';
 import { Annotation, Attachment, CodeableConcept, Identifier, Reference } from './datatypes';
 
@@ -23,10 +23,10 @@ export const Communication: FhirSchema<Communication> = domainResource("Communic
   basedOn: many(Reference, "Request fulfilled by this communication."),
   partOf: many(Reference, "Part of this action."),
   inResponseTo: many(Reference, "Reply to. Refers to: Communication."),
-  status: required(one(oneOf("preparation", "in-progress", "not-done", "on-hold", "stopped", "completed", "entered-in-error", "unknown"), "The status of the transmission.")),
+  status: required(one(listedCode("preparation", "in-progress", "not-done", "on-hold", "stopped", "completed", "entered-in-error", "unknown"), "The status of the transmission.")),
   statusReason: one(CodeableConcept, "Reason for current status."),
   category: many(CodeableConcept, "Message category."),
-  priority: one(oneOf("routine", "urgent", "asap", "stat"), "Characterizes how quickly the planned or in progress communication must be addressed."),
+  priority: one(listedCode("routine", "urgent", "asap", "stat"), "Characterizes how quickly the planned or in progress communication must be addressed."),
   medium: many(CodeableConcept, "A channel of communication."),
   subject: one(Reference, "Focus of message. Refers to: Patient, Group."),
   topic: one(CodeableConcept, "Description of the purpose/content."),

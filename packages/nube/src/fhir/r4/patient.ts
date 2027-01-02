@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { boolean, choice, date, dateTime, integer, many, one, oneOf, required } from '../fields';
+import { boolean, choice, date, dateTime, integer, listedCode, many, one, required } from '../fields';
 import { domainResource } from '../resource';
 import { Address, Attachment, CodeableConcept, ContactPoint, HumanName, Identifier, Period, Reference } from './datatypes';
 
@@ -15,7 +15,7 @@ export const PatientContact: FhirSchema<PatientContact> = backbone("PatientConta
   name: one(HumanName, "A name associated with the contact person."),
   telecom: many(ContactPoint, "A contact detail for the person."),
   address: one(Address, "Address for the contact person."),
-  gender: one(oneOf("male", "female", "other", "unknown"), "Administrative Gender - the gender that the contact person is considered to have for administration and record keeping purposes."),
+  gender: one(listedCode("male", "female", "other", "unknown"), "Administrative Gender - the gender that the contact person is considered to have for administration and record keeping purposes."),
   organization: one(Reference, "Organization that is associated with the contact. Refers to: Organization."),
   period: one(Period, "The period during which this contact person or organization is valid to be contacted relating to this patient."),
 }));
@@ -31,7 +31,7 @@ export const PatientCommunication: FhirSchema<PatientCommunication> = backbone("
 export type PatientLink = R4.PatientLink;
 export const PatientLink: FhirSchema<PatientLink> = backbone("PatientLink", "Link to another patient resource that concerns the same actual person.", () => ({
   other: required(one(Reference, "The other patient or related person resource that the link refers to. Refers to: Patient, RelatedPerson.")),
-  type: required(one(oneOf("replaced-by", "replaces", "refer", "seealso"), "The type of link between this patient resource and another patient resource.")),
+  type: required(one(listedCode("replaced-by", "replaces", "refer", "seealso"), "The type of link between this patient resource and another patient resource.")),
 }));
 
 /** Demographics and other administrative information about an individual or animal receiving care or other health-related services. */
@@ -41,7 +41,7 @@ export const Patient: FhirSchema<Patient> = domainResource("Patient", "Demograph
   active: one(boolean, "Whether this patient's record is in active use."),
   name: many(HumanName, "A name associated with the patient."),
   telecom: many(ContactPoint, "A contact detail for the individual."),
-  gender: one(oneOf("male", "female", "other", "unknown"), "Administrative Gender - the gender that the patient is considered to have for administration and record keeping purposes."),
+  gender: one(listedCode("male", "female", "other", "unknown"), "Administrative Gender - the gender that the patient is considered to have for administration and record keeping purposes."),
   birthDate: one(date, "The date of birth for the individual."),
   deceased: choice({ boolean, dateTime }, "Indicates if the individual is deceased or not."),
   address: many(Address, "An address for the individual."),

@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { boolean, canonical, date, dateTime, decimal, many, markdown, one, oneOf, required, string, uri } from '../fields';
+import { boolean, canonical, date, dateTime, decimal, listedCode, many, markdown, one, required, string, uri } from '../fields';
 import { domainResource } from '../resource';
 import { CodeableConcept, ContactDetail, Identifier, Money, Period, Reference, UsageContext } from './datatypes';
 
@@ -19,7 +19,7 @@ export const ChargeItemDefinitionApplicability: FhirSchema<ChargeItemDefinitionA
 /** Components of total line item price. */
 export type ChargeItemDefinitionPropertyGroupPriceComponent = R4.ChargeItemDefinitionPropertyGroupPriceComponent;
 export const ChargeItemDefinitionPropertyGroupPriceComponent: FhirSchema<ChargeItemDefinitionPropertyGroupPriceComponent> = backbone("ChargeItemDefinitionPropertyGroupPriceComponent", "Components of total line item price.", () => ({
-  type: required(one(oneOf("base", "surcharge", "deduction", "discount", "tax", "informational"), "This code identifies the type of the component.")),
+  type: required(one(listedCode("base", "surcharge", "deduction", "discount", "tax", "informational"), "This code identifies the type of the component.")),
   code: one(CodeableConcept, "Code identifying the specific component."),
   factor: one(decimal, "Factor used for calculating this component."),
   amount: one(Money, "Monetary amount associated with this component."),
@@ -42,7 +42,7 @@ export const ChargeItemDefinition: FhirSchema<ChargeItemDefinition> = domainReso
   derivedFromUri: many(uri, "Underlying externally-defined charge item definition."),
   partOf: many(canonical, "A larger definition of which this particular definition is a component or step. Refers to: ChargeItemDefinition."),
   replaces: many(canonical, "Completed or terminated request(s) whose function is taken by this new request. Refers to: ChargeItemDefinition."),
-  status: required(one(oneOf("draft", "active", "retired", "unknown"), "The current state of the ChargeItemDefinition.")),
+  status: required(one(listedCode("draft", "active", "retired", "unknown"), "The current state of the ChargeItemDefinition.")),
   experimental: one(boolean, "For testing purposes, not real usage."),
   date: one(dateTime, "Date last changed."),
   publisher: one(string, "Name of the publisher (organization or individual)."),

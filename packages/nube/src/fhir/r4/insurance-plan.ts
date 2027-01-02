@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { bound, many, one, oneOf, positiveInt, required, string } from '../fields';
+import { bound, listedCode, many, one, positiveInt, required, string } from '../fields';
 import { domainResource } from '../resource';
 import { Address, CodeableConcept, ContactPoint, HumanName, Identifier, Money, Period, Quantity, Reference } from './datatypes';
 
@@ -87,7 +87,7 @@ export const InsurancePlanPlan: FhirSchema<InsurancePlanPlan> = backbone("Insura
 export type InsurancePlan = R4.InsurancePlan;
 export const InsurancePlan: FhirSchema<InsurancePlan> = domainResource("InsurancePlan", "Details of a Health Insurance product/plan provided by an organization.", () => ({
   identifier: many(Identifier, "Business Identifier for Product."),
-  status: one(oneOf("draft", "active", "retired", "unknown"), "The current state of the health insurance product."),
+  status: one(listedCode("draft", "active", "retired", "unknown"), "The current state of the health insurance product."),
   type: many(CodeableConcept, "Kind of product."),
   name: one(string, "Official name."),
   alias: many(string, "Alternate names."),

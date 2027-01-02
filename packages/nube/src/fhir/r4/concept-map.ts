@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { boolean, canonical, choice, code, dateTime, many, markdown, one, oneOf, required, string, uri } from '../fields';
+import { boolean, canonical, choice, code, dateTime, listedCode, many, markdown, one, required, string, uri } from '../fields';
 import { domainResource } from '../resource';
 import { CodeableConcept, ContactDetail, Identifier, UsageContext } from './datatypes';
 
@@ -22,7 +22,7 @@ export type ConceptMapGroupElementTarget = R4.ConceptMapGroupElementTarget;
 export const ConceptMapGroupElementTarget: FhirSchema<ConceptMapGroupElementTarget> = backbone("ConceptMapGroupElementTarget", "Concept in target system for element.", () => ({
   code: one(code, "Code that identifies the target element."),
   display: one(string, "Display for the code."),
-  equivalence: required(one(oneOf("relatedto", "equivalent", "equal", "wider", "subsumes", "narrower", "specializes", "inexact", "unmatched", "disjoint"), "The equivalence between the source and target concepts (counting for the dependencies and products).")),
+  equivalence: required(one(listedCode("relatedto", "equivalent", "equal", "wider", "subsumes", "narrower", "specializes", "inexact", "unmatched", "disjoint"), "The equivalence between the source and target concepts (counting for the dependencies and products).")),
   comment: one(string, "Description of status/issues in mapping."),
   dependsOn: many(ConceptMapGroupElementTargetDependsOn),
   product: many(ConceptMapGroupElementTargetDependsOn, "Other concepts that this mapping also produces."),
@@ -39,7 +39,7 @@ export const ConceptMapGroupElement: FhirSchema<ConceptMapGroupElement> = backbo
 /** What to do when there is no mapping for the source concept. */
 export type ConceptMapGroupUnmapped = R4.ConceptMapGroupUnmapped;
 export const ConceptMapGroupUnmapped: FhirSchema<ConceptMapGroupUnmapped> = backbone("ConceptMapGroupUnmapped", "What to do when there is no mapping for the source concept.", () => ({
-  mode: required(one(oneOf("provided", "fixed", "other-map"), "Defines which action to take if there is no match for the source concept in the target system designated for the group.")),
+  mode: required(one(listedCode("provided", "fixed", "other-map"), "Defines which action to take if there is no match for the source concept in the target system designated for the group.")),
   code: one(code, "Fixed code when mode = fixed."),
   display: one(string, "Display for the code."),
   url: one(canonical, "canonical reference to an additional ConceptMap to use for mapping if the source concept is unmapped. Refers to: ConceptMap."),
@@ -64,7 +64,7 @@ export const ConceptMap: FhirSchema<ConceptMap> = domainResource("ConceptMap", "
   version: one(string, "Business version of the concept map."),
   name: one(string, "Name for this concept map (computer friendly)."),
   title: one(string, "Name for this concept map (human friendly)."),
-  status: required(one(oneOf("draft", "active", "retired", "unknown"), "The status of this concept map.")),
+  status: required(one(listedCode("draft", "active", "retired", "unknown"), "The status of this concept map.")),
   experimental: one(boolean, "For testing purposes, not real usage."),
   date: one(dateTime, "Date last changed."),
   publisher: one(string, "Name of the publisher (organization or individual)."),

@@ -4,14 +4,14 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { many, one, oneOf, positiveInt, required } from '../fields';
+import { listedCode, many, one, positiveInt, required } from '../fields';
 import { domainResource } from '../resource';
 import { CodeableConcept, Coding, Identifier, Period, Quantity, Reference } from './datatypes';
 
 /** List of past encounter statuses. */
 export type EncounterStatusHistory = R4.EncounterStatusHistory;
 export const EncounterStatusHistory: FhirSchema<EncounterStatusHistory> = backbone("EncounterStatusHistory", "List of past encounter statuses.", () => ({
-  status: required(one(oneOf("planned", "arrived", "triaged", "in-progress", "onleave", "finished", "cancelled", "entered-in-error", "unknown"), "planned | arrived | triaged | in-progress | onleave | finished | cancelled +.")),
+  status: required(one(listedCode("planned", "arrived", "triaged", "in-progress", "onleave", "finished", "cancelled", "entered-in-error", "unknown"), "planned | arrived | triaged | in-progress | onleave | finished | cancelled +.")),
   period: required(one(Period, "The time that the episode was in the specified status.")),
 }));
 
@@ -56,7 +56,7 @@ export const EncounterHospitalization: FhirSchema<EncounterHospitalization> = ba
 export type EncounterLocation = R4.EncounterLocation;
 export const EncounterLocation: FhirSchema<EncounterLocation> = backbone("EncounterLocation", "List of locations where the patient has been.", () => ({
   location: required(one(Reference, "Location the encounter takes place. Refers to: Location.")),
-  status: one(oneOf("planned", "active", "reserved", "completed"), "The status of the participants' presence at the specified location during the period specified."),
+  status: one(listedCode("planned", "active", "reserved", "completed"), "The status of the participants' presence at the specified location during the period specified."),
   physicalType: one(CodeableConcept, "The physical type of the location (usually the level in the location hierachy - bed room ward etc.)."),
   period: one(Period, "Time period during which the patient was present at the location."),
 }));
@@ -65,7 +65,7 @@ export const EncounterLocation: FhirSchema<EncounterLocation> = backbone("Encoun
 export type Encounter = R4.Encounter;
 export const Encounter: FhirSchema<Encounter> = domainResource("Encounter", "An interaction between a patient and healthcare provider(s) for the purpose of providing healthcare service(s) or assessing the health status of a patient.", () => ({
   identifier: many(Identifier, "Identifier(s) by which this encounter is known."),
-  status: required(one(oneOf("planned", "arrived", "triaged", "in-progress", "onleave", "finished", "cancelled", "entered-in-error", "unknown"), "planned | arrived | triaged | in-progress | onleave | finished | cancelled +.")),
+  status: required(one(listedCode("planned", "arrived", "triaged", "in-progress", "onleave", "finished", "cancelled", "entered-in-error", "unknown"), "planned | arrived | triaged | in-progress | onleave | finished | cancelled +.")),
   statusHistory: many(EncounterStatusHistory),
   class: required(one(Coding, "Classification of patient encounter.")),
   classHistory: many(EncounterClassHistory),

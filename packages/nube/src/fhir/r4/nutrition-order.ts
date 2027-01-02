@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { canonical, choice, dateTime, many, one, oneOf, required, string, uri } from '../fields';
+import { canonical, choice, dateTime, listedCode, many, one, required, string, uri } from '../fields';
 import { domainResource } from '../resource';
 import { Annotation, CodeableConcept, Identifier, Quantity, Ratio, Reference, Timing } from './datatypes';
 
@@ -72,8 +72,8 @@ export const NutritionOrder: FhirSchema<NutritionOrder> = domainResource("Nutrit
   instantiatesCanonical: many(canonical, "Instantiates FHIR protocol or definition. Refers to: ActivityDefinition, PlanDefinition."),
   instantiatesUri: many(uri, "Instantiates external protocol or definition."),
   instantiates: many(uri, "Instantiates protocol or definition."),
-  status: required(one(oneOf("draft", "active", "on-hold", "revoked", "completed", "entered-in-error", "unknown"), "The workflow status of the nutrition order/request.")),
-  intent: required(one(oneOf("proposal", "plan", "directive", "order", "original-order", "reflex-order", "filler-order", "instance-order", "option"), "Indicates the level of authority/intentionality associated with the NutrionOrder and where the request fits into the workflow chain.")),
+  status: required(one(listedCode("draft", "active", "on-hold", "revoked", "completed", "entered-in-error", "unknown"), "The workflow status of the nutrition order/request.")),
+  intent: required(one(listedCode("proposal", "plan", "directive", "order", "original-order", "reflex-order", "filler-order", "instance-order", "option"), "Indicates the level of authority/intentionality associated with the NutrionOrder and where the request fits into the workflow chain.")),
   patient: required(one(Reference, "The person who requires the diet, formula or nutritional supplement. Refers to: Patient.")),
   encounter: one(Reference, "The encounter associated with this nutrition order. Refers to: Encounter."),
   dateTime: required(one(dateTime, "Date and time the nutrition order was requested.")),

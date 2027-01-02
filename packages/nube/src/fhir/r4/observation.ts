@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { boolean, choice, dateTime, instant, integer, many, one, oneOf, required, string, time } from '../fields';
+import { boolean, choice, dateTime, instant, integer, listedCode, many, one, required, string, time } from '../fields';
 import { domainResource } from '../resource';
 import { Annotation, CodeableConcept, Identifier, Period, Quantity, Range, Ratio, Reference, SampledData, Timing } from './datatypes';
 
@@ -35,7 +35,7 @@ export const Observation: FhirSchema<Observation> = domainResource("Observation"
   identifier: many(Identifier, "Business Identifier for observation."),
   basedOn: many(Reference, "Fulfills plan, proposal or order. Refers to: CarePlan, DeviceRequest, ImmunizationRecommendation, MedicationRequest, NutritionOrder, ServiceRequest."),
   partOf: many(Reference, "Part of referenced event. Refers to: MedicationAdministration, MedicationDispense, MedicationStatement, Procedure, Immunization, ImagingStudy."),
-  status: required(one(oneOf("registered", "preliminary", "final", "amended", "corrected", "cancelled", "entered-in-error", "unknown"), "The status of the result value.")),
+  status: required(one(listedCode("registered", "preliminary", "final", "amended", "corrected", "cancelled", "entered-in-error", "unknown"), "The status of the result value.")),
   category: many(CodeableConcept, "Classification of type of observation."),
   code: required(one(CodeableConcept, "Type of observation (code / type).")),
   subject: one(Reference, "Who and/or what the observation is about. Refers to: Patient, Group, Device, Location."),

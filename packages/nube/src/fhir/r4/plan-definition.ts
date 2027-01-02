@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { boolean, canonical, choice, date, dateTime, id, itself, many, markdown, one, oneOf, required, string, uri } from '../fields';
+import { boolean, canonical, choice, date, dateTime, id, itself, listedCode, many, markdown, one, required, string, uri } from '../fields';
 import { domainResource } from '../resource';
 import { CodeableConcept, ContactDetail, DataRequirement, Expression, Identifier, Period, Quantity, Range, Reference, RelatedArtifact, Timing, TriggerDefinition, UsageContext } from './datatypes';
 
@@ -31,7 +31,7 @@ export const PlanDefinitionGoal: FhirSchema<PlanDefinitionGoal> = backbone("Plan
 /** Whether or not the action is applicable. */
 export type PlanDefinitionActionCondition = R4.PlanDefinitionActionCondition;
 export const PlanDefinitionActionCondition: FhirSchema<PlanDefinitionActionCondition> = backbone("PlanDefinitionActionCondition", "Whether or not the action is applicable.", () => ({
-  kind: required(one(oneOf("applicability", "start", "stop"), "The kind of condition.")),
+  kind: required(one(listedCode("applicability", "start", "stop"), "The kind of condition.")),
   expression: one(Expression, "Boolean-valued expression."),
 }));
 
@@ -39,14 +39,14 @@ export const PlanDefinitionActionCondition: FhirSchema<PlanDefinitionActionCondi
 export type PlanDefinitionActionRelatedAction = R4.PlanDefinitionActionRelatedAction;
 export const PlanDefinitionActionRelatedAction: FhirSchema<PlanDefinitionActionRelatedAction> = backbone("PlanDefinitionActionRelatedAction", "Relationship to another action.", () => ({
   actionId: required(one(id, "What action is this related to.")),
-  relationship: required(one(oneOf("before-start", "before", "before-end", "concurrent-with-start", "concurrent", "concurrent-with-end", "after-start", "after", "after-end"), "The relationship of this action to the related action.")),
+  relationship: required(one(listedCode("before-start", "before", "before-end", "concurrent-with-start", "concurrent", "concurrent-with-end", "after-start", "after", "after-end"), "The relationship of this action to the related action.")),
   offset: choice({ Duration: Quantity, Range }, "Time offset for the relationship."),
 }));
 
 /** Who should participate in the action. */
 export type PlanDefinitionActionParticipant = R4.PlanDefinitionActionParticipant;
 export const PlanDefinitionActionParticipant: FhirSchema<PlanDefinitionActionParticipant> = backbone("PlanDefinitionActionParticipant", "Who should participate in the action.", () => ({
-  type: required(one(oneOf("patient", "practitioner", "related-person", "device"), "The type of participant in the action.")),
+  type: required(one(listedCode("patient", "practitioner", "related-person", "device"), "The type of participant in the action.")),
   role: one(CodeableConcept, "E.g. Nurse, Surgeon, Parent."),
 }));
 
@@ -64,7 +64,7 @@ export const PlanDefinitionAction: FhirSchema<PlanDefinitionAction> = backbone("
   title: one(string, "User-visible title."),
   description: one(string, "Brief description of the action."),
   textEquivalent: one(string, "Static text equivalent of the action, used if the dynamic aspects cannot be interpreted by the receiving system."),
-  priority: one(oneOf("routine", "urgent", "asap", "stat"), "Indicates how quickly the action should be addressed with respect to other actions."),
+  priority: one(listedCode("routine", "urgent", "asap", "stat"), "Indicates how quickly the action should be addressed with respect to other actions."),
   code: many(CodeableConcept, "Code representing the meaning of the action or sub-actions."),
   reason: many(CodeableConcept, "Why the action should be performed."),
   documentation: many(RelatedArtifact, "Supporting documentation for the intended performer of the action."),
@@ -78,11 +78,11 @@ export const PlanDefinitionAction: FhirSchema<PlanDefinitionAction> = backbone("
   timing: choice({ dateTime, Age: Quantity, Period, Duration: Quantity, Range, Timing }, "When the action should take place."),
   participant: many(PlanDefinitionActionParticipant),
   type: one(CodeableConcept, "The type of action to perform (create, update, remove)."),
-  groupingBehavior: one(oneOf("visual-group", "logical-group", "sentence-group"), "Defines the grouping behavior for the action and its children."),
-  selectionBehavior: one(oneOf("any", "all", "all-or-none", "exactly-one", "at-most-one", "one-or-more"), "Defines the selection behavior for the action and its children."),
-  requiredBehavior: one(oneOf("must", "could", "must-unless-documented"), "Defines the required behavior for the action."),
-  precheckBehavior: one(oneOf("yes", "no"), "Defines whether the action should usually be preselected."),
-  cardinalityBehavior: one(oneOf("single", "multiple"), "Defines whether the action can be selected multiple times."),
+  groupingBehavior: one(listedCode("visual-group", "logical-group", "sentence-group"), "Defines the grouping behavior for the action and its children."),
+  selectionBehavior: one(listedCode("any", "all", "all-or-none", "exactly-one", "at-most-one", "one-or-more"), "Defines the selection behavior for the action and its children."),
+  requiredBehavior: one(listedCode("must", "could", "must-unless-documented"), "Defines the required behavior for the action."),
+  precheckBehavior: one(listedCode("yes", "no"), "Defines whether the action should usually be preselected."),
+  cardinalityBehavior: one(listedCode("single", "multiple"), "Defines whether the action can be selected multiple times."),
   definition: choice({ canonical, uri }, "Description of the activity to be performed. Refers to: ActivityDefinition, PlanDefinition, Questionnaire."),
   transform: one(canonical, "Transform to apply the template. Refers to: StructureMap."),
   dynamicValue: many(PlanDefinitionActionDynamicValue),
@@ -99,7 +99,7 @@ export const PlanDefinition: FhirSchema<PlanDefinition> = domainResource("PlanDe
   title: one(string, "Name for this plan definition (human friendly)."),
   subtitle: one(string, "Subordinate title of the plan definition."),
   type: one(CodeableConcept, "A high-level category for the plan definition that distinguishes the kinds of systems that would be interested in the plan definition."),
-  status: required(one(oneOf("draft", "active", "retired", "unknown"), "The status of this plan definition.")),
+  status: required(one(listedCode("draft", "active", "retired", "unknown"), "The status of this plan definition.")),
   experimental: one(boolean, "For testing purposes, not real usage."),
   subject: choice({ CodeableConcept, Reference }, "Type of individual the plan definition is focused on. Refers to: Group."),
   date: one(dateTime, "Date last changed."),

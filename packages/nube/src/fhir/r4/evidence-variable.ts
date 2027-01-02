@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { boolean, canonical, choice, date, dateTime, many, markdown, one, oneOf, required, string, uri } from '../fields';
+import { boolean, canonical, choice, date, dateTime, listedCode, many, markdown, one, required, string, uri } from '../fields';
 import { domainResource } from '../resource';
 import { Annotation, CodeableConcept, ContactDetail, DataRequirement, Expression, Identifier, Period, Quantity, Reference, RelatedArtifact, Timing, TriggerDefinition, UsageContext } from './datatypes';
 
@@ -17,7 +17,7 @@ export const EvidenceVariableCharacteristic: FhirSchema<EvidenceVariableCharacte
   exclude: one(boolean, "Whether the characteristic includes or excludes members."),
   participantEffective: choice({ dateTime, Period, Duration: Quantity, Timing }, "What time period do participants cover."),
   timeFromStart: one(Quantity, "Observation time from study start."),
-  groupMeasure: one(oneOf("mean", "median", "mean-of-mean", "mean-of-median", "median-of-mean", "median-of-median"), "Indicates how elements are aggregated within the study effective period."),
+  groupMeasure: one(listedCode("mean", "median", "mean-of-mean", "mean-of-median", "median-of-mean", "median-of-median"), "Indicates how elements are aggregated within the study effective period."),
 }));
 
 /** The EvidenceVariable resource describes a "PICO" element that knowledge (evidence, assertion, recommendation) is about. */
@@ -30,7 +30,7 @@ export const EvidenceVariable: FhirSchema<EvidenceVariable> = domainResource("Ev
   title: one(string, "Name for this evidence variable (human friendly)."),
   shortTitle: one(string, "Title for use in informal contexts."),
   subtitle: one(string, "Subordinate title of the EvidenceVariable."),
-  status: required(one(oneOf("draft", "active", "retired", "unknown"), "The status of this evidence variable.")),
+  status: required(one(listedCode("draft", "active", "retired", "unknown"), "The status of this evidence variable.")),
   date: one(dateTime, "Date last changed."),
   publisher: one(string, "Name of the publisher (organization or individual)."),
   contact: many(ContactDetail, "Contact details for the publisher."),
@@ -48,7 +48,7 @@ export const EvidenceVariable: FhirSchema<EvidenceVariable> = domainResource("Ev
   reviewer: many(ContactDetail, "Who reviewed the content."),
   endorser: many(ContactDetail, "Who endorsed the content."),
   relatedArtifact: many(RelatedArtifact, "Additional documentation, citations, etc."),
-  type: one(oneOf("dichotomous", "continuous", "descriptive"), "The type of evidence element, a population, an exposure, or an outcome."),
+  type: one(listedCode("dichotomous", "continuous", "descriptive"), "The type of evidence element, a population, an exposure, or an outcome."),
   characteristic: required(many(EvidenceVariableCharacteristic)),
 }));
 

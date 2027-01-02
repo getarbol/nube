@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { choice, dateTime, many, one, oneOf, string } from '../fields';
+import { choice, dateTime, listedCode, many, one, string } from '../fields';
 import { domainResource } from '../resource';
 import { Annotation, CodeableConcept, Identifier, Period, Quantity, Reference } from './datatypes';
 
@@ -45,7 +45,7 @@ export type Specimen = R4.Specimen;
 export const Specimen: FhirSchema<Specimen> = domainResource("Specimen", "A sample to be used for analysis.", () => ({
   identifier: many(Identifier, "External Identifier."),
   accessionIdentifier: one(Identifier, "Identifier assigned by the lab."),
-  status: one(oneOf("available", "unavailable", "unsatisfactory", "entered-in-error"), "The availability of the specimen."),
+  status: one(listedCode("available", "unavailable", "unsatisfactory", "entered-in-error"), "The availability of the specimen."),
   type: one(CodeableConcept, "Kind of material that forms the specimen."),
   subject: one(Reference, "Where the specimen came from. Refers to: Patient, Group, Device, Substance, Location."),
   receivedTime: one(dateTime, "The time when specimen was received for processing."),

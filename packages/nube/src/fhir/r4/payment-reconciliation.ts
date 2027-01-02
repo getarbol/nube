@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { date, dateTime, many, one, oneOf, required, string } from '../fields';
+import { date, dateTime, listedCode, many, one, required, string } from '../fields';
 import { domainResource } from '../resource';
 import { CodeableConcept, Identifier, Money, Period, Reference } from './datatypes';
 
@@ -26,7 +26,7 @@ export const PaymentReconciliationDetail: FhirSchema<PaymentReconciliationDetail
 /** Note concerning processing. */
 export type PaymentReconciliationProcessNote = R4.PaymentReconciliationProcessNote;
 export const PaymentReconciliationProcessNote: FhirSchema<PaymentReconciliationProcessNote> = backbone("PaymentReconciliationProcessNote", "Note concerning processing.", () => ({
-  type: one(oneOf("display", "print", "printoper"), "The business purpose of the note text."),
+  type: one(listedCode("display", "print", "printoper"), "The business purpose of the note text."),
   text: one(string, "Note explanatory text."),
 }));
 
@@ -34,13 +34,13 @@ export const PaymentReconciliationProcessNote: FhirSchema<PaymentReconciliationP
 export type PaymentReconciliation = R4.PaymentReconciliation;
 export const PaymentReconciliation: FhirSchema<PaymentReconciliation> = domainResource("PaymentReconciliation", "This resource provides the details including amount of a payment and allocates the payment items being paid.", () => ({
   identifier: many(Identifier, "Business Identifier for a payment reconciliation."),
-  status: required(one(oneOf("active", "cancelled", "draft", "entered-in-error"), "The status of the resource instance.")),
+  status: required(one(listedCode("active", "cancelled", "draft", "entered-in-error"), "The status of the resource instance.")),
   period: one(Period, "Period covered."),
   created: required(one(dateTime, "Creation date.")),
   paymentIssuer: one(Reference, "Party generating payment. Refers to: Organization."),
   request: one(Reference, "Reference to requesting resource. Refers to: Task."),
   requestor: one(Reference, "Responsible practitioner. Refers to: Practitioner, PractitionerRole, Organization."),
-  outcome: one(oneOf("queued", "complete", "error", "partial"), "The outcome of a request for a reconciliation."),
+  outcome: one(listedCode("queued", "complete", "error", "partial"), "The outcome of a request for a reconciliation."),
   disposition: one(string, "Disposition message."),
   paymentDate: required(one(date, "When payment issued.")),
   paymentAmount: required(one(Money, "Total amount of Payment.")),

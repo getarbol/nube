@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { boolean, choice, date, dateTime, many, one, oneOf, positiveInt, required, string, uri } from '../fields';
+import { boolean, choice, date, dateTime, listedCode, many, one, positiveInt, required, string, uri } from '../fields';
 import { domainResource } from '../resource';
 import { Annotation, CodeableConcept, Identifier, Quantity, Reference } from './datatypes';
 
@@ -46,7 +46,7 @@ export const ImmunizationProtocolApplied: FhirSchema<ImmunizationProtocolApplied
 export type Immunization = R4.Immunization;
 export const Immunization: FhirSchema<Immunization> = domainResource("Immunization", "Describes the event of a patient being administered a vaccine or a record of an immunization as reported by a patient, a clinician or another party.", () => ({
   identifier: many(Identifier, "Business identifier."),
-  status: required(one(oneOf("completed", "entered-in-error", "not-done"), "Indicates the current status of the immunization event.")),
+  status: required(one(listedCode("completed", "entered-in-error", "not-done"), "Indicates the current status of the immunization event.")),
   statusReason: one(CodeableConcept, "Reason not done."),
   vaccineCode: required(one(CodeableConcept, "Vaccine product administered.")),
   patient: required(one(Reference, "Who was immunized. Refers to: Patient.")),

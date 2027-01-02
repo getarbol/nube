@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { base64Binary, dateTime, many, one, oneOf, required, string, uri } from '../fields';
+import { base64Binary, dateTime, listedCode, many, one, required, string, uri } from '../fields';
 import { domainResource } from '../resource';
 import { Annotation, CodeableConcept, ContactPoint, Identifier, Quantity, Reference } from './datatypes';
 
@@ -16,14 +16,14 @@ export const DeviceUdiCarrier: FhirSchema<DeviceUdiCarrier> = backbone("DeviceUd
   jurisdiction: one(uri, "Regional UDI authority."),
   carrierAIDC: one(base64Binary, "UDI Machine Readable Barcode String."),
   carrierHRF: one(string, "UDI Human Readable Barcode String."),
-  entryType: one(oneOf("barcode", "rfid", "manual", "card", "self-reported", "unknown"), "A coded entry to indicate how the data was entered."),
+  entryType: one(listedCode("barcode", "rfid", "manual", "card", "self-reported", "unknown"), "A coded entry to indicate how the data was entered."),
 }));
 
 /** The name of the device as given by the manufacturer. */
 export type DeviceDeviceName = R4.DeviceDeviceName;
 export const DeviceDeviceName: FhirSchema<DeviceDeviceName> = backbone("DeviceDeviceName", "The name of the device as given by the manufacturer.", () => ({
   name: required(one(string, "The name of the device.")),
-  type: required(one(oneOf("udi-label-name", "user-friendly-name", "patient-reported-name", "manufacturer-name", "model-name", "other"), "The type of deviceName.")),
+  type: required(one(listedCode("udi-label-name", "user-friendly-name", "patient-reported-name", "manufacturer-name", "model-name", "other"), "The type of deviceName.")),
 }));
 
 /** The capabilities supported on a device, the standards to which the device conforms for a particular purpose, and used for the communication. */
@@ -55,7 +55,7 @@ export const Device: FhirSchema<Device> = domainResource("Device", "A type of a 
   identifier: many(Identifier, "Instance identifier."),
   definition: one(Reference, "The reference to the definition for the device. Refers to: DeviceDefinition."),
   udiCarrier: many(DeviceUdiCarrier),
-  status: one(oneOf("active", "inactive", "entered-in-error", "unknown"), "Status of the Device availability."),
+  status: one(listedCode("active", "inactive", "entered-in-error", "unknown"), "Status of the Device availability."),
   statusReason: many(CodeableConcept, "Reason for the dtatus of the Device availability."),
   distinctIdentifier: one(string, "The distinct identification string."),
   manufacturer: one(string, "Name of device manufacturer."),

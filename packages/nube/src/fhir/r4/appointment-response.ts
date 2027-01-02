@@ -3,7 +3,7 @@
 import type * as R4 from 'fhir/r4';
 
 import type { FhirSchema } from '../fhir-object';
-import { instant, many, one, oneOf, required, string } from '../fields';
+import { instant, listedCode, many, one, required, string } from '../fields';
 import { domainResource } from '../resource';
 import { CodeableConcept, Identifier, Reference } from './datatypes';
 
@@ -16,7 +16,7 @@ export const AppointmentResponse: FhirSchema<AppointmentResponse> = domainResour
   end: one(instant, "Time from appointment, or requested new end time."),
   participantType: many(CodeableConcept, "Role of participant in the appointment."),
   actor: one(Reference, "Person, Location, HealthcareService, or Device. Refers to: Patient, Practitioner, PractitionerRole, RelatedPerson, Device, HealthcareService, Location."),
-  participantStatus: required(one(oneOf("accepted", "declined", "tentative", "needs-action"), "Participation status of the participant.")),
+  participantStatus: required(one(listedCode("accepted", "declined", "tentative", "needs-action"), "Participation status of the participant.")),
   comment: one(string, "Additional comments."),
 }));
 

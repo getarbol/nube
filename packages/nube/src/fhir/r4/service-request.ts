@@ -3,7 +3,7 @@
 import type * as R4 from 'fhir/r4';
 
 import type { FhirSchema } from '../fhir-object';
-import { boolean, canonical, choice, dateTime, many, one, oneOf, required, string, uri } from '../fields';
+import { boolean, canonical, choice, dateTime, listedCode, many, one, required, string, uri } from '../fields';
 import { domainResource } from '../resource';
 import { Annotation, CodeableConcept, Identifier, Period, Quantity, Range, Ratio, Reference, Timing } from './datatypes';
 
@@ -16,10 +16,10 @@ export const ServiceRequest: FhirSchema<ServiceRequest> = domainResource("Servic
   basedOn: many(Reference, "What request fulfills. Refers to: CarePlan, ServiceRequest, MedicationRequest."),
   replaces: many(Reference, "What request replaces. Refers to: ServiceRequest."),
   requisition: one(Identifier, "Composite Request ID."),
-  status: required(one(oneOf("draft", "active", "on-hold", "revoked", "completed", "entered-in-error", "unknown"), "The status of the order.")),
-  intent: required(one(oneOf("proposal", "plan", "directive", "order", "original-order", "reflex-order", "filler-order", "instance-order", "option"), "Whether the request is a proposal, plan, an original order or a reflex order.")),
+  status: required(one(listedCode("draft", "active", "on-hold", "revoked", "completed", "entered-in-error", "unknown"), "The status of the order.")),
+  intent: required(one(listedCode("proposal", "plan", "directive", "order", "original-order", "reflex-order", "filler-order", "instance-order", "option"), "Whether the request is a proposal, plan, an original order or a reflex order.")),
   category: many(CodeableConcept, "Classification of service."),
-  priority: one(oneOf("routine", "urgent", "asap", "stat"), "Indicates how quickly the ServiceRequest should be addressed with respect to other requests."),
+  priority: one(listedCode("routine", "urgent", "asap", "stat"), "Indicates how quickly the ServiceRequest should be addressed with respect to other requests."),
   doNotPerform: one(boolean, "True if service/procedure should not be performed."),
   code: one(CodeableConcept, "What is being requested/ordered."),
   orderDetail: many(CodeableConcept, "Additional order information."),

@@ -84,7 +84,7 @@ export const unsignedInt = Type.Integer({ minimum: 0, maximum: LARGEST });
 export const positiveInt = Type.Integer({ minimum: 1, maximum: LARGEST });
 
 /** One of the codes of a list that FHIR closes. */
-export const oneOf = (...codes: string[]): TSchema => Type.Enum(codes);
+export const listedCode = (...codes: string[]): TSchema => Type.Enum(codes);
 
 /** The type being declared, or one it is inside of, by its name: how a type holds others of its own. */
 export const itself = (name: string): TSchema => Type.Ref(name);

@@ -3,7 +3,7 @@
 import type * as R4 from 'fhir/r4';
 
 import type { FhirSchema } from '../fhir-object';
-import { code, many, one, oneOf, required, string, url } from '../fields';
+import { code, listedCode, many, one, required, string, url } from '../fields';
 import { domainResource } from '../resource';
 import { CodeableConcept, Coding, ContactPoint, Identifier, Period, Reference } from './datatypes';
 
@@ -11,7 +11,7 @@ import { CodeableConcept, Coding, ContactPoint, Identifier, Period, Reference } 
 export type Endpoint = R4.Endpoint;
 export const Endpoint: FhirSchema<Endpoint> = domainResource("Endpoint", "The technical details of an endpoint that can be used for electronic services, such as for web services providing XDS.b or a REST endpoint for another FHIR server.", () => ({
   identifier: many(Identifier, "Identifies this endpoint across multiple systems."),
-  status: required(one(oneOf("active", "suspended", "error", "off", "entered-in-error", "test"), "active | suspended | error | off | test.")),
+  status: required(one(listedCode("active", "suspended", "error", "off", "entered-in-error", "test"), "active | suspended | error | off | test.")),
   connectionType: required(one(Coding, "Protocol/Profile/Standard to be used with this endpoint connection.")),
   name: one(string, "A name that this endpoint can be identified by."),
   managingOrganization: one(Reference, "Organization that manages this endpoint (might not be the organization that exposes the endpoint). Refers to: Organization."),

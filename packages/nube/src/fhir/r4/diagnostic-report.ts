@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { choice, dateTime, instant, many, one, oneOf, required, string } from '../fields';
+import { choice, dateTime, instant, listedCode, many, one, required, string } from '../fields';
 import { domainResource } from '../resource';
 import { Attachment, CodeableConcept, Identifier, Period, Reference } from './datatypes';
 
@@ -20,7 +20,7 @@ export type DiagnosticReport = R4.DiagnosticReport;
 export const DiagnosticReport: FhirSchema<DiagnosticReport> = domainResource("DiagnosticReport", "The findings and interpretation of diagnostic tests performed on patients, groups of patients, devices, and locations, and/or specimens derived from these.", () => ({
   identifier: many(Identifier, "Business identifier for report."),
   basedOn: many(Reference, "What was requested. Refers to: CarePlan, ImmunizationRecommendation, MedicationRequest, NutritionOrder, ServiceRequest."),
-  status: required(one(oneOf("registered", "partial", "preliminary", "final", "amended", "corrected", "appended", "cancelled", "entered-in-error", "unknown"), "The status of the diagnostic report.")),
+  status: required(one(listedCode("registered", "partial", "preliminary", "final", "amended", "corrected", "appended", "cancelled", "entered-in-error", "unknown"), "The status of the diagnostic report.")),
   category: many(CodeableConcept, "Service category."),
   code: required(one(CodeableConcept, "Name/Code for this diagnostic report.")),
   subject: one(Reference, "The subject of the report - usually, but not always, the patient. Refers to: Patient, Group, Device, Location."),

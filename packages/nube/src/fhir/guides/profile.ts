@@ -4,7 +4,7 @@ import type { FhirResource } from 'fhir/r4';
 import type { GuideNote, Written } from '../../core/schemas/writer';
 import type { FhirSchema } from '../fhir-object';
 import type { ResourceType } from '../resource';
-import { agreement, DISAGREES, sliceFor } from './agreement';
+import { agreement, DISAGREES, findSlice } from './agreement';
 import { findResourceDateIssues } from './dates';
 import { fixedList, fixedValue, withFixed, withNames } from './fixed';
 import { findSchemaIssues, leftOut, missing, refused } from './issues';
@@ -187,7 +187,7 @@ const writeValues = (rule: ElementRule, said: readonly unknown[], path: string):
   const kept: WrittenValue[] = [];
   for (const [index, one] of said.entries()) {
     const free = slices.filter(([kind, { max = Infinity }]) => countKind(kept, kind) < max);
-    const [kind = '', slice] = sliceFor(free, one) ?? [];
+    const [kind = '', slice] = findSlice(free, one) ?? [];
     const place = `${path}/${index}`;
     const isRefused = !slice && slices.length > 0 && rule.closed;
     const written = isRefused

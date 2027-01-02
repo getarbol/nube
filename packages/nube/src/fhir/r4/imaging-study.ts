@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { dateTime, id, many, one, oneOf, required, string, unsignedInt } from '../fields';
+import { dateTime, id, listedCode, many, one, required, string, unsignedInt } from '../fields';
 import { domainResource } from '../resource';
 import { Annotation, CodeableConcept, Coding, Identifier, Reference } from './datatypes';
 
@@ -45,7 +45,7 @@ export const ImagingStudySeries: FhirSchema<ImagingStudySeries> = backbone("Imag
 export type ImagingStudy = R4.ImagingStudy;
 export const ImagingStudy: FhirSchema<ImagingStudy> = domainResource("ImagingStudy", "Representation of the content produced in a DICOM imaging study.", () => ({
   identifier: many(Identifier, "Identifiers for the whole study."),
-  status: required(one(oneOf("registered", "available", "cancelled", "entered-in-error", "unknown"), "The current state of the ImagingStudy.")),
+  status: required(one(listedCode("registered", "available", "cancelled", "entered-in-error", "unknown"), "The current state of the ImagingStudy.")),
   modality: many(Coding, "All series modality if actual acquisition modalities."),
   subject: required(one(Reference, "Who or what is the subject of the study. Refers to: Patient, Device, Group.")),
   encounter: one(Reference, "Encounter with which this imaging study is associated. Refers to: Encounter."),

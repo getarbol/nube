@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { bound, choice, dateTime, many, one, oneOf, required, string } from '../fields';
+import { bound, choice, dateTime, listedCode, many, one, required, string } from '../fields';
 import { domainResource } from '../resource';
 import { Annotation, CodeableConcept, Identifier, Period, Quantity, Range, Reference } from './datatypes';
 
@@ -15,7 +15,7 @@ export const AllergyIntoleranceReaction: FhirSchema<AllergyIntoleranceReaction> 
   manifestation: required(many(CodeableConcept, "Clinical symptoms/signs associated with the Event.")),
   description: one(string, "Description of the event as a whole."),
   onset: one(dateTime, "Date(/time) when manifestations showed."),
-  severity: one(oneOf("mild", "moderate", "severe"), "Clinical assessment of the severity of the reaction event as a whole, potentially considering multiple different manifestations."),
+  severity: one(listedCode("mild", "moderate", "severe"), "Clinical assessment of the severity of the reaction event as a whole, potentially considering multiple different manifestations."),
   exposureRoute: one(CodeableConcept, "How the subject was exposed to the substance."),
   note: many(Annotation, "Text about event not captured in other fields."),
 }));
@@ -26,9 +26,9 @@ export const AllergyIntolerance: FhirSchema<AllergyIntolerance> = domainResource
   identifier: many(Identifier, "External ids for this item."),
   clinicalStatus: one(bound(CodeableConcept, { "http://terminology.hl7.org/CodeSystem/allergyintolerance-clinical": ["active", "inactive", "resolved"] }), "The clinical status of the allergy or intolerance."),
   verificationStatus: one(bound(CodeableConcept, { "http://terminology.hl7.org/CodeSystem/allergyintolerance-verification": ["unconfirmed", "confirmed", "refuted", "entered-in-error"] }), "Assertion about certainty associated with the propensity, or potential risk, of a reaction to the identified substance (including pharmaceutical product)."),
-  type: one(oneOf("allergy", "intolerance"), "Identification of the underlying physiological mechanism for the reaction risk."),
-  category: many(oneOf("food", "medication", "environment", "biologic"), "Category of the identified substance."),
-  criticality: one(oneOf("low", "high", "unable-to-assess"), "Estimate of the potential clinical harm, or seriousness, of the reaction to the identified substance."),
+  type: one(listedCode("allergy", "intolerance"), "Identification of the underlying physiological mechanism for the reaction risk."),
+  category: many(listedCode("food", "medication", "environment", "biologic"), "Category of the identified substance."),
+  criticality: one(listedCode("low", "high", "unable-to-assess"), "Estimate of the potential clinical harm, or seriousness, of the reaction to the identified substance."),
   code: one(CodeableConcept, "Code that identifies the allergy or intolerance."),
   patient: required(one(Reference, "Who the sensitivity is for. Refers to: Patient.")),
   encounter: one(Reference, "Encounter when the allergy or intolerance was asserted. Refers to: Encounter."),

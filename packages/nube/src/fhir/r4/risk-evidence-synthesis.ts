@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { date, dateTime, decimal, integer, many, markdown, one, oneOf, required, string, uri } from '../fields';
+import { date, dateTime, decimal, integer, listedCode, many, markdown, one, required, string, uri } from '../fields';
 import { domainResource } from '../resource';
 import { Annotation, CodeableConcept, ContactDetail, Identifier, Period, Reference, RelatedArtifact, UsageContext } from './datatypes';
 
@@ -61,7 +61,7 @@ export const RiskEvidenceSynthesis: FhirSchema<RiskEvidenceSynthesis> = domainRe
   version: one(string, "Business version of the risk evidence synthesis."),
   name: one(string, "Name for this risk evidence synthesis (computer friendly)."),
   title: one(string, "Name for this risk evidence synthesis (human friendly)."),
-  status: required(one(oneOf("draft", "active", "retired", "unknown"), "The status of this risk evidence synthesis.")),
+  status: required(one(listedCode("draft", "active", "retired", "unknown"), "The status of this risk evidence synthesis.")),
   date: one(dateTime, "Date last changed."),
   publisher: one(string, "Name of the publisher (organization or individual)."),
   contact: many(ContactDetail, "Contact details for the publisher."),

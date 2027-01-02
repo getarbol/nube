@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { boolean, decimal, integer, many, one, oneOf, required, string } from '../fields';
+import { boolean, decimal, integer, listedCode, many, one, required, string } from '../fields';
 import { domainResource } from '../resource';
 import { CodeableConcept, Identifier, Range, Reference } from './datatypes';
 
@@ -20,11 +20,11 @@ export const ObservationDefinitionQuantitativeDetails: FhirSchema<ObservationDef
 /** Qualified range for continuous and ordinal observation results. */
 export type ObservationDefinitionQualifiedInterval = R4.ObservationDefinitionQualifiedInterval;
 export const ObservationDefinitionQualifiedInterval: FhirSchema<ObservationDefinitionQualifiedInterval> = backbone("ObservationDefinitionQualifiedInterval", "Qualified range for continuous and ordinal observation results.", () => ({
-  category: one(oneOf("reference", "critical", "absolute"), "The category of interval of values for continuous or ordinal observations conforming to this ObservationDefinition."),
+  category: one(listedCode("reference", "critical", "absolute"), "The category of interval of values for continuous or ordinal observations conforming to this ObservationDefinition."),
   range: one(Range, "The interval itself, for continuous or ordinal observations."),
   context: one(CodeableConcept, "Range context qualifier."),
   appliesTo: many(CodeableConcept, "Targetted population of the range."),
-  gender: one(oneOf("male", "female", "other", "unknown"), "Sex of the population the range applies to."),
+  gender: one(listedCode("male", "female", "other", "unknown"), "Sex of the population the range applies to."),
   age: one(Range, "Applicable age range, if relevant."),
   gestationalAge: one(Range, "Applicable gestational age range, if relevant."),
   condition: one(string, "Condition associated with the reference range."),
@@ -36,7 +36,7 @@ export const ObservationDefinition: FhirSchema<ObservationDefinition> = domainRe
   category: many(CodeableConcept, "Category of observation."),
   code: required(one(CodeableConcept, "Type of observation (code / type).")),
   identifier: many(Identifier, "Business identifier for this ObservationDefinition instance."),
-  permittedDataType: many(oneOf("Quantity", "CodeableConcept", "string", "boolean", "integer", "Range", "Ratio", "SampledData", "time", "dateTime", "Period"), "The data types allowed for the value element of the instance observations conforming to this ObservationDefinition."),
+  permittedDataType: many(listedCode("Quantity", "CodeableConcept", "string", "boolean", "integer", "Range", "Ratio", "SampledData", "time", "dateTime", "Period"), "The data types allowed for the value element of the instance observations conforming to this ObservationDefinition."),
   multipleResultsAllowed: one(boolean, "Multiple results allowed."),
   method: one(CodeableConcept, "Method used to produce the observation."),
   preferredReportName: one(string, "Preferred report name."),

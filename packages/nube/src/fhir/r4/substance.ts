@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { choice, dateTime, many, one, oneOf, required, string } from '../fields';
+import { choice, dateTime, listedCode, many, one, required, string } from '../fields';
 import { domainResource } from '../resource';
 import { CodeableConcept, Identifier, Quantity, Ratio, Reference } from './datatypes';
 
@@ -27,7 +27,7 @@ export const SubstanceIngredient: FhirSchema<SubstanceIngredient> = backbone("Su
 export type Substance = R4.Substance;
 export const Substance: FhirSchema<Substance> = domainResource("Substance", "A homogeneous material with a definite composition.", () => ({
   identifier: many(Identifier, "Unique identifier."),
-  status: one(oneOf("active", "inactive", "entered-in-error"), "A code to indicate if the substance is actively used."),
+  status: one(listedCode("active", "inactive", "entered-in-error"), "A code to indicate if the substance is actively used."),
   category: many(CodeableConcept, "What class/type of substance this is."),
   code: required(one(CodeableConcept, "What substance this is.")),
   description: one(string, "Textual description of the substance, comments."),

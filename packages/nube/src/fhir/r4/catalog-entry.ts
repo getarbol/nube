@@ -4,14 +4,14 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { boolean, dateTime, many, one, oneOf, required } from '../fields';
+import { boolean, dateTime, listedCode, many, one, required } from '../fields';
 import { domainResource } from '../resource';
 import { CodeableConcept, Identifier, Period, Reference } from './datatypes';
 
 /** An item that this catalog entry is related to. */
 export type CatalogEntryRelatedEntry = R4.CatalogEntryRelatedEntry;
 export const CatalogEntryRelatedEntry: FhirSchema<CatalogEntryRelatedEntry> = backbone("CatalogEntryRelatedEntry", "An item that this catalog entry is related to.", () => ({
-  relationtype: required(one(oneOf("triggers", "is-replaced-by"), "The type of relation to the related item: child, parent, packageContent, containerPackage, usedIn, uses, requires, etc.")),
+  relationtype: required(one(listedCode("triggers", "is-replaced-by"), "The type of relation to the related item: child, parent, packageContent, containerPackage, usedIn, uses, requires, etc.")),
   item: required(one(Reference, "The reference to the related item. Refers to: CatalogEntry.")),
 }));
 
@@ -24,7 +24,7 @@ export const CatalogEntry: FhirSchema<CatalogEntry> = domainResource("CatalogEnt
   referencedItem: required(one(Reference, "The item that is being defined. Refers to: Medication, Device, Organization, Practitioner, PractitionerRole, HealthcareService, ActivityDefinition, PlanDefinition, SpecimenDefinition, ObservationDefinition, Binary.")),
   additionalIdentifier: many(Identifier, "Any additional identifier(s) for the catalog item, in the same granularity or concept."),
   classification: many(CodeableConcept, "Classification (category or class) of the item entry."),
-  status: one(oneOf("draft", "active", "retired", "unknown"), "Used to support catalog exchange even for unsupported products, e.g. getting list of medications even if not prescribable."),
+  status: one(listedCode("draft", "active", "retired", "unknown"), "Used to support catalog exchange even for unsupported products, e.g. getting list of medications even if not prescribable."),
   validityPeriod: one(Period, "The time period in which this catalog entry is expected to be active."),
   validTo: one(dateTime, "The date until which this catalog entry is expected to be active."),
   lastUpdated: one(dateTime, "When was this catalog last updated."),

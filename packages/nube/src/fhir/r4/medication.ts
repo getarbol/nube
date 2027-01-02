@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { boolean, choice, dateTime, many, one, oneOf, required, string } from '../fields';
+import { boolean, choice, dateTime, listedCode, many, one, required, string } from '../fields';
 import { domainResource } from '../resource';
 import { CodeableConcept, Identifier, Ratio, Reference } from './datatypes';
 
@@ -28,7 +28,7 @@ export type Medication = R4.Medication;
 export const Medication: FhirSchema<Medication> = domainResource("Medication", "This resource is primarily used for the identification and definition of a medication for the purposes of prescribing, dispensing, and administering a medication as well as for making statements about medication use.", () => ({
   identifier: many(Identifier, "Business identifier for this medication."),
   code: one(CodeableConcept, "Codes that identify this medication."),
-  status: one(oneOf("active", "inactive", "entered-in-error"), "A code to indicate if the medication is in active use."),
+  status: one(listedCode("active", "inactive", "entered-in-error"), "A code to indicate if the medication is in active use."),
   manufacturer: one(Reference, "Manufacturer of the item. Refers to: Organization."),
   form: one(CodeableConcept, "Describes the form of the item."),
   amount: one(Ratio, "Amount of drug in package."),

@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { date, dateTime, many, one, oneOf, required, string } from '../fields';
+import { date, dateTime, listedCode, many, one, required, string } from '../fields';
 import { domainResource } from '../resource';
 import { CodeableConcept, Reference, Signature, Timing } from './datatypes';
 
@@ -47,7 +47,7 @@ export const VerificationResult: FhirSchema<VerificationResult> = domainResource
   target: many(Reference, "A resource that was validated."),
   targetLocation: many(string, "The fhirpath location(s) within the resource that was validated."),
   need: one(CodeableConcept, "The frequency with which the target must be validated (none; initial; periodic)."),
-  status: required(one(oneOf("attested", "validated", "in-process", "req-revalid", "val-fail", "reval-fail"), "The validation status of the target (attested; validated; in process; requires revalidation; validation failed; revalidation failed).")),
+  status: required(one(listedCode("attested", "validated", "in-process", "req-revalid", "val-fail", "reval-fail"), "The validation status of the target (attested; validated; in process; requires revalidation; validation failed; revalidation failed).")),
   statusDate: one(dateTime, "When the validation status was updated."),
   validationType: one(CodeableConcept, "What the target is validated against (nothing; primary source; multiple sources)."),
   validationProcess: many(CodeableConcept, "The primary process by which the target is validated (edit check; value set; primary source; multiple sources; standalone; in context)."),

@@ -4,14 +4,14 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { dateTime, decimal, many, markdown, one, oneOf, required, string, uri } from '../fields';
+import { dateTime, decimal, listedCode, many, markdown, one, required, string, uri } from '../fields';
 import { domainResource } from '../resource';
 import { Identifier, Reference } from './datatypes';
 
 /** A participant in the test execution, either the execution engine, a client, or a server. */
 export type TestReportParticipant = R4.TestReportParticipant;
 export const TestReportParticipant: FhirSchema<TestReportParticipant> = backbone("TestReportParticipant", "A participant in the test execution, either the execution engine, a client, or a server.", () => ({
-  type: required(one(oneOf("test-engine", "client", "server"), "The type of participant.")),
+  type: required(one(listedCode("test-engine", "client", "server"), "The type of participant.")),
   uri: required(one(uri, "The uri of the participant.")),
   display: one(string, "The display name of the participant."),
 }));
@@ -19,7 +19,7 @@ export const TestReportParticipant: FhirSchema<TestReportParticipant> = backbone
 /** The operation to perform. */
 export type TestReportSetupActionOperation = R4.TestReportSetupActionOperation;
 export const TestReportSetupActionOperation: FhirSchema<TestReportSetupActionOperation> = backbone("TestReportSetupActionOperation", "The operation to perform.", () => ({
-  result: required(one(oneOf("pass", "skip", "fail", "warning", "error"), "The result of this operation.")),
+  result: required(one(listedCode("pass", "skip", "fail", "warning", "error"), "The result of this operation.")),
   message: one(markdown, "A message associated with the result."),
   detail: one(uri, "A link to further details on the result."),
 }));
@@ -27,7 +27,7 @@ export const TestReportSetupActionOperation: FhirSchema<TestReportSetupActionOpe
 /** The assertion to perform. */
 export type TestReportSetupActionAssert = R4.TestReportSetupActionAssert;
 export const TestReportSetupActionAssert: FhirSchema<TestReportSetupActionAssert> = backbone("TestReportSetupActionAssert", "The assertion to perform.", () => ({
-  result: required(one(oneOf("pass", "skip", "fail", "warning", "error"), "The result of this assertion.")),
+  result: required(one(listedCode("pass", "skip", "fail", "warning", "error"), "The result of this assertion.")),
   message: one(markdown, "A message associated with the result."),
   detail: one(string, "A link to further details on the result."),
 }));
@@ -77,9 +77,9 @@ export type TestReport = R4.TestReport;
 export const TestReport: FhirSchema<TestReport> = domainResource("TestReport", "A summary of information based on the results of executing a TestScript.", () => ({
   identifier: one(Identifier, "External identifier."),
   name: one(string, "Informal name of the executed TestScript."),
-  status: required(one(oneOf("completed", "in-progress", "waiting", "stopped", "entered-in-error"), "The current state of this test report.")),
+  status: required(one(listedCode("completed", "in-progress", "waiting", "stopped", "entered-in-error"), "The current state of this test report.")),
   testScript: required(one(Reference, "Reference to the version-specific TestScript that was executed to produce this TestReport. Refers to: TestScript.")),
-  result: required(one(oneOf("pass", "fail", "pending"), "The overall result from the execution of the TestScript.")),
+  result: required(one(listedCode("pass", "fail", "pending"), "The overall result from the execution of the TestScript.")),
   score: one(decimal, "The final score (percentage of tests passed) resulting from the execution of the TestScript."),
   tester: one(string, "Name of the tester producing this report (Organization or individual)."),
   issued: one(dateTime, "When the TestScript was executed and this TestReport was generated."),

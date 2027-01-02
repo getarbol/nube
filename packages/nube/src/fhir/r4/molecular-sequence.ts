@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { boolean, decimal, integer, many, one, oneOf, required, string, uri } from '../fields';
+import { boolean, decimal, integer, listedCode, many, one, required, string, uri } from '../fields';
 import { domainResource } from '../resource';
 import { CodeableConcept, Identifier, Quantity, Reference } from './datatypes';
 
@@ -13,11 +13,11 @@ export type MolecularSequenceReferenceSeq = R4.MolecularSequenceReferenceSeq;
 export const MolecularSequenceReferenceSeq: FhirSchema<MolecularSequenceReferenceSeq> = backbone("MolecularSequenceReferenceSeq", "A sequence used as reference.", () => ({
   chromosome: one(CodeableConcept, "Chromosome containing genetic finding."),
   genomeBuild: one(string, "The Genome Build used for reference, following GRCh build versions e.g. 'GRCh 37'."),
-  orientation: one(oneOf("sense", "antisense"), "A relative reference to a DNA strand based on gene orientation."),
+  orientation: one(listedCode("sense", "antisense"), "A relative reference to a DNA strand based on gene orientation."),
   referenceSeqId: one(CodeableConcept, "Reference identifier."),
   referenceSeqPointer: one(Reference, "A pointer to another MolecularSequence entity as reference sequence. Refers to: MolecularSequence."),
   referenceSeqString: one(string, "A string to represent reference sequence."),
-  strand: one(oneOf("watson", "crick"), "An absolute reference to a strand."),
+  strand: one(listedCode("watson", "crick"), "An absolute reference to a strand."),
   windowStart: one(integer, "Start position of the window on the reference sequence."),
   windowEnd: one(integer, "End position of the window on the reference sequence."),
 }));
@@ -48,7 +48,7 @@ export const MolecularSequenceQualityRoc: FhirSchema<MolecularSequenceQualityRoc
 /** An set of value as quality of sequence. */
 export type MolecularSequenceQuality = R4.MolecularSequenceQuality;
 export const MolecularSequenceQuality: FhirSchema<MolecularSequenceQuality> = backbone("MolecularSequenceQuality", "An set of value as quality of sequence.", () => ({
-  type: required(one(oneOf("indel", "snp", "unknown"), "INDEL / SNP / Undefined variant.")),
+  type: required(one(listedCode("indel", "snp", "unknown"), "INDEL / SNP / Undefined variant.")),
   standardSequence: one(CodeableConcept, "Standard sequence for comparison."),
   start: one(integer, "Start position of the sequence."),
   end: one(integer, "End position of the sequence."),
@@ -68,7 +68,7 @@ export const MolecularSequenceQuality: FhirSchema<MolecularSequenceQuality> = ba
 /** External repository which contains detailed report related with observedSeq in this resource. */
 export type MolecularSequenceRepository = R4.MolecularSequenceRepository;
 export const MolecularSequenceRepository: FhirSchema<MolecularSequenceRepository> = backbone("MolecularSequenceRepository", "External repository which contains detailed report related with observedSeq in this resource.", () => ({
-  type: required(one(oneOf("directlink", "openapi", "login", "oauth", "other"), "Click and see / RESTful API / Need login to see / RESTful API with authentication / Other ways to see resource.")),
+  type: required(one(listedCode("directlink", "openapi", "login", "oauth", "other"), "Click and see / RESTful API / Need login to see / RESTful API with authentication / Other ways to see resource.")),
   url: one(uri, "URI of the repository."),
   name: one(string, "Repository's name."),
   datasetId: one(string, "Id of the dataset that used to call for dataset in repository."),
@@ -104,7 +104,7 @@ export const MolecularSequenceStructureVariant: FhirSchema<MolecularSequenceStru
 export type MolecularSequence = R4.MolecularSequence;
 export const MolecularSequence: FhirSchema<MolecularSequence> = domainResource("MolecularSequence", "Raw data describing a biological sequence.", () => ({
   identifier: many(Identifier, "Unique ID for this particular sequence."),
-  type: one(oneOf("aa", "dna", "rna"), "Amino Acid Sequence/ DNA Sequence / RNA Sequence."),
+  type: one(listedCode("aa", "dna", "rna"), "Amino Acid Sequence/ DNA Sequence / RNA Sequence."),
   coordinateSystem: required(one(integer, "Base number of coordinate system (0 for 0-based numbering or coordinates, inclusive start, exclusive end, 1 for 1-based numbering, inclusive start, inclusive end).")),
   patient: one(Reference, "Who and/or what this is about. Refers to: Patient."),
   specimen: one(Reference, "Specimen used for sequencing. Refers to: Specimen."),

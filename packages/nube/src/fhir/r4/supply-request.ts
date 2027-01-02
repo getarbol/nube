@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { boolean, choice, dateTime, many, one, oneOf, required } from '../fields';
+import { boolean, choice, dateTime, listedCode, many, one, required } from '../fields';
 import { domainResource } from '../resource';
 import { CodeableConcept, Identifier, Period, Quantity, Range, Reference, Timing } from './datatypes';
 
@@ -19,9 +19,9 @@ export const SupplyRequestParameter: FhirSchema<SupplyRequestParameter> = backbo
 export type SupplyRequest = R4.SupplyRequest;
 export const SupplyRequest: FhirSchema<SupplyRequest> = domainResource("SupplyRequest", "A record of a request for a medication, substance or device used in the healthcare setting.", () => ({
   identifier: many(Identifier, "Business Identifier for SupplyRequest."),
-  status: one(oneOf("draft", "active", "suspended", "cancelled", "completed", "entered-in-error", "unknown"), "Status of the supply request."),
+  status: one(listedCode("draft", "active", "suspended", "cancelled", "completed", "entered-in-error", "unknown"), "Status of the supply request."),
   category: one(CodeableConcept, "The kind of supply (central, non-stock, etc.)."),
-  priority: one(oneOf("routine", "urgent", "asap", "stat"), "Indicates how quickly this SupplyRequest should be addressed with respect to other requests."),
+  priority: one(listedCode("routine", "urgent", "asap", "stat"), "Indicates how quickly this SupplyRequest should be addressed with respect to other requests."),
   item: required(choice({ CodeableConcept, Reference }, "Medication, Substance, or Device requested to be supplied. Refers to: Medication, Substance, Device.")),
   quantity: required(one(Quantity, "The requested amount of the item indicated.")),
   parameter: many(SupplyRequestParameter),

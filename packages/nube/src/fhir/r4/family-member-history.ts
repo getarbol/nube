@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { boolean, canonical, choice, date, dateTime, many, one, oneOf, required, string, uri } from '../fields';
+import { boolean, canonical, choice, date, dateTime, listedCode, many, one, required, string, uri } from '../fields';
 import { domainResource } from '../resource';
 import { Annotation, CodeableConcept, Identifier, Period, Quantity, Range, Reference } from './datatypes';
 
@@ -24,7 +24,7 @@ export const FamilyMemberHistory: FhirSchema<FamilyMemberHistory> = domainResour
   identifier: many(Identifier, "External Id(s) for this record."),
   instantiatesCanonical: many(canonical, "Instantiates FHIR protocol or definition. Refers to: PlanDefinition, Questionnaire, ActivityDefinition, Measure, OperationDefinition."),
   instantiatesUri: many(uri, "Instantiates external protocol or definition."),
-  status: required(one(oneOf("partial", "completed", "entered-in-error", "health-unknown"), "A code specifying the status of the record of the family history of a specific family member.")),
+  status: required(one(listedCode("partial", "completed", "entered-in-error", "health-unknown"), "A code specifying the status of the record of the family history of a specific family member.")),
   dataAbsentReason: one(CodeableConcept, "Describes why the family member's history is not available."),
   patient: required(one(Reference, "Patient history is about. Refers to: Patient.")),
   date: one(dateTime, "When history was recorded or last updated."),

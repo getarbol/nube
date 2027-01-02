@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { boolean, choice, many, one, oneOf, required, string, uri } from '../fields';
+import { boolean, choice, listedCode, many, one, required, string, uri } from '../fields';
 import { domainResource } from '../resource';
 import { Annotation, CodeableConcept, ContactPoint, Identifier, ProdCharacteristic, ProductShelfLife, Quantity, Reference } from './datatypes';
 
@@ -20,7 +20,7 @@ export const DeviceDefinitionUdiDeviceIdentifier: FhirSchema<DeviceDefinitionUdi
 export type DeviceDefinitionDeviceName = R4.DeviceDefinitionDeviceName;
 export const DeviceDefinitionDeviceName: FhirSchema<DeviceDefinitionDeviceName> = backbone("DeviceDefinitionDeviceName", "A name given to the device to identify it.", () => ({
   name: required(one(string, "The name of the device.")),
-  type: required(one(oneOf("udi-label-name", "user-friendly-name", "patient-reported-name", "manufacturer-name", "model-name", "other"), "The type of deviceName.")),
+  type: required(one(listedCode("udi-label-name", "user-friendly-name", "patient-reported-name", "manufacturer-name", "model-name", "other"), "The type of deviceName.")),
 }));
 
 /** The capabilities supported on a device, the standards to which the device conforms for a particular purpose, and used for the communication. */

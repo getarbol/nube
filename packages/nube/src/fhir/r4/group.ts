@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { boolean, choice, many, one, oneOf, required, string, unsignedInt } from '../fields';
+import { boolean, choice, listedCode, many, one, required, string, unsignedInt } from '../fields';
 import { domainResource } from '../resource';
 import { CodeableConcept, Identifier, Period, Quantity, Range, Reference } from './datatypes';
 
@@ -30,7 +30,7 @@ export type Group = R4.Group;
 export const Group: FhirSchema<Group> = domainResource("Group", "Represents a defined collection of entities that may be discussed or acted upon collectively but which are not expected to act collectively, and are not formally or legally recognized; i.e. a collection of entities that isn't an Organization.", () => ({
   identifier: many(Identifier, "Unique id."),
   active: one(boolean, "Whether this group's record is in active use."),
-  type: required(one(oneOf("person", "animal", "practitioner", "device", "medication", "substance"), "Identifies the broad classification of the kind of resources the group includes.")),
+  type: required(one(listedCode("person", "animal", "practitioner", "device", "medication", "substance"), "Identifies the broad classification of the kind of resources the group includes.")),
   actual: required(one(boolean, "Descriptive or actual.")),
   code: one(CodeableConcept, "Kind of Group members."),
   name: one(string, "Label for Group."),

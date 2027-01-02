@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { collection, decimal, instant, many, one, oneOf, required, string, unsignedInt, uri } from '../fields';
+import { collection, decimal, instant, listedCode, many, one, required, string, unsignedInt, uri } from '../fields';
 import { Resource, baseResource } from '../resource';
 import { Identifier, Signature } from './datatypes';
 
@@ -18,14 +18,14 @@ export const BundleLink: FhirSchema<BundleLink> = backbone("BundleLink", "Links 
 /** Search related information. */
 export type BundleEntrySearch = R4.BundleEntrySearch;
 export const BundleEntrySearch: FhirSchema<BundleEntrySearch> = backbone("BundleEntrySearch", "Search related information.", () => ({
-  mode: one(oneOf("match", "include", "outcome"), "Why this entry is in the result set - whether it's included as a match or because of an _include requirement, or to convey information or warning information about the search process."),
+  mode: one(listedCode("match", "include", "outcome"), "Why this entry is in the result set - whether it's included as a match or because of an _include requirement, or to convey information or warning information about the search process."),
   score: one(decimal, "Search ranking (between 0 and 1)."),
 }));
 
 /** Additional execution information (transaction/batch/history). */
 export type BundleEntryRequest = R4.BundleEntryRequest;
 export const BundleEntryRequest: FhirSchema<BundleEntryRequest> = backbone("BundleEntryRequest", "Additional execution information (transaction/batch/history).", () => ({
-  method: required(one(oneOf("GET", "HEAD", "POST", "PUT", "DELETE", "PATCH"), "In a transaction or batch, this is the HTTP action to be executed for this entry.")),
+  method: required(one(listedCode("GET", "HEAD", "POST", "PUT", "DELETE", "PATCH"), "In a transaction or batch, this is the HTTP action to be executed for this entry.")),
   url: required(one(uri, "URL for HTTP equivalent of this entry.")),
   ifNoneMatch: one(string, "For managing cache currency."),
   ifModifiedSince: one(instant, "For managing cache currency."),
@@ -58,7 +58,7 @@ export const BundleEntry: FhirSchema<BundleEntry> = backbone("BundleEntry", "Ent
 export type Bundle = R4.Bundle<R4.FhirResource>;
 export const Bundle: FhirSchema<Bundle> = baseResource("Bundle", "A container for a collection of resources.", () => ({
   identifier: one(Identifier, "Persistent identifier for the bundle."),
-  type: required(one(oneOf("document", "message", "transaction", "transaction-response", "batch", "batch-response", "history", "searchset", "collection"), "Indicates the purpose of this bundle - how it is intended to be used.")),
+  type: required(one(listedCode("document", "message", "transaction", "transaction-response", "batch", "batch-response", "history", "searchset", "collection"), "Indicates the purpose of this bundle - how it is intended to be used.")),
   timestamp: one(instant, "When the bundle was assembled."),
   total: one(unsignedInt, "If search, the total number of matches."),
   link: many(BundleLink),

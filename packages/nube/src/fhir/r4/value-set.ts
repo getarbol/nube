@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { boolean, canonical, choice, code, collection, date, dateTime, decimal, integer, itself, many, markdown, one, oneOf, required, string, uri } from '../fields';
+import { boolean, canonical, choice, code, collection, date, dateTime, decimal, integer, itself, listedCode, many, markdown, one, required, string, uri } from '../fields';
 import { domainResource } from '../resource';
 import { CodeableConcept, Coding, ContactDetail, Identifier, UsageContext } from './datatypes';
 
@@ -28,7 +28,7 @@ export const ValueSetComposeIncludeConcept: FhirSchema<ValueSetComposeIncludeCon
 export type ValueSetComposeIncludeFilter = R4.ValueSetComposeIncludeFilter;
 export const ValueSetComposeIncludeFilter: FhirSchema<ValueSetComposeIncludeFilter> = backbone("ValueSetComposeIncludeFilter", "Select codes/concepts by their properties (including relationships).", () => ({
   property: required(one(code, "A property/filter defined by the code system.")),
-  op: required(one(oneOf("=", "is-a", "descendent-of", "is-not-a", "regex", "in", "not-in", "generalizes", "exists"), "The kind of operation to perform as a part of the filter criteria.")),
+  op: required(one(listedCode("=", "is-a", "descendent-of", "is-not-a", "regex", "in", "not-in", "generalizes", "exists"), "The kind of operation to perform as a part of the filter criteria.")),
   value: required(one(string, "Code from the system, or regex criteria, or boolean value for exists.")),
 }));
 
@@ -90,7 +90,7 @@ export const ValueSet: FhirSchema<ValueSet> = domainResource("ValueSet", "A Valu
   version: one(string, "Business version of the value set."),
   name: one(string, "Name for this value set (computer friendly)."),
   title: one(string, "Name for this value set (human friendly)."),
-  status: required(one(oneOf("draft", "active", "retired", "unknown"), "The status of this value set.")),
+  status: required(one(listedCode("draft", "active", "retired", "unknown"), "The status of this value set.")),
   experimental: one(boolean, "For testing purposes, not real usage."),
   date: one(dateTime, "Date last changed."),
   publisher: one(string, "Name of the publisher (organization or individual)."),

@@ -68,7 +68,7 @@ const verification = (token: string): object | undefined => {
   const scopes = String(scope).split(' ');
   return { id: 'oat_1', subject: sub, client_id, org_id, scopes, aud, ...clerk.standing };
 };
-const answerAt = (path: string, sent: Record<string, string>): object | undefined => {
+const answerPath = (path: string, sent: Record<string, string>): object | undefined => {
   if (path === '/v1/oauth_applications/access_tokens/verify') {
     return verification(sent.access_token ?? '');
   }
@@ -101,7 +101,7 @@ beforeEach(() => {
       clerk.times -= 1;
       return new Response('{}', { status: clerk.status });
     }
-    const found = answerAt(pathname, JSON.parse((await request.text()) || '{}'));
+    const found = answerPath(pathname, JSON.parse((await request.text()) || '{}'));
     return found ? Response.json(found) : Response.json({ errors: [] }, { status: 404 });
   });
 });

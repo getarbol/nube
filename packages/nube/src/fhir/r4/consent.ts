@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { boolean, choice, dateTime, itself, many, one, oneOf, required, uri } from '../fields';
+import { boolean, choice, dateTime, itself, listedCode, many, one, required, uri } from '../fields';
 import { domainResource } from '../resource';
 import { Attachment, CodeableConcept, Coding, Identifier, Period, Reference } from './datatypes';
 
@@ -33,14 +33,14 @@ export const ConsentProvisionActor: FhirSchema<ConsentProvisionActor> = backbone
 /** Data controlled by this rule. */
 export type ConsentProvisionData = R4.ConsentProvisionData;
 export const ConsentProvisionData: FhirSchema<ConsentProvisionData> = backbone("ConsentProvisionData", "Data controlled by this rule.", () => ({
-  meaning: required(one(oneOf("instance", "related", "dependents", "authoredby"), "How the resource reference is interpreted when testing consent restrictions.")),
+  meaning: required(one(listedCode("instance", "related", "dependents", "authoredby"), "How the resource reference is interpreted when testing consent restrictions.")),
   reference: required(one(Reference, "The actual data reference.")),
 }));
 
 /** Constraints to the base Consent.policyRule. */
 export type ConsentProvision = R4.ConsentProvision;
 export const ConsentProvision: FhirSchema<ConsentProvision> = backbone("ConsentProvision", "Constraints to the base Consent.policyRule.", () => ({
-  type: one(oneOf("deny", "permit"), "Action to take - permit or deny - when the rule conditions are met."),
+  type: one(listedCode("deny", "permit"), "Action to take - permit or deny - when the rule conditions are met."),
   period: one(Period, "Timeframe for this rule."),
   actor: many(ConsentProvisionActor),
   action: many(CodeableConcept, "Actions controlled by this rule."),
@@ -57,7 +57,7 @@ export const ConsentProvision: FhirSchema<ConsentProvision> = backbone("ConsentP
 export type Consent = R4.Consent;
 export const Consent: FhirSchema<Consent> = domainResource("Consent", "A record of a healthcare consumer’s choices, which permits or denies identified recipient(s) or recipient role(s) to perform one or more actions within a given policy context, for specific purposes and periods of time.", () => ({
   identifier: many(Identifier, "Identifier for this record (external references)."),
-  status: required(one(oneOf("draft", "proposed", "active", "rejected", "inactive", "entered-in-error"), "Indicates the current state of this consent.")),
+  status: required(one(listedCode("draft", "proposed", "active", "rejected", "inactive", "entered-in-error"), "Indicates the current state of this consent.")),
   scope: required(one(CodeableConcept, "Which of the four areas this resource covers (extensible).")),
   category: required(many(CodeableConcept, "Classification of the consent statement - for indexing/retrieval.")),
   patient: one(Reference, "Who the consent applies to. Refers to: Patient."),

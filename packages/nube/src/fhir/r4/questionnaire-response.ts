@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { boolean, canonical, choice, date, dateTime, decimal, integer, itself, many, one, oneOf, required, string, time, uri } from '../fields';
+import { boolean, canonical, choice, date, dateTime, decimal, integer, itself, listedCode, many, one, required, string, time, uri } from '../fields';
 import { domainResource } from '../resource';
 import { Attachment, Coding, Identifier, Quantity, Reference } from './datatypes';
 
@@ -30,7 +30,7 @@ export const QuestionnaireResponse: FhirSchema<QuestionnaireResponse> = domainRe
   basedOn: many(Reference, "Request fulfilled by this QuestionnaireResponse. Refers to: CarePlan, ServiceRequest."),
   partOf: many(Reference, "Part of this action. Refers to: Observation, Procedure."),
   questionnaire: one(canonical, "Form being answered. Refers to: Questionnaire."),
-  status: required(one(oneOf("in-progress", "completed", "amended", "entered-in-error", "stopped"), "The position of the questionnaire response within its overall lifecycle.")),
+  status: required(one(listedCode("in-progress", "completed", "amended", "entered-in-error", "stopped"), "The position of the questionnaire response within its overall lifecycle.")),
   subject: one(Reference, "The subject of the questions."),
   encounter: one(Reference, "Encounter created as part of. Refers to: Encounter."),
   authored: one(dateTime, "Date the answers were gathered."),

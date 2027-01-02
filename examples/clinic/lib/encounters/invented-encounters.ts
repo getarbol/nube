@@ -41,7 +41,7 @@ import {
 
 const MINISTRY = 'https://fhir.minsalud.gov.co/rda';
 const HL7 = 'http://terminology.hl7.org/CodeSystem';
-const linkTo = ({ resourceType, id = '' }: { resourceType: ResourceType; id?: string }) =>
+const createReference = ({ resourceType, id = '' }: { resourceType: ResourceType; id?: string }) =>
   referenceTo(resourceType, id);
 
 const clinic: Organization = {
@@ -104,7 +104,7 @@ const office: Location = {
   status: 'active',
   name: 'Consultorio 201',
   identifier: [{ system: `${MINISTRY}/NamingSystem/REPS`, value: '050010000001' }],
-  managingOrganization: linkTo(clinic),
+  managingOrganization: createReference(clinic),
 };
 
 const laura: Practitioner = {
@@ -174,7 +174,7 @@ const luis: Patient = {
 /** A visit to Laura for an upset stomach, on the first of December. `number` ends the id of each record. */
 const createEncounter = (patient: Patient, number: 1 | 2) => {
   const suffix = `01jgfjjz00e00800000000000${number}`;
-  const subject = linkTo(patient);
+  const subject = createReference(patient);
   const gastroenteritis: Condition = {
     resourceType: 'Condition',
     id: `condition-${suffix}`,
@@ -197,7 +197,7 @@ const createEncounter = (patient: Patient, number: 1 | 2) => {
     participant: [
       {
         type: [{ coding: [{ system: `${HL7}/v3-ParticipationType`, code: 'ATND' }] }],
-        individual: linkTo(laura),
+        individual: createReference(laura),
       },
     ],
     period: { start: '2026-12-01T10:00:00-05:00', end: '2026-12-01T10:30:00-05:00' },
@@ -205,13 +205,13 @@ const createEncounter = (patient: Patient, number: 1 | 2) => {
     diagnosis: [
       {
         extension: [extensionDiagnosisType('02')],
-        condition: linkTo(gastroenteritis),
+        condition: createReference(gastroenteritis),
         use: { coding: [ColombianDiagnosisRole.coding('8319008')] },
         rank: 1,
       },
     ],
-    location: [{ location: linkTo(office) }],
-    serviceProvider: linkTo(clinic),
+    location: [{ location: createReference(office) }],
+    serviceProvider: createReference(clinic),
   };
   const penicillin: AllergyIntolerance = {
     resourceType: 'AllergyIntolerance',
@@ -230,10 +230,10 @@ const createEncounter = (patient: Patient, number: 1 | 2) => {
     status: 'current',
     subject,
     date: '2026-12-01T15:30:00Z',
-    author: [linkTo(clinic)],
+    author: [createReference(clinic)],
     // The PDF, in base64.
     content: [{ attachment: { data: 'SW52ZW50ZWQ=', title: 'Epicrisis' } }],
-    context: { encounter: [linkTo(encounter)] },
+    context: { encounter: [createReference(encounter)] },
   };
   return {
     organizationId: 'org_example',

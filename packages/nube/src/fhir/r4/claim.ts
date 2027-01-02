@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { boolean, choice, date, dateTime, decimal, many, one, oneOf, positiveInt, required, string } from '../fields';
+import { boolean, choice, date, dateTime, decimal, listedCode, many, one, positiveInt, required, string } from '../fields';
 import { domainResource } from '../resource';
 import { Address, Attachment, CodeableConcept, Identifier, Money, Period, Quantity, Reference } from './datatypes';
 
@@ -147,10 +147,10 @@ export const ClaimItem: FhirSchema<ClaimItem> = backbone("ClaimItem", "Product o
 export type Claim = R4.Claim;
 export const Claim: FhirSchema<Claim> = domainResource("Claim", "A provider issued list of professional services and products which have been provided, or are to be provided, to a patient which is sent to an insurer for reimbursement.", () => ({
   identifier: many(Identifier, "Business Identifier for claim."),
-  status: required(one(oneOf("active", "cancelled", "draft", "entered-in-error"), "The status of the resource instance.")),
+  status: required(one(listedCode("active", "cancelled", "draft", "entered-in-error"), "The status of the resource instance.")),
   type: required(one(CodeableConcept, "Category or discipline.")),
   subType: one(CodeableConcept, "More granular claim type."),
-  use: required(one(oneOf("claim", "preauthorization", "predetermination"), "A code to indicate whether the nature of the request is: to request adjudication of products and services previously rendered; or requesting authorization and adjudication for provision in the future; or requesting the non-binding adjudication of the listed products and services which could be provided in the future.")),
+  use: required(one(listedCode("claim", "preauthorization", "predetermination"), "A code to indicate whether the nature of the request is: to request adjudication of products and services previously rendered; or requesting authorization and adjudication for provision in the future; or requesting the non-binding adjudication of the listed products and services which could be provided in the future.")),
   patient: required(one(Reference, "The recipient of the products and services. Refers to: Patient.")),
   billablePeriod: one(Period, "Relevant time frame for the claim."),
   created: required(one(dateTime, "Resource creation date.")),

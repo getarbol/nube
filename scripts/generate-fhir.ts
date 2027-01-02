@@ -194,8 +194,8 @@ class Module {
     if (primitives.has(code)) {
       if (code === 'code' && isListed) {
         const list = [...new Set([...codes.values()].flat())];
-        this.fields.add('oneOf');
-        return `oneOf(${literal(list).join(', ')})`;
+        this.fields.add('listedCode');
+        return `listedCode(${literal(list).join(', ')})`;
       }
       this.fields.add(code);
       return code;

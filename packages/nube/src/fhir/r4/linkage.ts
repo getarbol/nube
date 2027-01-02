@@ -4,14 +4,14 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { boolean, many, one, oneOf, required } from '../fields';
+import { boolean, listedCode, many, one, required } from '../fields';
 import { domainResource } from '../resource';
 import { Reference } from './datatypes';
 
 /** Item to be linked. */
 export type LinkageItem = R4.LinkageItem;
 export const LinkageItem: FhirSchema<LinkageItem> = backbone("LinkageItem", "Item to be linked.", () => ({
-  type: required(one(oneOf("source", "alternate", "historical"), "Distinguishes which item is \"source of truth\" (if any) and which items are no longer considered to be current representations.")),
+  type: required(one(listedCode("source", "alternate", "historical"), "Distinguishes which item is \"source of truth\" (if any) and which items are no longer considered to be current representations.")),
   resource: required(one(Reference, "Resource being linked.")),
 }));
 

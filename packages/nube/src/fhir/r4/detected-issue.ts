@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { choice, dateTime, many, one, oneOf, required, string, uri } from '../fields';
+import { choice, dateTime, listedCode, many, one, required, string, uri } from '../fields';
 import { domainResource } from '../resource';
 import { CodeableConcept, Identifier, Period, Reference } from './datatypes';
 
@@ -27,9 +27,9 @@ export const DetectedIssueMitigation: FhirSchema<DetectedIssueMitigation> = back
 export type DetectedIssue = R4.DetectedIssue;
 export const DetectedIssue: FhirSchema<DetectedIssue> = domainResource("DetectedIssue", "Indicates an actual or potential clinical issue with or between one or more active or proposed clinical actions for a patient; e.g. Drug-drug interaction, Ineffective treatment frequency, Procedure-condition conflict, etc.", () => ({
   identifier: many(Identifier, "Unique id for the detected issue."),
-  status: required(one(oneOf("registered", "preliminary", "final", "amended", "corrected", "cancelled", "entered-in-error", "unknown"), "Indicates the status of the detected issue.")),
+  status: required(one(listedCode("registered", "preliminary", "final", "amended", "corrected", "cancelled", "entered-in-error", "unknown"), "Indicates the status of the detected issue.")),
   code: one(CodeableConcept, "Issue Category, e.g. drug-drug, duplicate therapy, etc."),
-  severity: one(oneOf("high", "moderate", "low"), "Indicates the degree of importance associated with the identified issue based on the potential impact on the patient."),
+  severity: one(listedCode("high", "moderate", "low"), "Indicates the degree of importance associated with the identified issue based on the potential impact on the patient."),
   patient: one(Reference, "Associated patient. Refers to: Patient."),
   identified: choice({ dateTime, Period }, "When identified."),
   author: one(Reference, "The provider or device that identified the issue. Refers to: Practitioner, PractitionerRole, Device."),

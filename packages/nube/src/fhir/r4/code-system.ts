@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { boolean, canonical, choice, code, collection, dateTime, decimal, integer, itself, many, markdown, one, oneOf, required, string, unsignedInt, uri } from '../fields';
+import { boolean, canonical, choice, code, collection, dateTime, decimal, integer, itself, listedCode, many, markdown, one, required, string, unsignedInt, uri } from '../fields';
 import { domainResource } from '../resource';
 import { CodeableConcept, Coding, ContactDetail, Identifier, UsageContext } from './datatypes';
 
@@ -13,7 +13,7 @@ export type CodeSystemFilter = R4.CodeSystemFilter;
 export const CodeSystemFilter: FhirSchema<CodeSystemFilter> = backbone("CodeSystemFilter", "Filter that can be used in a value set.", () => ({
   code: required(one(code, "Code that identifies the filter.")),
   description: one(string, "How or why the filter is used."),
-  operator: required(many(oneOf("=", "is-a", "descendent-of", "is-not-a", "regex", "in", "not-in", "generalizes", "exists"), "A list of operators that can be used with the filter.")),
+  operator: required(many(listedCode("=", "is-a", "descendent-of", "is-not-a", "regex", "in", "not-in", "generalizes", "exists"), "A list of operators that can be used with the filter.")),
   value: required(one(string, "What to use for the value.")),
 }));
 
@@ -23,7 +23,7 @@ export const CodeSystemProperty: FhirSchema<CodeSystemProperty> = backbone("Code
   code: required(one(code, "Identifies the property on the concepts, and when referred to in operations.")),
   uri: one(uri, "Formal identifier for the property."),
   description: one(string, "Why the property is defined, and/or what it conveys."),
-  type: required(one(oneOf("code", "Coding", "string", "integer", "boolean", "dateTime", "decimal"), "The type of the property value.")),
+  type: required(one(listedCode("code", "Coding", "string", "integer", "boolean", "dateTime", "decimal"), "The type of the property value.")),
 }));
 
 /** Additional representations for the concept. */
@@ -60,7 +60,7 @@ export const CodeSystem: FhirSchema<CodeSystem> = domainResource("CodeSystem", "
   version: one(string, "Business version of the code system (Coding.version)."),
   name: one(string, "Name for this code system (computer friendly)."),
   title: one(string, "Name for this code system (human friendly)."),
-  status: required(one(oneOf("draft", "active", "retired", "unknown"), "The date (and optionally time) when the code system resource was created or revised.")),
+  status: required(one(listedCode("draft", "active", "retired", "unknown"), "The date (and optionally time) when the code system resource was created or revised.")),
   experimental: one(boolean, "For testing purposes, not real usage."),
   date: one(dateTime, "Date last changed."),
   publisher: one(string, "Name of the publisher (organization or individual)."),
@@ -72,10 +72,10 @@ export const CodeSystem: FhirSchema<CodeSystem> = domainResource("CodeSystem", "
   copyright: one(markdown, "Use and/or publishing restrictions."),
   caseSensitive: one(boolean, "If code comparison is case sensitive."),
   valueSet: one(canonical, "Canonical reference to the value set with entire code system. Refers to: ValueSet."),
-  hierarchyMeaning: one(oneOf("grouped-by", "is-a", "part-of", "classified-with"), "The meaning of the hierarchy of concepts as represented in this resource."),
+  hierarchyMeaning: one(listedCode("grouped-by", "is-a", "part-of", "classified-with"), "The meaning of the hierarchy of concepts as represented in this resource."),
   compositional: one(boolean, "If code system defines a compositional grammar."),
   versionNeeded: one(boolean, "If definitions are not stable."),
-  content: required(one(oneOf("not-present", "example", "fragment", "complete", "supplement"), "The extent of the content of the code system (the concepts and codes it defines) are represented in this resource instance.")),
+  content: required(one(listedCode("not-present", "example", "fragment", "complete", "supplement"), "The extent of the content of the code system (the concepts and codes it defines) are represented in this resource instance.")),
   supplements: one(canonical, "Canonical URL of Code System this adds designations and properties to. Refers to: CodeSystem."),
   count: one(unsignedInt, "Total concepts in the code system."),
   filter: many(CodeSystemFilter),

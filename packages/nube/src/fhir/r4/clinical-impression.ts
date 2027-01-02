@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { choice, dateTime, many, one, oneOf, required, string, uri } from '../fields';
+import { choice, dateTime, listedCode, many, one, required, string, uri } from '../fields';
 import { domainResource } from '../resource';
 import { Annotation, CodeableConcept, Identifier, Period, Reference } from './datatypes';
 
@@ -27,7 +27,7 @@ export const ClinicalImpressionFinding: FhirSchema<ClinicalImpressionFinding> = 
 export type ClinicalImpression = R4.ClinicalImpression;
 export const ClinicalImpression: FhirSchema<ClinicalImpression> = domainResource("ClinicalImpression", "A record of a clinical assessment performed to determine what problem(s) may affect the patient and before planning the treatments or management strategies that are best to manage a patient's condition.", () => ({
   identifier: many(Identifier, "Business identifier."),
-  status: required(one(oneOf("in-progress", "completed", "entered-in-error"), "Identifies the workflow status of the assessment.")),
+  status: required(one(listedCode("in-progress", "completed", "entered-in-error"), "Identifies the workflow status of the assessment.")),
   statusReason: one(CodeableConcept, "Reason for current status."),
   code: one(CodeableConcept, "Kind of assessment performed."),
   description: one(string, "Why/how the assessment was performed."),

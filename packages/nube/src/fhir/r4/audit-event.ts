@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { base64Binary, boolean, choice, instant, many, one, oneOf, required, string, uri } from '../fields';
+import { base64Binary, boolean, choice, instant, listedCode, many, one, required, string, uri } from '../fields';
 import { domainResource } from '../resource';
 import { CodeableConcept, Coding, Period, Reference } from './datatypes';
 
@@ -12,7 +12,7 @@ import { CodeableConcept, Coding, Period, Reference } from './datatypes';
 export type AuditEventAgentNetwork = R4.AuditEventAgentNetwork;
 export const AuditEventAgentNetwork: FhirSchema<AuditEventAgentNetwork> = backbone("AuditEventAgentNetwork", "Logical network location for application activity.", () => ({
   address: one(string, "Identifier for the network access point of the user device."),
-  type: one(oneOf("1", "2", "3", "4", "5"), "The type of network access point."),
+  type: one(listedCode("1", "2", "3", "4", "5"), "The type of network access point."),
 }));
 
 /** Actor involved in the event. */
@@ -65,10 +65,10 @@ export type AuditEvent = R4.AuditEvent;
 export const AuditEvent: FhirSchema<AuditEvent> = domainResource("AuditEvent", "A record of an event made for purposes of maintaining a security log.", () => ({
   type: required(one(Coding, "Type/identifier of event.")),
   subtype: many(Coding, "More specific type/id for the event."),
-  action: one(oneOf("C", "R", "U", "D", "E"), "Type of action performed during the event."),
+  action: one(listedCode("C", "R", "U", "D", "E"), "Type of action performed during the event."),
   period: one(Period, "When the activity occurred."),
   recorded: required(one(instant, "Time when the event was recorded.")),
-  outcome: one(oneOf("0", "4", "8", "12"), "Whether the event succeeded or failed."),
+  outcome: one(listedCode("0", "4", "8", "12"), "Whether the event succeeded or failed."),
   outcomeDesc: one(string, "Description of the event outcome."),
   purposeOfEvent: many(CodeableConcept, "The purposeOfUse of the event."),
   agent: required(many(AuditEventAgent)),

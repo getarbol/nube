@@ -4,14 +4,14 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { boolean, canonical, choice, date, dateTime, many, markdown, one, oneOf, required, string, uri } from '../fields';
+import { boolean, canonical, choice, date, dateTime, listedCode, many, markdown, one, required, string, uri } from '../fields';
 import { domainResource } from '../resource';
 import { CodeableConcept, ContactDetail, Dosage, Expression, Identifier, Period, Quantity, Range, Reference, RelatedArtifact, Timing, UsageContext } from './datatypes';
 
 /** Who should participate in the action. */
 export type ActivityDefinitionParticipant = R4.ActivityDefinitionParticipant;
 export const ActivityDefinitionParticipant: FhirSchema<ActivityDefinitionParticipant> = backbone("ActivityDefinitionParticipant", "Who should participate in the action.", () => ({
-  type: required(one(oneOf("patient", "practitioner", "related-person", "device"), "The type of participant in the action.")),
+  type: required(one(listedCode("patient", "practitioner", "related-person", "device"), "The type of participant in the action.")),
   role: one(CodeableConcept, "E.g. Nurse, Surgeon, Parent, etc."),
 }));
 
@@ -31,7 +31,7 @@ export const ActivityDefinition: FhirSchema<ActivityDefinition> = domainResource
   name: one(string, "Name for this activity definition (computer friendly)."),
   title: one(string, "Name for this activity definition (human friendly)."),
   subtitle: one(string, "Subordinate title of the activity definition."),
-  status: required(one(oneOf("draft", "active", "retired", "unknown"), "The status of this activity definition.")),
+  status: required(one(listedCode("draft", "active", "retired", "unknown"), "The status of this activity definition.")),
   experimental: one(boolean, "For testing purposes, not real usage."),
   subject: choice({ CodeableConcept, Reference }, "Type of individual the activity definition is intended for. Refers to: Group."),
   date: one(dateTime, "Date last changed."),
@@ -53,11 +53,11 @@ export const ActivityDefinition: FhirSchema<ActivityDefinition> = domainResource
   endorser: many(ContactDetail, "Who endorsed the content."),
   relatedArtifact: many(RelatedArtifact, "Additional documentation, citations, etc."),
   library: many(canonical, "Logic used by the activity definition. Refers to: Library."),
-  kind: one(oneOf("Appointment", "AppointmentResponse", "CarePlan", "Claim", "CommunicationRequest", "Contract", "DeviceRequest", "EnrollmentRequest", "ImmunizationRecommendation", "MedicationRequest", "NutritionOrder", "ServiceRequest", "SupplyRequest", "Task", "VisionPrescription"), "Kind of resource."),
+  kind: one(listedCode("Appointment", "AppointmentResponse", "CarePlan", "Claim", "CommunicationRequest", "Contract", "DeviceRequest", "EnrollmentRequest", "ImmunizationRecommendation", "MedicationRequest", "NutritionOrder", "ServiceRequest", "SupplyRequest", "Task", "VisionPrescription"), "Kind of resource."),
   profile: one(canonical, "What profile the resource needs to conform to. Refers to: StructureDefinition."),
   code: one(CodeableConcept, "Detail type of activity."),
-  intent: one(oneOf("proposal", "plan", "directive", "order", "original-order", "reflex-order", "filler-order", "instance-order", "option"), "Indicates the level of authority/intentionality associated with the activity and where the request should fit into the workflow chain."),
-  priority: one(oneOf("routine", "urgent", "asap", "stat"), "Indicates how quickly the activity should be addressed with respect to other requests."),
+  intent: one(listedCode("proposal", "plan", "directive", "order", "original-order", "reflex-order", "filler-order", "instance-order", "option"), "Indicates the level of authority/intentionality associated with the activity and where the request should fit into the workflow chain."),
+  priority: one(listedCode("routine", "urgent", "asap", "stat"), "Indicates how quickly the activity should be addressed with respect to other requests."),
   doNotPerform: one(boolean, "True if the activity should not be performed."),
   timing: choice({ Timing, dateTime, Age: Quantity, Period, Range, Duration: Quantity }, "When activity is to occur."),
   location: one(Reference, "Where it should happen. Refers to: Location."),

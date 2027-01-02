@@ -3,7 +3,7 @@
 import type * as R4 from 'fhir/r4';
 
 import type { FhirSchema } from '../fhir-object';
-import { date, dateTime, many, one, oneOf, required } from '../fields';
+import { date, dateTime, listedCode, many, one, required } from '../fields';
 import { domainResource } from '../resource';
 import { CodeableConcept, Identifier, Money, Reference } from './datatypes';
 
@@ -11,7 +11,7 @@ import { CodeableConcept, Identifier, Money, Reference } from './datatypes';
 export type PaymentNotice = R4.PaymentNotice;
 export const PaymentNotice: FhirSchema<PaymentNotice> = domainResource("PaymentNotice", "This resource provides the status of the payment for goods and services rendered, and the request and response resource references.", () => ({
   identifier: many(Identifier, "Business Identifier for the payment noctice."),
-  status: required(one(oneOf("active", "cancelled", "draft", "entered-in-error"), "The status of the resource instance.")),
+  status: required(one(listedCode("active", "cancelled", "draft", "entered-in-error"), "The status of the resource instance.")),
   request: one(Reference, "Request reference."),
   response: one(Reference, "Response reference."),
   created: required(one(dateTime, "Creation date.")),

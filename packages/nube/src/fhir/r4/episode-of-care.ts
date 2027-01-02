@@ -4,14 +4,14 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { many, one, oneOf, positiveInt, required } from '../fields';
+import { listedCode, many, one, positiveInt, required } from '../fields';
 import { domainResource } from '../resource';
 import { CodeableConcept, Identifier, Period, Reference } from './datatypes';
 
 /** Past list of status codes (the current status may be included to cover the start date of the status). */
 export type EpisodeOfCareStatusHistory = R4.EpisodeOfCareStatusHistory;
 export const EpisodeOfCareStatusHistory: FhirSchema<EpisodeOfCareStatusHistory> = backbone("EpisodeOfCareStatusHistory", "Past list of status codes (the current status may be included to cover the start date of the status).", () => ({
-  status: required(one(oneOf("planned", "waitlist", "active", "onhold", "finished", "cancelled", "entered-in-error"), "planned | waitlist | active | onhold | finished | cancelled.")),
+  status: required(one(listedCode("planned", "waitlist", "active", "onhold", "finished", "cancelled", "entered-in-error"), "planned | waitlist | active | onhold | finished | cancelled.")),
   period: required(one(Period, "Duration the EpisodeOfCare was in the specified status.")),
 }));
 
@@ -27,7 +27,7 @@ export const EpisodeOfCareDiagnosis: FhirSchema<EpisodeOfCareDiagnosis> = backbo
 export type EpisodeOfCare = R4.EpisodeOfCare;
 export const EpisodeOfCare: FhirSchema<EpisodeOfCare> = domainResource("EpisodeOfCare", "An association between a patient and an organization / healthcare provider(s) during which time encounters may occur.", () => ({
   identifier: many(Identifier, "Business Identifier(s) relevant for this EpisodeOfCare."),
-  status: required(one(oneOf("planned", "waitlist", "active", "onhold", "finished", "cancelled", "entered-in-error"), "planned | waitlist | active | onhold | finished | cancelled.")),
+  status: required(one(listedCode("planned", "waitlist", "active", "onhold", "finished", "cancelled", "entered-in-error"), "planned | waitlist | active | onhold | finished | cancelled.")),
   statusHistory: many(EpisodeOfCareStatusHistory),
   type: many(CodeableConcept, "Type/class - e.g. specialist referral, disease management."),
   diagnosis: many(EpisodeOfCareDiagnosis),

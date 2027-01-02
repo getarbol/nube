@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { canonical, choice, dateTime, decimal, many, one, oneOf, required, string, uri } from '../fields';
+import { canonical, choice, dateTime, decimal, listedCode, many, one, required, string, uri } from '../fields';
 import { domainResource } from '../resource';
 import { Annotation, CodeableConcept, Identifier, Money, Period, Quantity, Reference, Timing } from './datatypes';
 
@@ -21,7 +21,7 @@ export const ChargeItem: FhirSchema<ChargeItem> = domainResource("ChargeItem", "
   identifier: many(Identifier, "Business Identifier for item."),
   definitionUri: many(uri, "Defining information about the code of this charge item."),
   definitionCanonical: many(canonical, "Resource defining the code of this ChargeItem. Refers to: ChargeItemDefinition."),
-  status: required(one(oneOf("planned", "billable", "not-billable", "aborted", "billed", "entered-in-error", "unknown"), "The current state of the ChargeItem.")),
+  status: required(one(listedCode("planned", "billable", "not-billable", "aborted", "billed", "entered-in-error", "unknown"), "The current state of the ChargeItem.")),
   partOf: many(Reference, "Part of referenced ChargeItem. Refers to: ChargeItem."),
   code: required(one(CodeableConcept, "A code that identifies the charge, like a billing code.")),
   subject: required(one(Reference, "Individual service was done for/to. Refers to: Patient, Group.")),

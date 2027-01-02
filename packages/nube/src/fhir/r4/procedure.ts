@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { canonical, choice, dateTime, many, one, oneOf, required, string, uri } from '../fields';
+import { canonical, choice, dateTime, listedCode, many, one, required, string, uri } from '../fields';
 import { domainResource } from '../resource';
 import { Annotation, CodeableConcept, Identifier, Period, Quantity, Range, Reference } from './datatypes';
 
@@ -31,7 +31,7 @@ export const Procedure: FhirSchema<Procedure> = domainResource("Procedure", "An 
   instantiatesUri: many(uri, "Instantiates external protocol or definition."),
   basedOn: many(Reference, "A request for this procedure. Refers to: CarePlan, ServiceRequest."),
   partOf: many(Reference, "Part of referenced event. Refers to: Procedure, Observation, MedicationAdministration."),
-  status: required(one(oneOf("preparation", "in-progress", "not-done", "on-hold", "stopped", "completed", "entered-in-error", "unknown"), "A code specifying the state of the procedure.")),
+  status: required(one(listedCode("preparation", "in-progress", "not-done", "on-hold", "stopped", "completed", "entered-in-error", "unknown"), "A code specifying the state of the procedure.")),
   statusReason: one(CodeableConcept, "Reason for current status."),
   category: one(CodeableConcept, "Classification of the procedure."),
   code: one(CodeableConcept, "Identification of the procedure."),

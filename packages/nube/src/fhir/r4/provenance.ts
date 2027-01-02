@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { choice, dateTime, instant, many, one, oneOf, required, uri } from '../fields';
+import { choice, dateTime, instant, listedCode, many, one, required, uri } from '../fields';
 import { domainResource } from '../resource';
 import { CodeableConcept, Period, Reference, Signature } from './datatypes';
 
@@ -20,7 +20,7 @@ export const ProvenanceAgent: FhirSchema<ProvenanceAgent> = backbone("Provenance
 /** An entity used in this activity. */
 export type ProvenanceEntity = R4.ProvenanceEntity;
 export const ProvenanceEntity: FhirSchema<ProvenanceEntity> = backbone("ProvenanceEntity", "An entity used in this activity.", () => ({
-  role: required(one(oneOf("derivation", "revision", "quotation", "source", "removal"), "How the entity was used during the activity.")),
+  role: required(one(listedCode("derivation", "revision", "quotation", "source", "removal"), "How the entity was used during the activity.")),
   what: required(one(Reference, "Identity of entity.")),
   agent: many(ProvenanceAgent, "Entity is attributed to this agent."),
 }));

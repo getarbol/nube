@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { boolean, choice, date, integer, many, one, oneOf, required, string } from '../fields';
+import { boolean, choice, date, integer, listedCode, many, one, required, string } from '../fields';
 import { domainResource } from '../resource';
 import { Annotation, CodeableConcept, Identifier, Quantity, Range, Ratio, Reference } from './datatypes';
 
@@ -20,7 +20,7 @@ export const GoalTarget: FhirSchema<GoalTarget> = backbone("GoalTarget", "Target
 export type Goal = R4.Goal;
 export const Goal: FhirSchema<Goal> = domainResource("Goal", "Describes the intended objective(s) for a patient, group or organization care, for example, weight loss, restoring an activity of daily living, obtaining herd immunity via immunization, meeting a process improvement objective, etc.", () => ({
   identifier: many(Identifier, "External Ids for this goal."),
-  lifecycleStatus: required(one(oneOf("proposed", "planned", "accepted", "active", "on-hold", "completed", "cancelled", "entered-in-error", "rejected"), "The state of the goal throughout its lifecycle.")),
+  lifecycleStatus: required(one(listedCode("proposed", "planned", "accepted", "active", "on-hold", "completed", "cancelled", "entered-in-error", "rejected"), "The state of the goal throughout its lifecycle.")),
   achievementStatus: one(CodeableConcept, "Describes the progression, or lack thereof, towards the goal against the target."),
   category: many(CodeableConcept, "E.g. Treatment, dietary, behavioral, etc."),
   priority: one(CodeableConcept, "Identifies the mutually agreed level of importance associated with reaching/sustaining the goal."),

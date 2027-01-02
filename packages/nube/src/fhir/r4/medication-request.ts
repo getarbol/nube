@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { boolean, canonical, choice, dateTime, many, one, oneOf, required, unsignedInt, uri } from '../fields';
+import { boolean, canonical, choice, dateTime, listedCode, many, one, required, unsignedInt, uri } from '../fields';
 import { domainResource } from '../resource';
 import { Annotation, CodeableConcept, Dosage, Identifier, Period, Quantity, Reference } from './datatypes';
 
@@ -38,11 +38,11 @@ export const MedicationRequestSubstitution: FhirSchema<MedicationRequestSubstitu
 export type MedicationRequest = R4.MedicationRequest;
 export const MedicationRequest: FhirSchema<MedicationRequest> = domainResource("MedicationRequest", "An order or request for both supply of the medication and the instructions for administration of the medication to a patient.", () => ({
   identifier: many(Identifier, "External ids for this request."),
-  status: required(one(oneOf("active", "on-hold", "cancelled", "completed", "entered-in-error", "stopped", "draft", "unknown"), "A code specifying the current state of the order.")),
+  status: required(one(listedCode("active", "on-hold", "cancelled", "completed", "entered-in-error", "stopped", "draft", "unknown"), "A code specifying the current state of the order.")),
   statusReason: one(CodeableConcept, "Reason for current status."),
-  intent: required(one(oneOf("proposal", "plan", "order", "original-order", "reflex-order", "filler-order", "instance-order", "option"), "Whether the request is a proposal, plan, or an original order.")),
+  intent: required(one(listedCode("proposal", "plan", "order", "original-order", "reflex-order", "filler-order", "instance-order", "option"), "Whether the request is a proposal, plan, or an original order.")),
   category: many(CodeableConcept, "Type of medication usage."),
-  priority: one(oneOf("routine", "urgent", "asap", "stat"), "Indicates how quickly the Medication Request should be addressed with respect to other requests."),
+  priority: one(listedCode("routine", "urgent", "asap", "stat"), "Indicates how quickly the Medication Request should be addressed with respect to other requests."),
   doNotPerform: one(boolean, "True if request is prohibiting action."),
   reported: choice({ boolean, Reference }, "Reported rather than primary record. Refers to: Patient, Practitioner, PractitionerRole, RelatedPerson, Organization."),
   medication: required(choice({ CodeableConcept, Reference }, "Medication to be taken. Refers to: Medication.")),

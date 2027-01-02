@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { choice, dateTime, decimal, many, markdown, one, oneOf, positiveInt, required, string } from '../fields';
+import { choice, dateTime, decimal, listedCode, many, markdown, one, positiveInt, required, string } from '../fields';
 import { domainResource } from '../resource';
 import { Annotation, CodeableConcept, Identifier, Money, Reference } from './datatypes';
 
@@ -18,7 +18,7 @@ export const InvoiceParticipant: FhirSchema<InvoiceParticipant> = backbone("Invo
 /** Components of total line item price. */
 export type InvoiceLineItemPriceComponent = R4.InvoiceLineItemPriceComponent;
 export const InvoiceLineItemPriceComponent: FhirSchema<InvoiceLineItemPriceComponent> = backbone("InvoiceLineItemPriceComponent", "Components of total line item price.", () => ({
-  type: required(one(oneOf("base", "surcharge", "deduction", "discount", "tax", "informational"), "This code identifies the type of the component.")),
+  type: required(one(listedCode("base", "surcharge", "deduction", "discount", "tax", "informational"), "This code identifies the type of the component.")),
   code: one(CodeableConcept, "Code identifying the specific component."),
   factor: one(decimal, "Factor used for calculating this component."),
   amount: one(Money, "Monetary amount associated with this component."),
@@ -36,7 +36,7 @@ export const InvoiceLineItem: FhirSchema<InvoiceLineItem> = backbone("InvoiceLin
 export type Invoice = R4.Invoice;
 export const Invoice: FhirSchema<Invoice> = domainResource("Invoice", "Invoice containing collected ChargeItems from an Account with calculated individual and total price for Billing purpose.", () => ({
   identifier: many(Identifier, "Business Identifier for item."),
-  status: required(one(oneOf("draft", "issued", "balanced", "cancelled", "entered-in-error"), "The current state of the Invoice.")),
+  status: required(one(listedCode("draft", "issued", "balanced", "cancelled", "entered-in-error"), "The current state of the Invoice.")),
   cancelledReason: one(string, "Reason for cancellation of this Invoice."),
   type: one(CodeableConcept, "Type of Invoice."),
   subject: one(Reference, "Recipient(s) of goods and services. Refers to: Patient, Group."),

@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { boolean, canonical, choice, dateTime, many, one, oneOf, required, uri } from '../fields';
+import { boolean, canonical, choice, dateTime, listedCode, many, one, required, uri } from '../fields';
 import { domainResource } from '../resource';
 import { Annotation, CodeableConcept, Identifier, Period, Quantity, Range, Reference, Timing } from './datatypes';
 
@@ -24,9 +24,9 @@ export const DeviceRequest: FhirSchema<DeviceRequest> = domainResource("DeviceRe
   basedOn: many(Reference, "What request fulfills."),
   priorRequest: many(Reference, "What request replaces."),
   groupIdentifier: one(Identifier, "Identifier of composite request."),
-  status: one(oneOf("draft", "active", "on-hold", "revoked", "completed", "entered-in-error", "unknown"), "The status of the request."),
-  intent: required(one(oneOf("proposal", "plan", "directive", "order", "original-order", "reflex-order", "filler-order", "instance-order", "option"), "Whether the request is a proposal, plan, an original order or a reflex order.")),
-  priority: one(oneOf("routine", "urgent", "asap", "stat"), "Indicates how quickly the {{title}} should be addressed with respect to other requests."),
+  status: one(listedCode("draft", "active", "on-hold", "revoked", "completed", "entered-in-error", "unknown"), "The status of the request."),
+  intent: required(one(listedCode("proposal", "plan", "directive", "order", "original-order", "reflex-order", "filler-order", "instance-order", "option"), "Whether the request is a proposal, plan, an original order or a reflex order.")),
+  priority: one(listedCode("routine", "urgent", "asap", "stat"), "Indicates how quickly the {{title}} should be addressed with respect to other requests."),
   code: required(choice({ Reference, CodeableConcept }, "Device requested. Refers to: Device.")),
   parameter: many(DeviceRequestParameter),
   subject: required(one(Reference, "Focus of request. Refers to: Patient, Group, Location, Device.")),

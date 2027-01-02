@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { boolean, many, one, oneOf, positiveInt, required, string } from '../fields';
+import { boolean, listedCode, many, one, positiveInt, required, string } from '../fields';
 import { domainResource } from '../resource';
 import { CodeableConcept, Identifier, Period, Reference } from './datatypes';
 
@@ -27,7 +27,7 @@ export const AccountGuarantor: FhirSchema<AccountGuarantor> = backbone("AccountG
 export type Account = R4.Account;
 export const Account: FhirSchema<Account> = domainResource("Account", "A financial tool for tracking value accrued for a particular purpose.", () => ({
   identifier: many(Identifier, "Account number."),
-  status: required(one(oneOf("active", "inactive", "entered-in-error", "on-hold", "unknown"), "Indicates whether the account is presently used/usable or not.")),
+  status: required(one(listedCode("active", "inactive", "entered-in-error", "on-hold", "unknown"), "Indicates whether the account is presently used/usable or not.")),
   type: one(CodeableConcept, "E.g. patient, expense, depreciation."),
   name: one(string, "Human-readable label."),
   subject: many(Reference, "The entity that caused the expenses. Refers to: Patient, Device, Practitioner, PractitionerRole, Location, HealthcareService, Organization."),

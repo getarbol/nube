@@ -4,14 +4,14 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { code, instant, many, one, oneOf, required, string, url } from '../fields';
+import { code, instant, listedCode, many, one, required, string, url } from '../fields';
 import { domainResource } from '../resource';
 import { ContactPoint } from './datatypes';
 
 /** The channel on which to report matches to the criteria. */
 export type SubscriptionChannel = R4.SubscriptionChannel;
 export const SubscriptionChannel: FhirSchema<SubscriptionChannel> = backbone("SubscriptionChannel", "The channel on which to report matches to the criteria.", () => ({
-  type: required(one(oneOf("rest-hook", "websocket", "email", "sms", "message"), "The type of channel to send notifications on.")),
+  type: required(one(listedCode("rest-hook", "websocket", "email", "sms", "message"), "The type of channel to send notifications on.")),
   endpoint: one(url, "Where the channel points to."),
   payload: one(code, "MIME type to send, or omit for no payload."),
   header: many(string, "Usage depends on the channel type."),
@@ -20,7 +20,7 @@ export const SubscriptionChannel: FhirSchema<SubscriptionChannel> = backbone("Su
 /** The subscription resource is used to define a push-based subscription from a server to another system. */
 export type Subscription = R4.Subscription;
 export const Subscription: FhirSchema<Subscription> = domainResource("Subscription", "The subscription resource is used to define a push-based subscription from a server to another system.", () => ({
-  status: required(one(oneOf("requested", "active", "error", "off"), "The status of the subscription, which marks the server state for managing the subscription.")),
+  status: required(one(listedCode("requested", "active", "error", "off"), "The status of the subscription, which marks the server state for managing the subscription.")),
   contact: many(ContactPoint, "Contact details for source (e.g. troubleshooting)."),
   end: one(instant, "When to automatically delete the subscription."),
   reason: required(one(string, "Description of why this subscription was created.")),

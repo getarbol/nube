@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { boolean, bound, canonical, choice, date, dateTime, many, markdown, one, oneOf, required, string, uri } from '../fields';
+import { boolean, bound, canonical, choice, date, dateTime, listedCode, many, markdown, one, required, string, uri } from '../fields';
 import { domainResource } from '../resource';
 import { CodeableConcept, ContactDetail, Expression, Identifier, Period, Reference, RelatedArtifact, UsageContext } from './datatypes';
 
@@ -60,7 +60,7 @@ export const Measure: FhirSchema<Measure> = domainResource("Measure", "The Measu
   name: one(string, "Name for this measure (computer friendly)."),
   title: one(string, "Name for this measure (human friendly)."),
   subtitle: one(string, "Subordinate title of the measure."),
-  status: required(one(oneOf("draft", "active", "retired", "unknown"), "The status of this measure.")),
+  status: required(one(listedCode("draft", "active", "retired", "unknown"), "The status of this measure.")),
   experimental: one(boolean, "For testing purposes, not real usage."),
   subject: choice({ CodeableConcept, Reference }, "E.g. Patient, Practitioner, RelatedPerson, Organization, Location, Device. Refers to: Group."),
   date: one(dateTime, "Date last changed."),

@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { choice, dateTime, decimal, integer, many, one, oneOf, string } from '../fields';
+import { choice, dateTime, decimal, integer, listedCode, many, one, string } from '../fields';
 import { domainResource } from '../resource';
 import { CodeableConcept, Identifier, Period, Reference } from './datatypes';
 
@@ -37,7 +37,7 @@ export type BiologicallyDerivedProductStorage = R4.BiologicallyDerivedProductSto
 export const BiologicallyDerivedProductStorage: FhirSchema<BiologicallyDerivedProductStorage> = backbone("BiologicallyDerivedProductStorage", "Product storage.", () => ({
   description: one(string, "Description of storage."),
   temperature: one(decimal, "Storage temperature."),
-  scale: one(oneOf("farenheit", "celsius", "kelvin"), "Temperature scale used."),
+  scale: one(listedCode("farenheit", "celsius", "kelvin"), "Temperature scale used."),
   duration: one(Period, "Storage timeperiod."),
 }));
 
@@ -45,9 +45,9 @@ export const BiologicallyDerivedProductStorage: FhirSchema<BiologicallyDerivedPr
 export type BiologicallyDerivedProduct = R4.BiologicallyDerivedProduct;
 export const BiologicallyDerivedProduct: FhirSchema<BiologicallyDerivedProduct> = domainResource("BiologicallyDerivedProduct", "A material substance originating from a biological entity intended to be transplanted or infused into another (possibly the same) biological entity.", () => ({
   identifier: many(Identifier, "External ids for this item."),
-  productCategory: one(oneOf("organ", "tissue", "fluid", "cells", "biologicalAgent"), "Broad category of this product."),
+  productCategory: one(listedCode("organ", "tissue", "fluid", "cells", "biologicalAgent"), "Broad category of this product."),
   productCode: one(CodeableConcept, "What this biologically derived product is."),
-  status: one(oneOf("available", "unavailable"), "Whether the product is currently available."),
+  status: one(listedCode("available", "unavailable"), "Whether the product is currently available."),
   request: many(Reference, "Procedure request. Refers to: ServiceRequest."),
   quantity: one(integer, "The amount of this biologically derived product."),
   parent: many(Reference, "BiologicallyDerivedProduct parent. Refers to: BiologicallyDerivedProduct."),

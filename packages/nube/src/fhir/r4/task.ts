@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { base64Binary, boolean, canonical, choice, code, date, dateTime, decimal, id, instant, integer, many, markdown, oid, one, oneOf, positiveInt, required, string, time, unsignedInt, uri, url, uuid } from '../fields';
+import { base64Binary, boolean, canonical, choice, code, date, dateTime, decimal, id, instant, integer, listedCode, many, markdown, oid, one, positiveInt, required, string, time, unsignedInt, uri, url, uuid } from '../fields';
 import { domainResource } from '../resource';
 import { Address, Annotation, Attachment, CodeableConcept, Coding, ContactDetail, ContactPoint, Contributor, DataRequirement, Dosage, Expression, HumanName, Identifier, Meta, Money, ParameterDefinition, Period, Quantity, Range, Ratio, Reference, RelatedArtifact, SampledData, Signature, Timing, TriggerDefinition, UsageContext } from './datatypes';
 
@@ -39,11 +39,11 @@ export const Task: FhirSchema<Task> = domainResource("Task", "A task to be perfo
   basedOn: many(Reference, "Request fulfilled by this task."),
   groupIdentifier: one(Identifier, "Requisition or grouper id."),
   partOf: many(Reference, "Composite task. Refers to: Task."),
-  status: required(one(oneOf("draft", "requested", "received", "accepted", "rejected", "ready", "cancelled", "in-progress", "on-hold", "failed", "completed", "entered-in-error"), "The current status of the task.")),
+  status: required(one(listedCode("draft", "requested", "received", "accepted", "rejected", "ready", "cancelled", "in-progress", "on-hold", "failed", "completed", "entered-in-error"), "The current status of the task.")),
   statusReason: one(CodeableConcept, "Reason for current status."),
   businessStatus: one(CodeableConcept, "E.g. \"Specimen collected\", \"IV prepped\"."),
-  intent: required(one(oneOf("unknown", "proposal", "plan", "order", "original-order", "reflex-order", "filler-order", "instance-order", "option"), "Indicates the \"level\" of actionability associated with the Task, i.e. i+R[9]Cs this a proposed task, a planned task, an actionable task, etc.")),
-  priority: one(oneOf("routine", "urgent", "asap", "stat"), "Indicates how quickly the Task should be addressed with respect to other requests."),
+  intent: required(one(listedCode("unknown", "proposal", "plan", "order", "original-order", "reflex-order", "filler-order", "instance-order", "option"), "Indicates the \"level\" of actionability associated with the Task, i.e. i+R[9]Cs this a proposed task, a planned task, an actionable task, etc.")),
+  priority: one(listedCode("routine", "urgent", "asap", "stat"), "Indicates how quickly the Task should be addressed with respect to other requests."),
   code: one(CodeableConcept, "Task Type."),
   description: one(string, "Human-readable explanation of task."),
   focus: one(Reference, "What task is acting on."),

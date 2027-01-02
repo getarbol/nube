@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { boolean, decimal, many, one, oneOf, required, string, time } from '../fields';
+import { boolean, decimal, listedCode, many, one, required, string, time } from '../fields';
 import { domainResource } from '../resource';
 import { Address, CodeableConcept, Coding, ContactPoint, Identifier, Reference } from './datatypes';
 
@@ -19,7 +19,7 @@ export const LocationPosition: FhirSchema<LocationPosition> = backbone("Location
 /** What days/times during a week is this location usually open. */
 export type LocationHoursOfOperation = R4.LocationHoursOfOperation;
 export const LocationHoursOfOperation: FhirSchema<LocationHoursOfOperation> = backbone("LocationHoursOfOperation", "What days/times during a week is this location usually open.", () => ({
-  daysOfWeek: many(oneOf("mon", "tue", "wed", "thu", "fri", "sat", "sun"), "Indicates which days of the week are available between the start and end Times."),
+  daysOfWeek: many(listedCode("mon", "tue", "wed", "thu", "fri", "sat", "sun"), "Indicates which days of the week are available between the start and end Times."),
   allDay: one(boolean, "The Location is open all day."),
   openingTime: one(time, "Time that the Location opens."),
   closingTime: one(time, "Time that the Location closes."),
@@ -29,12 +29,12 @@ export const LocationHoursOfOperation: FhirSchema<LocationHoursOfOperation> = ba
 export type Location = R4.Location;
 export const Location: FhirSchema<Location> = domainResource("Location", "Details and position information for a physical place where services are provided and resources and participants may be stored, found, contained, or accommodated.", () => ({
   identifier: many(Identifier, "Unique code or number identifying the location to its users."),
-  status: one(oneOf("active", "suspended", "inactive"), "The status property covers the general availability of the resource, not the current value which may be covered by the operationStatus, or by a schedule/slots if they are configured for the location."),
+  status: one(listedCode("active", "suspended", "inactive"), "The status property covers the general availability of the resource, not the current value which may be covered by the operationStatus, or by a schedule/slots if they are configured for the location."),
   operationalStatus: one(Coding, "The operational status of the location (typically only for a bed/room)."),
   name: one(string, "Name of the location as used by humans."),
   alias: many(string, "A list of alternate names that the location is known as, or was known as, in the past."),
   description: one(string, "Additional details about the location that could be displayed as further information to identify the location beyond its name."),
-  mode: one(oneOf("instance", "kind"), "Indicates whether a resource instance represents a specific location or a class of locations."),
+  mode: one(listedCode("instance", "kind"), "Indicates whether a resource instance represents a specific location or a class of locations."),
   type: many(CodeableConcept, "Type of function performed."),
   telecom: many(ContactPoint, "Contact details of the location."),
   address: one(Address, "Physical location."),

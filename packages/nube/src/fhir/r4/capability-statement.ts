@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { boolean, canonical, code, dateTime, many, markdown, one, oneOf, required, string, unsignedInt, uri, url } from '../fields';
+import { boolean, canonical, code, dateTime, listedCode, many, markdown, one, required, string, unsignedInt, uri, url } from '../fields';
 import { domainResource } from '../resource';
 import { CodeableConcept, Coding, ContactDetail, Reference, UsageContext } from './datatypes';
 
@@ -35,7 +35,7 @@ export const CapabilityStatementRestSecurity: FhirSchema<CapabilityStatementRest
 /** What operations are supported? */
 export type CapabilityStatementRestResourceInteraction = R4.CapabilityStatementRestResourceInteraction;
 export const CapabilityStatementRestResourceInteraction: FhirSchema<CapabilityStatementRestResourceInteraction> = backbone("CapabilityStatementRestResourceInteraction", "What operations are supported?", () => ({
-  code: required(one(oneOf("read", "vread", "update", "patch", "delete", "history-instance", "history-type", "create", "search-type"), "Coded identifier of the operation, supported by the system resource.")),
+  code: required(one(listedCode("read", "vread", "update", "patch", "delete", "history-instance", "history-type", "create", "search-type"), "Coded identifier of the operation, supported by the system resource.")),
   documentation: one(markdown, "Anything special about operation behavior."),
 }));
 
@@ -44,7 +44,7 @@ export type CapabilityStatementRestResourceSearchParam = R4.CapabilityStatementR
 export const CapabilityStatementRestResourceSearchParam: FhirSchema<CapabilityStatementRestResourceSearchParam> = backbone("CapabilityStatementRestResourceSearchParam", "Search parameters supported by implementation.", () => ({
   name: required(one(string, "Name of search parameter.")),
   definition: one(canonical, "Source of definition for parameter. Refers to: SearchParameter."),
-  type: required(one(oneOf("number", "date", "string", "token", "reference", "composite", "quantity", "uri", "special"), "The type of value a search parameter refers to, and how the content is interpreted.")),
+  type: required(one(listedCode("number", "date", "string", "token", "reference", "composite", "quantity", "uri", "special"), "The type of value a search parameter refers to, and how the content is interpreted.")),
   documentation: one(markdown, "Server-specific usage."),
 }));
 
@@ -59,19 +59,19 @@ export const CapabilityStatementRestResourceOperation: FhirSchema<CapabilityStat
 /** Resource served on the REST interface. */
 export type CapabilityStatementRestResource = R4.CapabilityStatementRestResource;
 export const CapabilityStatementRestResource: FhirSchema<CapabilityStatementRestResource> = backbone("CapabilityStatementRestResource", "Resource served on the REST interface.", () => ({
-  type: required(one(oneOf("Account", "ActivityDefinition", "AdverseEvent", "AllergyIntolerance", "Appointment", "AppointmentResponse", "AuditEvent", "Basic", "Binary", "BiologicallyDerivedProduct", "BodyStructure", "Bundle", "CapabilityStatement", "CarePlan", "CareTeam", "CatalogEntry", "ChargeItem", "ChargeItemDefinition", "Claim", "ClaimResponse", "ClinicalImpression", "CodeSystem", "Communication", "CommunicationRequest", "CompartmentDefinition", "Composition", "ConceptMap", "Condition", "Consent", "Contract", "Coverage", "CoverageEligibilityRequest", "CoverageEligibilityResponse", "DetectedIssue", "Device", "DeviceDefinition", "DeviceMetric", "DeviceRequest", "DeviceUseStatement", "DiagnosticReport", "DocumentManifest", "DocumentReference", "DomainResource", "EffectEvidenceSynthesis", "Encounter", "Endpoint", "EnrollmentRequest", "EnrollmentResponse", "EpisodeOfCare", "EventDefinition", "Evidence", "EvidenceVariable", "ExampleScenario", "ExplanationOfBenefit", "FamilyMemberHistory", "Flag", "Goal", "GraphDefinition", "Group", "GuidanceResponse", "HealthcareService", "ImagingStudy", "Immunization", "ImmunizationEvaluation", "ImmunizationRecommendation", "ImplementationGuide", "InsurancePlan", "Invoice", "Library", "Linkage", "List", "Location", "Measure", "MeasureReport", "Media", "Medication", "MedicationAdministration", "MedicationDispense", "MedicationKnowledge", "MedicationRequest", "MedicationStatement", "MedicinalProduct", "MedicinalProductAuthorization", "MedicinalProductContraindication", "MedicinalProductIndication", "MedicinalProductIngredient", "MedicinalProductInteraction", "MedicinalProductManufactured", "MedicinalProductPackaged", "MedicinalProductPharmaceutical", "MedicinalProductUndesirableEffect", "MessageDefinition", "MessageHeader", "MolecularSequence", "NamingSystem", "NutritionOrder", "Observation", "ObservationDefinition", "OperationDefinition", "OperationOutcome", "Organization", "OrganizationAffiliation", "Parameters", "Patient", "PaymentNotice", "PaymentReconciliation", "Person", "PlanDefinition", "Practitioner", "PractitionerRole", "Procedure", "Provenance", "Questionnaire", "QuestionnaireResponse", "RelatedPerson", "RequestGroup", "ResearchDefinition", "ResearchElementDefinition", "ResearchStudy", "ResearchSubject", "Resource", "RiskAssessment", "RiskEvidenceSynthesis", "Schedule", "SearchParameter", "ServiceRequest", "Slot", "Specimen", "SpecimenDefinition", "StructureDefinition", "StructureMap", "Subscription", "Substance", "SubstanceNucleicAcid", "SubstancePolymer", "SubstanceProtein", "SubstanceReferenceInformation", "SubstanceSourceMaterial", "SubstanceSpecification", "SupplyDelivery", "SupplyRequest", "Task", "TerminologyCapabilities", "TestReport", "TestScript", "ValueSet", "VerificationResult", "VisionPrescription"), "A resource type that is supported.")),
+  type: required(one(listedCode("Account", "ActivityDefinition", "AdverseEvent", "AllergyIntolerance", "Appointment", "AppointmentResponse", "AuditEvent", "Basic", "Binary", "BiologicallyDerivedProduct", "BodyStructure", "Bundle", "CapabilityStatement", "CarePlan", "CareTeam", "CatalogEntry", "ChargeItem", "ChargeItemDefinition", "Claim", "ClaimResponse", "ClinicalImpression", "CodeSystem", "Communication", "CommunicationRequest", "CompartmentDefinition", "Composition", "ConceptMap", "Condition", "Consent", "Contract", "Coverage", "CoverageEligibilityRequest", "CoverageEligibilityResponse", "DetectedIssue", "Device", "DeviceDefinition", "DeviceMetric", "DeviceRequest", "DeviceUseStatement", "DiagnosticReport", "DocumentManifest", "DocumentReference", "DomainResource", "EffectEvidenceSynthesis", "Encounter", "Endpoint", "EnrollmentRequest", "EnrollmentResponse", "EpisodeOfCare", "EventDefinition", "Evidence", "EvidenceVariable", "ExampleScenario", "ExplanationOfBenefit", "FamilyMemberHistory", "Flag", "Goal", "GraphDefinition", "Group", "GuidanceResponse", "HealthcareService", "ImagingStudy", "Immunization", "ImmunizationEvaluation", "ImmunizationRecommendation", "ImplementationGuide", "InsurancePlan", "Invoice", "Library", "Linkage", "List", "Location", "Measure", "MeasureReport", "Media", "Medication", "MedicationAdministration", "MedicationDispense", "MedicationKnowledge", "MedicationRequest", "MedicationStatement", "MedicinalProduct", "MedicinalProductAuthorization", "MedicinalProductContraindication", "MedicinalProductIndication", "MedicinalProductIngredient", "MedicinalProductInteraction", "MedicinalProductManufactured", "MedicinalProductPackaged", "MedicinalProductPharmaceutical", "MedicinalProductUndesirableEffect", "MessageDefinition", "MessageHeader", "MolecularSequence", "NamingSystem", "NutritionOrder", "Observation", "ObservationDefinition", "OperationDefinition", "OperationOutcome", "Organization", "OrganizationAffiliation", "Parameters", "Patient", "PaymentNotice", "PaymentReconciliation", "Person", "PlanDefinition", "Practitioner", "PractitionerRole", "Procedure", "Provenance", "Questionnaire", "QuestionnaireResponse", "RelatedPerson", "RequestGroup", "ResearchDefinition", "ResearchElementDefinition", "ResearchStudy", "ResearchSubject", "Resource", "RiskAssessment", "RiskEvidenceSynthesis", "Schedule", "SearchParameter", "ServiceRequest", "Slot", "Specimen", "SpecimenDefinition", "StructureDefinition", "StructureMap", "Subscription", "Substance", "SubstanceNucleicAcid", "SubstancePolymer", "SubstanceProtein", "SubstanceReferenceInformation", "SubstanceSourceMaterial", "SubstanceSpecification", "SupplyDelivery", "SupplyRequest", "Task", "TerminologyCapabilities", "TestReport", "TestScript", "ValueSet", "VerificationResult", "VisionPrescription"), "A resource type that is supported.")),
   profile: one(canonical, "Base System profile for all uses of resource. Refers to: StructureDefinition."),
   supportedProfile: many(canonical, "Profiles for use cases supported. Refers to: StructureDefinition."),
   documentation: one(markdown, "Additional information about the use of the resource type."),
   interaction: many(CapabilityStatementRestResourceInteraction),
-  versioning: one(oneOf("no-version", "versioned", "versioned-update"), "This field is set to no-version to specify that the system does not support (server) or use (client) versioning for this resource type."),
+  versioning: one(listedCode("no-version", "versioned", "versioned-update"), "This field is set to no-version to specify that the system does not support (server) or use (client) versioning for this resource type."),
   readHistory: one(boolean, "Whether vRead can return past versions."),
   updateCreate: one(boolean, "If update can commit to a new identity."),
   conditionalCreate: one(boolean, "If allows/uses conditional create."),
-  conditionalRead: one(oneOf("not-supported", "modified-since", "not-match", "full-support"), "A code that indicates how the server supports conditional read."),
+  conditionalRead: one(listedCode("not-supported", "modified-since", "not-match", "full-support"), "A code that indicates how the server supports conditional read."),
   conditionalUpdate: one(boolean, "If allows/uses conditional update."),
-  conditionalDelete: one(oneOf("not-supported", "single", "multiple"), "A code that indicates how the server supports conditional delete."),
-  referencePolicy: many(oneOf("literal", "logical", "resolves", "enforced", "local"), "A set of flags that defines how references are supported."),
+  conditionalDelete: one(listedCode("not-supported", "single", "multiple"), "A code that indicates how the server supports conditional delete."),
+  referencePolicy: many(listedCode("literal", "logical", "resolves", "enforced", "local"), "A set of flags that defines how references are supported."),
   searchInclude: many(string, "_include values supported by the server."),
   searchRevInclude: many(string, "_revinclude values supported by the server."),
   searchParam: many(CapabilityStatementRestResourceSearchParam),
@@ -81,14 +81,14 @@ export const CapabilityStatementRestResource: FhirSchema<CapabilityStatementRest
 /** What operations are supported? */
 export type CapabilityStatementRestInteraction = R4.CapabilityStatementRestInteraction;
 export const CapabilityStatementRestInteraction: FhirSchema<CapabilityStatementRestInteraction> = backbone("CapabilityStatementRestInteraction", "What operations are supported?", () => ({
-  code: required(one(oneOf("transaction", "batch", "search-system", "history-system"), "A coded identifier of the operation, supported by the system.")),
+  code: required(one(listedCode("transaction", "batch", "search-system", "history-system"), "A coded identifier of the operation, supported by the system.")),
   documentation: one(markdown, "Anything special about operation behavior."),
 }));
 
 /** If the endpoint is a RESTful one. */
 export type CapabilityStatementRest = R4.CapabilityStatementRest;
 export const CapabilityStatementRest: FhirSchema<CapabilityStatementRest> = backbone("CapabilityStatementRest", "If the endpoint is a RESTful one.", () => ({
-  mode: required(one(oneOf("client", "server"), "Identifies whether this portion of the statement is describing the ability to initiate or receive restful operations.")),
+  mode: required(one(listedCode("client", "server"), "Identifies whether this portion of the statement is describing the ability to initiate or receive restful operations.")),
   documentation: one(markdown, "General description of implementation."),
   security: one(CapabilityStatementRestSecurity),
   resource: many(CapabilityStatementRestResource),
@@ -108,7 +108,7 @@ export const CapabilityStatementMessagingEndpoint: FhirSchema<CapabilityStatemen
 /** Messages supported by this system. */
 export type CapabilityStatementMessagingSupportedMessage = R4.CapabilityStatementMessagingSupportedMessage;
 export const CapabilityStatementMessagingSupportedMessage: FhirSchema<CapabilityStatementMessagingSupportedMessage> = backbone("CapabilityStatementMessagingSupportedMessage", "Messages supported by this system.", () => ({
-  mode: required(one(oneOf("sender", "receiver"), "The mode of this event declaration - whether application is sender or receiver.")),
+  mode: required(one(listedCode("sender", "receiver"), "The mode of this event declaration - whether application is sender or receiver.")),
   definition: required(one(canonical, "Message supported by this system. Refers to: MessageDefinition.")),
 }));
 
@@ -124,7 +124,7 @@ export const CapabilityStatementMessaging: FhirSchema<CapabilityStatementMessagi
 /** Document definition. */
 export type CapabilityStatementDocument = R4.CapabilityStatementDocument;
 export const CapabilityStatementDocument: FhirSchema<CapabilityStatementDocument> = backbone("CapabilityStatementDocument", "Document definition.", () => ({
-  mode: required(one(oneOf("producer", "consumer"), "Mode of this document declaration - whether an application is a producer or consumer.")),
+  mode: required(one(listedCode("producer", "consumer"), "Mode of this document declaration - whether an application is a producer or consumer.")),
   documentation: one(markdown, "Description of document support."),
   profile: required(one(canonical, "Constraint on the resources used in the document. Refers to: StructureDefinition.")),
 }));
@@ -136,7 +136,7 @@ export const CapabilityStatement: FhirSchema<CapabilityStatement> = domainResour
   version: one(string, "Business version of the capability statement."),
   name: one(string, "Name for this capability statement (computer friendly)."),
   title: one(string, "Name for this capability statement (human friendly)."),
-  status: required(one(oneOf("draft", "active", "retired", "unknown"), "The status of this capability statement.")),
+  status: required(one(listedCode("draft", "active", "retired", "unknown"), "The status of this capability statement.")),
   experimental: one(boolean, "For testing purposes, not real usage."),
   date: required(one(dateTime, "Date last changed.")),
   publisher: one(string, "Name of the publisher (organization or individual)."),
@@ -146,12 +146,12 @@ export const CapabilityStatement: FhirSchema<CapabilityStatement> = domainResour
   jurisdiction: many(CodeableConcept, "Intended jurisdiction for capability statement (if applicable)."),
   purpose: one(markdown, "Why this capability statement is defined."),
   copyright: one(markdown, "Use and/or publishing restrictions."),
-  kind: required(one(oneOf("instance", "capability", "requirements"), "The way that this statement is intended to be used, to describe an actual running instance of software, a particular product (kind, not instance of software) or a class of implementation (e.g. a desired purchase).")),
+  kind: required(one(listedCode("instance", "capability", "requirements"), "The way that this statement is intended to be used, to describe an actual running instance of software, a particular product (kind, not instance of software) or a class of implementation (e.g. a desired purchase).")),
   instantiates: many(canonical, "Canonical URL of another capability statement this implements. Refers to: CapabilityStatement."),
   imports: many(canonical, "Canonical URL of another capability statement this adds to. Refers to: CapabilityStatement."),
   software: one(CapabilityStatementSoftware),
   implementation: one(CapabilityStatementImplementation),
-  fhirVersion: required(one(oneOf("0.01", "0.05", "0.06", "0.11", "0.0.80", "0.0.81", "0.0.82", "0.4.0", "0.5.0", "1.0.0", "1.0.1", "1.0.2", "1.1.0", "1.4.0", "1.6.0", "1.8.0", "3.0.0", "3.0.1", "3.3.0", "3.5.0", "4.0.0", "4.0.1"), "FHIR Version the system supports.")),
+  fhirVersion: required(one(listedCode("0.01", "0.05", "0.06", "0.11", "0.0.80", "0.0.81", "0.0.82", "0.4.0", "0.5.0", "1.0.0", "1.0.1", "1.0.2", "1.1.0", "1.4.0", "1.6.0", "1.8.0", "3.0.0", "3.0.1", "3.3.0", "3.5.0", "4.0.0", "4.0.1"), "FHIR Version the system supports.")),
   format: required(many(code, "A list of the formats supported by this implementation using their content types.")),
   patchFormat: many(code, "Patch formats supported."),
   implementationGuide: many(canonical, "Implementation guides supported. Refers to: ImplementationGuide."),

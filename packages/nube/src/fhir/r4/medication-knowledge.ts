@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { base64Binary, boolean, choice, many, markdown, one, oneOf, required, string } from '../fields';
+import { base64Binary, boolean, choice, listedCode, many, markdown, one, required, string } from '../fields';
 import { domainResource } from '../resource';
 import { CodeableConcept, Dosage, Money, Quantity, Ratio, Reference } from './datatypes';
 
@@ -129,7 +129,7 @@ export const MedicationKnowledgeKinetics: FhirSchema<MedicationKnowledgeKinetics
 export type MedicationKnowledge = R4.MedicationKnowledge;
 export const MedicationKnowledge: FhirSchema<MedicationKnowledge> = domainResource("MedicationKnowledge", "Information about a medication that is used to support knowledge.", () => ({
   code: one(CodeableConcept, "Code that identifies this medication."),
-  status: one(oneOf("active", "inactive", "entered-in-error"), "A code to indicate if the medication is in active use."),
+  status: one(listedCode("active", "inactive", "entered-in-error"), "A code to indicate if the medication is in active use."),
   manufacturer: one(Reference, "Manufacturer of the item. Refers to: Organization."),
   doseForm: one(CodeableConcept, "Describes the form of the item."),
   amount: one(Quantity, "Amount of drug in package."),

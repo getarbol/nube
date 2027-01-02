@@ -3,7 +3,7 @@
 import type * as R4 from 'fhir/r4';
 
 import type { FhirSchema } from '../fhir-object';
-import { canonical, choice, dateTime, many, one, oneOf, required, uri } from '../fields';
+import { canonical, choice, dateTime, listedCode, many, one, required, uri } from '../fields';
 import { domainResource } from '../resource';
 import { Annotation, CodeableConcept, DataRequirement, Identifier, Reference } from './datatypes';
 
@@ -13,7 +13,7 @@ export const GuidanceResponse: FhirSchema<GuidanceResponse> = domainResource("Gu
   requestIdentifier: one(Identifier, "The identifier of the request associated with this response, if any."),
   identifier: many(Identifier, "Business identifier."),
   module: required(choice({ uri, canonical, CodeableConcept }, "What guidance was requested.")),
-  status: required(one(oneOf("success", "data-requested", "data-required", "in-progress", "failure", "entered-in-error"), "The status of the response.")),
+  status: required(one(listedCode("success", "data-requested", "data-required", "in-progress", "failure", "entered-in-error"), "The status of the response.")),
   subject: one(Reference, "Patient the request was performed for. Refers to: Patient, Group."),
   encounter: one(Reference, "Encounter during which the response was returned. Refers to: Encounter."),
   occurrenceDateTime: one(dateTime, "When the guidance response was processed."),

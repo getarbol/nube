@@ -3,7 +3,7 @@
 import type * as R4 from 'fhir/r4';
 
 import type { FhirSchema } from '../fhir-object';
-import { boolean, choice, date, dateTime, many, markdown, one, oneOf, required, string, uri } from '../fields';
+import { boolean, choice, date, dateTime, listedCode, many, markdown, one, required, string, uri } from '../fields';
 import { domainResource } from '../resource';
 import { Attachment, CodeableConcept, ContactDetail, DataRequirement, Identifier, ParameterDefinition, Period, Reference, RelatedArtifact, UsageContext } from './datatypes';
 
@@ -16,7 +16,7 @@ export const Library: FhirSchema<Library> = domainResource("Library", "The Libra
   name: one(string, "Name for this library (computer friendly)."),
   title: one(string, "Name for this library (human friendly)."),
   subtitle: one(string, "Subordinate title of the library."),
-  status: required(one(oneOf("draft", "active", "retired", "unknown"), "The status of this library.")),
+  status: required(one(listedCode("draft", "active", "retired", "unknown"), "The status of this library.")),
   experimental: one(boolean, "For testing purposes, not real usage."),
   type: required(one(CodeableConcept, "Identifies the type of library such as a Logic Library, Model Definition, Asset Collection, or Module Definition.")),
   subject: choice({ CodeableConcept, Reference }, "Type of individual the library content is focused on. Refers to: Group."),

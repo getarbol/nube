@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { boolean, choice, date, dateTime, decimal, integer, itself, many, markdown, one, oneOf, required, string, time, unsignedInt, uri } from '../fields';
+import { boolean, choice, date, dateTime, decimal, integer, itself, listedCode, many, markdown, one, required, string, time, unsignedInt, uri } from '../fields';
 import { domainResource } from '../resource';
 import { Annotation, Attachment, CodeableConcept, Coding, Identifier, Money, Period, Quantity, Reference, Signature, Timing } from './datatypes';
 
@@ -15,7 +15,7 @@ export const ContractContentDefinition: FhirSchema<ContractContentDefinition> = 
   subType: one(CodeableConcept, "Detailed Content Type Definition."),
   publisher: one(Reference, "Publisher Entity. Refers to: Practitioner, PractitionerRole, Organization."),
   publicationDate: one(dateTime, "When published."),
-  publicationStatus: required(one(oneOf("amended", "appended", "cancelled", "disputed", "entered-in-error", "executable", "executed", "negotiable", "offered", "policy", "rejected", "renewed", "revoked", "resolved", "terminated"), "amended | appended | cancelled | disputed | entered-in-error | executable | executed | negotiable | offered | policy | rejected | renewed | revoked | resolved | terminated.")),
+  publicationStatus: required(one(listedCode("amended", "appended", "cancelled", "disputed", "entered-in-error", "executable", "executed", "negotiable", "offered", "policy", "rejected", "renewed", "revoked", "resolved", "terminated"), "amended | appended | cancelled | disputed | entered-in-error | executable | executed | negotiable | offered | policy | rejected | renewed | revoked | resolved | terminated.")),
   copyright: one(markdown, "Publication Ownership."),
 }));
 
@@ -185,7 +185,7 @@ export const Contract: FhirSchema<Contract> = domainResource("Contract", "Legall
   identifier: many(Identifier, "Contract number."),
   url: one(uri, "Basal definition."),
   version: one(string, "Business edition."),
-  status: one(oneOf("amended", "appended", "cancelled", "disputed", "entered-in-error", "executable", "executed", "negotiable", "offered", "policy", "rejected", "renewed", "revoked", "resolved", "terminated"), "The status of the resource instance."),
+  status: one(listedCode("amended", "appended", "cancelled", "disputed", "entered-in-error", "executable", "executed", "negotiable", "offered", "policy", "rejected", "renewed", "revoked", "resolved", "terminated"), "The status of the resource instance."),
   legalState: one(CodeableConcept, "Negotiation status."),
   instantiatesCanonical: one(Reference, "Source Contract Definition. Refers to: Contract."),
   instantiatesUri: one(uri, "External Contract Definition."),

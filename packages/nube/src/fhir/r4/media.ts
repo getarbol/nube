@@ -3,7 +3,7 @@
 import type * as R4 from 'fhir/r4';
 
 import type { FhirSchema } from '../fhir-object';
-import { choice, dateTime, decimal, instant, many, one, oneOf, positiveInt, required, string } from '../fields';
+import { choice, dateTime, decimal, instant, listedCode, many, one, positiveInt, required, string } from '../fields';
 import { domainResource } from '../resource';
 import { Annotation, Attachment, CodeableConcept, Identifier, Period, Reference } from './datatypes';
 
@@ -13,7 +13,7 @@ export const Media: FhirSchema<Media> = domainResource("Media", "A photo, video,
   identifier: many(Identifier, "Identifier(s) for the image."),
   basedOn: many(Reference, "Procedure that caused this media to be created. Refers to: ServiceRequest, CarePlan."),
   partOf: many(Reference, "Part of referenced event."),
-  status: required(one(oneOf("preparation", "in-progress", "not-done", "on-hold", "stopped", "completed", "entered-in-error", "unknown"), "The current state of the {{title}}.")),
+  status: required(one(listedCode("preparation", "in-progress", "not-done", "on-hold", "stopped", "completed", "entered-in-error", "unknown"), "The current state of the {{title}}.")),
   type: one(CodeableConcept, "Classification of media as image, video, or audio."),
   modality: one(CodeableConcept, "The type of acquisition equipment/process."),
   view: one(CodeableConcept, "Imaging view, e.g. Lateral or Antero-posterior."),

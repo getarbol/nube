@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { choice, dateTime, decimal, many, one, oneOf, required, string } from '../fields';
+import { choice, dateTime, decimal, listedCode, many, one, required, string } from '../fields';
 import { domainResource } from '../resource';
 import { Annotation, CodeableConcept, Identifier, Period, Range, Reference } from './datatypes';
 
@@ -25,7 +25,7 @@ export const RiskAssessment: FhirSchema<RiskAssessment> = domainResource("RiskAs
   identifier: many(Identifier, "Unique identifier for the assessment."),
   basedOn: one(Reference, "Request fulfilled by this assessment."),
   parent: one(Reference, "Part of this occurrence."),
-  status: required(one(oneOf("registered", "preliminary", "final", "amended", "corrected", "cancelled", "entered-in-error", "unknown"), "The status of the RiskAssessment, using the same statuses as an Observation.")),
+  status: required(one(listedCode("registered", "preliminary", "final", "amended", "corrected", "cancelled", "entered-in-error", "unknown"), "The status of the RiskAssessment, using the same statuses as an Observation.")),
   method: one(CodeableConcept, "Evaluation mechanism."),
   code: one(CodeableConcept, "Type of assessment."),
   subject: required(one(Reference, "Who/what does assessment apply to? Refers to: Patient, Group.")),

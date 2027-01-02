@@ -7,7 +7,7 @@ import type { LabRequest, LabRequestFields, SearchLabRequests } from './schemas'
 const TIME_ZONE = 'America/Bogota';
 
 /** Whether a request was asked for in a range of days or instants. */
-export const isAskedIn = (request: LabRequest, bounds: Parameters<typeof instantBounds>[0]): boolean =>
+export const wasOrdered = (request: LabRequest, bounds: Parameters<typeof instantBounds>[0]): boolean =>
   request.authoredOn !== undefined &&
   isInBounds(Temporal.Instant.from(request.authoredOn), instantBounds(bounds, TIME_ZONE));
 
@@ -21,7 +21,7 @@ const meets = (request: LabRequest, condition: SearchCondition<typeof LabRequest
       return condition.values.some((id) => request.subject.reference === `Patient/${id}`);
     }
     default: {
-      return isAskedIn(request, { [condition.operator]: condition.value });
+      return wasOrdered(request, { [condition.operator]: condition.value });
     }
   }
 };

@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { date, dateTime, decimal, integer, many, markdown, one, oneOf, required, string, uri } from '../fields';
+import { date, dateTime, decimal, integer, listedCode, many, markdown, one, required, string, uri } from '../fields';
 import { domainResource } from '../resource';
 import { Annotation, CodeableConcept, ContactDetail, Identifier, Period, Reference, RelatedArtifact, UsageContext } from './datatypes';
 
@@ -20,7 +20,7 @@ export const EffectEvidenceSynthesisSampleSize: FhirSchema<EffectEvidenceSynthes
 export type EffectEvidenceSynthesisResultsByExposure = R4.EffectEvidenceSynthesisResultsByExposure;
 export const EffectEvidenceSynthesisResultsByExposure: FhirSchema<EffectEvidenceSynthesisResultsByExposure> = backbone("EffectEvidenceSynthesisResultsByExposure", "What was the result per exposure?", () => ({
   description: one(string, "Description of results by exposure."),
-  exposureState: one(oneOf("exposure", "exposure-alternative"), "Whether these results are for the exposure state or alternative exposure state."),
+  exposureState: one(listedCode("exposure", "exposure-alternative"), "Whether these results are for the exposure state or alternative exposure state."),
   variantState: one(CodeableConcept, "Variant exposure states."),
   riskEvidenceSynthesis: required(one(Reference, "Risk evidence synthesis. Refers to: RiskEvidenceSynthesis.")),
 }));
@@ -69,7 +69,7 @@ export const EffectEvidenceSynthesis: FhirSchema<EffectEvidenceSynthesis> = doma
   version: one(string, "Business version of the effect evidence synthesis."),
   name: one(string, "Name for this effect evidence synthesis (computer friendly)."),
   title: one(string, "Name for this effect evidence synthesis (human friendly)."),
-  status: required(one(oneOf("draft", "active", "retired", "unknown"), "The status of this effect evidence synthesis.")),
+  status: required(one(listedCode("draft", "active", "retired", "unknown"), "The status of this effect evidence synthesis.")),
   date: one(dateTime, "Date last changed."),
   publisher: one(string, "Name of the publisher (organization or individual)."),
   contact: many(ContactDetail, "Contact details for the publisher."),

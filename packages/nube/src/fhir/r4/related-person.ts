@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { boolean, date, many, one, oneOf, required } from '../fields';
+import { boolean, date, listedCode, many, one, required } from '../fields';
 import { domainResource } from '../resource';
 import { Address, Attachment, CodeableConcept, ContactPoint, HumanName, Identifier, Period, Reference } from './datatypes';
 
@@ -24,7 +24,7 @@ export const RelatedPerson: FhirSchema<RelatedPerson> = domainResource("RelatedP
   relationship: many(CodeableConcept, "The nature of the relationship."),
   name: many(HumanName, "A name associated with the person."),
   telecom: many(ContactPoint, "A contact detail for the person."),
-  gender: one(oneOf("male", "female", "other", "unknown"), "Administrative Gender - the gender that the person is considered to have for administration and record keeping purposes."),
+  gender: one(listedCode("male", "female", "other", "unknown"), "Administrative Gender - the gender that the person is considered to have for administration and record keeping purposes."),
   birthDate: one(date, "The date on which the related person was born."),
   address: many(Address, "Address where the related person can be contacted or visited."),
   photo: many(Attachment, "Image of the person."),

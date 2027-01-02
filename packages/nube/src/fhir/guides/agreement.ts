@@ -13,14 +13,14 @@ export const holds = (said: unknown, only: unknown): boolean => {
     : said === only;
 };
 /** The codes a value says: its own, that of a `Coding`, or those of a `CodeableConcept`. */
-const codesIn = (said: unknown): unknown[] => {
+const listCodes = (said: unknown): unknown[] => {
   if (!isObject(said)) {
     return [said];
   }
-  return Array.isArray(said.coding) ? said.coding.flatMap(codesIn) : [said.code];
+  return Array.isArray(said.coding) ? said.coding.flatMap(listCodes) : [said.code];
 };
 const hasCode = (codes: Codes, said: unknown): boolean =>
-  codesIn(said).some((code) => codes.some(([known]) => known === code));
+  listCodes(said).some((code) => codes.some(([known]) => known === code));
 
 /** What a value that says another thing agrees with a rule. */
 export const DISAGREES = -1;
@@ -67,7 +67,7 @@ export const findClosest = <Kind extends ElementRule>(
   return { most, best: most === DISAGREES ? [] : kinds.filter((_, index) => scores[index] === most) };
 };
 /** The kind of a list that a value is of. */
-export const sliceFor = (slices: readonly Named[], said: unknown): Named | undefined => {
+export const findSlice = (slices: readonly Named[], said: unknown): Named | undefined => {
   const [slice] = findClosest(
     slices.map(([, rule]) => rule),
     said,

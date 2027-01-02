@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { boolean, choice, many, one, oneOf, required, string } from '../fields';
+import { boolean, choice, listedCode, many, one, required, string } from '../fields';
 import { domainResource } from '../resource';
 import { CodeableConcept, Identifier, Quantity, Range, Reference } from './datatypes';
 
@@ -41,7 +41,7 @@ export type SpecimenDefinitionTypeTested = R4.SpecimenDefinitionTypeTested;
 export const SpecimenDefinitionTypeTested: FhirSchema<SpecimenDefinitionTypeTested> = backbone("SpecimenDefinitionTypeTested", "Specimen in container intended for testing by lab.", () => ({
   isDerived: one(boolean, "Primary or secondary specimen."),
   type: one(CodeableConcept, "Type of intended specimen."),
-  preference: required(one(oneOf("preferred", "alternate"), "The preference for this type of conditioned specimen.")),
+  preference: required(one(listedCode("preferred", "alternate"), "The preference for this type of conditioned specimen.")),
   container: one(SpecimenDefinitionTypeTestedContainer),
   requirement: one(string, "Specimen requirements."),
   retentionTime: one(Quantity, "Specimen retention time."),

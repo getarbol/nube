@@ -32,7 +32,8 @@ import { defineExtension } from './extension';
 import type { CodeExtension, GuideExtension } from './extension';
 import { defineProfile } from './profile';
 import { registeredId } from './rda-ids';
-import type { Codes, ElementRule } from './rules';
+import { ABSENT, fixed, REQUIRED } from './rules';
+import type { ElementRule } from './rules';
 
 /** What the guide names in another way than HL7 and WHO do. */
 const renames = {
@@ -40,13 +41,11 @@ const renames = {
   'http://hl7.org/fhir/StructureDefinition/humanname-fathers-family': 'https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionFathersFamilyName',
   'http://hl7.org/fhir/StructureDefinition/humanname-mothers-family': 'https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionMothersFamilyName',
 };
-const valueCodingRule: ElementRule = {
-  parts: { system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ISO31661' }, version: { max: 0 }, code: { min: 1 }, userSelected: { max: 0 } },
-};
+const valueCodingRule: ElementRule = { parts: { system: fixed('https://fhir.minsalud.gov.co/rda/CodeSystem/ISO31661'), version: ABSENT, code: REQUIRED, userSelected: ABSENT } };
 const extensionPatientNationalityRule: ElementRule = {
   parts: {
-    extension: { list: true, max: 0 },
-    url: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionPatientNationality' },
+    extension: ABSENT,
+    url: fixed('https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionPatientNationality'),
     'value[x]': { min: 1, types: ['Coding'] },
     valueCoding: valueCodingRule,
   },
@@ -55,28 +54,17 @@ const extensionPatientNationalityRule: ElementRule = {
 export const extensionPatientNationality: CodeExtension = defineExtension(extensionPatientNationalityRule);
 const extensionBirthPlaceRule: ElementRule = {
   parts: {
-    extension: { list: true, max: 0 },
-    url: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionBirthPlace' },
+    extension: ABSENT,
+    url: fixed('https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionBirthPlace'),
     'value[x]': { min: 1, types: ['Address'] },
     valueAddress: {
-      parts: {
-        use: { max: 0 },
-        type: { max: 0 },
-        text: { max: 0 },
-        line: { list: true, max: 0 },
-        city: { min: 1 },
-        district: { max: 0 },
-        state: { min: 1 },
-        postalCode: { max: 0 },
-        country: { min: 1 },
-        period: { max: 0 },
-      },
+      parts: { use: ABSENT, type: ABSENT, text: ABSENT, line: ABSENT, city: REQUIRED, district: ABSENT, state: REQUIRED, postalCode: ABSENT, country: REQUIRED, period: ABSENT },
     },
   },
 };
 /** The extension `ExtensionBirthPlace`: https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionBirthPlace. */
 export const extensionBirthPlace: GuideExtension<Address> = defineExtension(extensionBirthPlaceRule);
-const codesColombianEthnicGroupCodes: Codes = [
+const codesColombianEthnicGroupCodes = [
   ['1', 'Indigena'],
   ['2', 'ROM (Gitano)'],
   ['3', 'Raizal (Archipielago San Andrés y Providencia)'],
@@ -84,42 +72,32 @@ const codesColombianEthnicGroupCodes: Codes = [
   ['5', 'Negro(a) o mulato(a) o afrocolombiano(a) o afrodescendiente'],
   ['6', 'Otras etnias'],
   ['99', 'Ninguna de las anteriores'],
-];
+] as const;
 /** The codes of `ColombianEthnicGroup`: https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianEthnicGroup. */
-export const ColombianEthnicGroup: CodeList<'1' | '2' | '3' | '4' | '5' | '6' | '99'> = defineCodeList(
+export const ColombianEthnicGroup: CodeList<(typeof codesColombianEthnicGroupCodes)[number][0]> = defineCodeList(
   'ColombianEthnicGroup',
   'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianEthnicGroup',
   codesColombianEthnicGroupCodes,
 );
 const extensionPatientEthnicityRule: ElementRule = {
   parts: {
-    extension: { list: true, max: 0 },
-    url: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionPatientEthnicity' },
+    extension: ABSENT,
+    url: fixed('https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionPatientEthnicity'),
     'value[x]': { min: 1, types: ['Coding'] },
     valueCoding: {
       codes: codesColombianEthnicGroupCodes,
-      parts: {
-        system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianEthnicGroup' },
-        version: { max: 0 },
-        code: { min: 1 },
-        display: { min: 1 },
-        userSelected: { max: 0 },
-      },
+      parts: { system: fixed('https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianEthnicGroup'), version: ABSENT, code: REQUIRED, display: REQUIRED, userSelected: ABSENT },
     },
   },
 };
 /** The extension `ExtensionPatientEthnicity`: https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionPatientEthnicity. */
-export const extensionPatientEthnicity: GuideExtension<'1' | '2' | '3' | '4' | '5' | '6' | '99'> = defineExtension(extensionPatientEthnicityRule);
+export const extensionPatientEthnicity: GuideExtension<(typeof codesColombianEthnicGroupCodes)[number][0]> = defineExtension(extensionPatientEthnicityRule);
 const extensionPatientEthnicCommunityRule: ElementRule = {
-  parts: {
-    extension: { list: true, max: 0 },
-    url: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionPatientEthnicCommunity' },
-    'value[x]': { min: 1, types: ['String'] },
-  },
+  parts: { extension: ABSENT, url: fixed('https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionPatientEthnicCommunity'), 'value[x]': { min: 1, types: ['String'] } },
 };
 /** The extension `ExtensionPatientEthnicCommunity`: https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionPatientEthnicCommunity. */
 export const extensionPatientEthnicCommunity: GuideExtension<string> = defineExtension(extensionPatientEthnicCommunityRule);
-const codesColombianDisabilityClassificationCodes: Codes = [
+const codesColombianDisabilityClassificationCodes = [
   ['01', 'Discapacidad física'],
   ['02', 'Discapacidad visual'],
   ['03', 'Discapacidad auditiva'],
@@ -128,65 +106,59 @@ const codesColombianDisabilityClassificationCodes: Codes = [
   ['06', 'Sordoceguera'],
   ['07', 'Discapacidad múltiple'],
   ['08', 'Sin discapacidad'],
-];
+] as const;
 /** The codes of `ColombianDisabilityClassification`: https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianDisabilityClassification. */
-export const ColombianDisabilityClassification: CodeList<'01' | '02' | '03' | '04' | '05' | '06' | '07' | '08'> = defineCodeList(
+export const ColombianDisabilityClassification: CodeList<(typeof codesColombianDisabilityClassificationCodes)[number][0]> = defineCodeList(
   'ColombianDisabilityClassification',
   'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianDisabilityClassification',
   codesColombianDisabilityClassificationCodes,
 );
 const extensionPatientDisabilityRule: ElementRule = {
   parts: {
-    extension: { list: true, max: 0 },
-    url: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionPatientDisability' },
+    extension: ABSENT,
+    url: fixed('https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionPatientDisability'),
     'value[x]': { min: 1, types: ['Coding'] },
     valueCoding: {
       codes: codesColombianDisabilityClassificationCodes,
       parts: {
-        system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianDisabilityClassification' },
-        version: { max: 0 },
-        code: { min: 1 },
-        display: { min: 1 },
-        userSelected: { max: 0 },
+        system: fixed('https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianDisabilityClassification'),
+        version: ABSENT,
+        code: REQUIRED,
+        display: REQUIRED,
+        userSelected: ABSENT,
       },
     },
   },
 };
 /** The extension `ExtensionPatientDisability`: https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionPatientDisability. */
-export const extensionPatientDisability: GuideExtension<'01' | '02' | '03' | '04' | '05' | '06' | '07' | '08'> = defineExtension(extensionPatientDisabilityRule);
-const codesColombianGenderIdentityCodes: Codes = [
+export const extensionPatientDisability: GuideExtension<(typeof codesColombianDisabilityClassificationCodes)[number][0]> = defineExtension(extensionPatientDisabilityRule);
+const codesColombianGenderIdentityCodes = [
   ['01', 'Masculino'],
   ['02', 'Femenino'],
   ['03', 'Transgénero'],
   ['04', 'Neutro'],
   ['05', 'No lo declara'],
-];
+] as const;
 /** The codes of `ColombianGenderIdentity`: https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianGenderIdentity. */
-export const ColombianGenderIdentity: CodeList<'01' | '02' | '03' | '04' | '05'> = defineCodeList(
+export const ColombianGenderIdentity: CodeList<(typeof codesColombianGenderIdentityCodes)[number][0]> = defineCodeList(
   'ColombianGenderIdentity',
   'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianGenderIdentity',
   codesColombianGenderIdentityCodes,
 );
 const extensionPatientGenderIdentityRule: ElementRule = {
   parts: {
-    extension: { list: true, max: 0 },
-    url: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionPatientGenderIdentity' },
+    extension: ABSENT,
+    url: fixed('https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionPatientGenderIdentity'),
     'value[x]': { min: 1, types: ['Coding'] },
     valueCoding: {
       codes: codesColombianGenderIdentityCodes,
-      parts: {
-        system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianGenderIdentity' },
-        version: { max: 0 },
-        code: { min: 1 },
-        display: { min: 1 },
-        userSelected: { max: 0 },
-      },
+      parts: { system: fixed('https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianGenderIdentity'), version: ABSENT, code: REQUIRED, display: REQUIRED, userSelected: ABSENT },
     },
   },
 };
 /** The extension `ExtensionPatientGenderIdentity`: https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionPatientGenderIdentity. */
-export const extensionPatientGenderIdentity: GuideExtension<'01' | '02' | '03' | '04' | '05'> = defineExtension(extensionPatientGenderIdentityRule);
-const codesColombianPersonIdentifierCodes: Codes = [
+export const extensionPatientGenderIdentity: GuideExtension<(typeof codesColombianGenderIdentityCodes)[number][0]> = defineExtension(extensionPatientGenderIdentityRule);
+const codesColombianPersonIdentifierCodes = [
   ['CN', 'Certificado de nacido vivo'],
   ['RC', 'Registro civil'],
   ['TI', 'Tarjeta de Identidad'],
@@ -204,71 +176,57 @@ const codesColombianPersonIdentifierCodes: Codes = [
   ['AS', 'Adulto sin identificar'],
   ['MS', 'Menor sin identificar'],
   ['SI', 'Sin identificación'],
-];
+] as const;
 const extensionFathersFamilyNameRule: ElementRule = {
-  parts: {
-    extension: { list: true, max: 0 },
-    url: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionFathersFamilyName' },
-    'value[x]': { min: 1, types: ['String'] },
-  },
+  parts: { extension: ABSENT, url: fixed('https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionFathersFamilyName'), 'value[x]': { min: 1, types: ['String'] } },
 };
 /** The extension `ExtensionFathersFamilyName`: https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionFathersFamilyName. */
 export const extensionFathersFamilyName: GuideExtension<string> = defineExtension(extensionFathersFamilyNameRule);
 const extensionMothersFamilyNameRule: ElementRule = {
   parts: {
     id: { only: 'ExtensionMothersFamilyName' },
-    extension: { list: true, max: 0 },
-    url: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionMothersFamilyName' },
+    extension: ABSENT,
+    url: fixed('https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionMothersFamilyName'),
     'value[x]': { min: 1, types: ['String'] },
   },
 };
 /** The extension `ExtensionMothersFamilyName`: https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionMothersFamilyName. */
 export const extensionMothersFamilyName: GuideExtension<string> = defineExtension(extensionMothersFamilyNameRule);
-const codesColombianGenderGroupCodes: Codes = [
+const codesColombianGenderGroupCodes = [
   ['01', 'Hombre'],
   ['02', 'Mujer'],
   ['03', 'Indeterminado o Intersexual'],
-];
+] as const;
 /** The codes of `ColombianGenderGroup`: https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianGenderGroup. */
-export const ColombianGenderGroup: CodeList<'01' | '02' | '03'> = defineCodeList(
+export const ColombianGenderGroup: CodeList<(typeof codesColombianGenderGroupCodes)[number][0]> = defineCodeList(
   'ColombianGenderGroup',
   'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianGenderGroup',
   codesColombianGenderGroupCodes,
 );
 const extensionBiologicalGenderRule: ElementRule = {
   parts: {
-    extension: { list: true, max: 0 },
-    url: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionBiologicalGender' },
+    extension: ABSENT,
+    url: fixed('https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionBiologicalGender'),
     'value[x]': { min: 1, types: ['Coding'] },
     valueCoding: {
       codes: codesColombianGenderGroupCodes,
-      parts: {
-        system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianGenderGroup' },
-        version: { max: 0 },
-        code: { min: 1 },
-        display: { min: 1 },
-        userSelected: { max: 0 },
-      },
+      parts: { system: fixed('https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianGenderGroup'), version: ABSENT, code: REQUIRED, display: REQUIRED, userSelected: ABSENT },
     },
   },
 };
 /** The extension `ExtensionBiologicalGender`: https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionBiologicalGender. */
-export const extensionBiologicalGender: GuideExtension<'01' | '02' | '03'> = defineExtension(extensionBiologicalGenderRule);
+export const extensionBiologicalGender: GuideExtension<(typeof codesColombianGenderGroupCodes)[number][0]> = defineExtension(extensionBiologicalGenderRule);
 const extensionBirthTimeRule: ElementRule = {
-  parts: {
-    extension: { list: true, max: 0 },
-    url: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionBirthTime' },
-    'value[x]': { min: 1, types: ['Time'] },
-  },
+  parts: { extension: ABSENT, url: fixed('https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionBirthTime'), 'value[x]': { min: 1, types: ['Time'] } },
 };
 /** The extension `ExtensionBirthTime`: https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionBirthTime. */
 export const extensionBirthTime: GuideExtension<string> = defineExtension(extensionBirthTimeRule);
-const codesColombianResidenceZoneCodes: Codes = [
+const codesColombianResidenceZoneCodes = [
   ['01', 'Urbana'],
   ['02', 'Rural'],
-];
+] as const;
 /** The codes of `ColombianResidenceZone`: https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianResidenceZone. */
-export const ColombianResidenceZone: CodeList<'01' | '02'> = defineCodeList(
+export const ColombianResidenceZone: CodeList<(typeof codesColombianResidenceZoneCodes)[number][0]> = defineCodeList(
   'ColombianResidenceZone',
   'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianResidenceZone',
   codesColombianResidenceZoneCodes,
@@ -276,93 +234,87 @@ export const ColombianResidenceZone: CodeList<'01' | '02'> = defineCodeList(
 const extensionResidenceZoneRule: ElementRule = {
   parts: {
     id: { only: 'ExtensionResidenceZone' },
-    extension: { list: true, max: 0 },
-    url: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionResidenceZone' },
+    extension: ABSENT,
+    url: fixed('https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionResidenceZone'),
     'value[x]': { min: 1, types: ['Coding'] },
     valueCoding: {
       codes: codesColombianResidenceZoneCodes,
-      parts: {
-        system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianResidenceZone' },
-        version: { max: 0 },
-        code: { min: 1 },
-        display: { min: 1 },
-        userSelected: { max: 0 },
-      },
+      parts: { system: fixed('https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianResidenceZone'), version: ABSENT, code: REQUIRED, display: REQUIRED, userSelected: ABSENT },
     },
   },
 };
 /** The extension `ExtensionResidenceZone`: https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionResidenceZone. */
-export const extensionResidenceZone: GuideExtension<'01' | '02'> = defineExtension(extensionResidenceZoneRule);
-const systemRule: ElementRule = { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/DIVIPOLA' };
+export const extensionResidenceZone: GuideExtension<(typeof codesColombianResidenceZoneCodes)[number][0]> = defineExtension(extensionResidenceZoneRule);
+const systemRule: ElementRule = fixed('https://fhir.minsalud.gov.co/rda/CodeSystem/DIVIPOLA');
 const extensionDivipolaMunicipalityRule: ElementRule = {
   parts: {
-    extension: { list: true, max: 0 },
-    url: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionDivipolaMunicipality' },
+    extension: ABSENT,
+    url: fixed('https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionDivipolaMunicipality'),
     'value[x]': { min: 1, types: ['Coding'] },
-    valueCoding: { parts: { system: systemRule, version: { max: 0 }, code: { min: 1 }, userSelected: { max: 0 } } },
+    valueCoding: { parts: { system: systemRule, version: ABSENT, code: REQUIRED, userSelected: ABSENT } },
   },
 };
 /** The extension `ExtensionDivipolaMunicipality`: https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionDivipolaMunicipality. */
 export const extensionDivipolaMunicipality: CodeExtension = defineExtension(extensionDivipolaMunicipalityRule);
 const extensionCountryCodeRule: ElementRule = {
   parts: {
-    extension: { list: true, max: 0 },
-    url: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionCountryCode' },
+    extension: ABSENT,
+    url: fixed('https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionCountryCode'),
     'value[x]': { min: 1, types: ['Coding'] },
     valueCoding: valueCodingRule,
   },
 };
 /** The extension `ExtensionCountryCode`: https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionCountryCode. */
 export const extensionCountryCode: CodeExtension = defineExtension(extensionCountryCodeRule);
-const codesColombianOrganizationIdentifierCodes: Codes = [
+const codesColombianOrganizationIdentifierCodes = [
   ['NIT', 'Número de Identificación Tributaria'],
   ['CodigoPrestador', 'Código de habilitación de prestador de servicios de salud'],
   ['EAPB', 'Entidad Administradora de Planes de Beneficios'],
-];
+] as const;
 /** The codes of `ColombianOrganizationIdentifiers`: https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianOrganizationIdentifiers. */
-export const ColombianOrganizationIdentifiers: CodeList<'NIT' | 'CodigoPrestador' | 'EAPB'> = defineCodeList(
+export const ColombianOrganizationIdentifiers: CodeList<(typeof codesColombianOrganizationIdentifierCodes)[number][0]> = defineCodeList(
   'ColombianOrganizationIdentifiers',
   'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianOrganizationIdentifiers',
   codesColombianOrganizationIdentifierCodes,
 );
-const codesColombianProviderClassCodes: Codes = [
+const codesColombianProviderClassCodes = [
   ['IPS', 'Institución Prestadora de Servicios de Salud'],
   ['TEP', 'Transporte Especial de Pacientes'],
   ['OTHER', 'Objeto social diferente a la prestación de servicios de salud'],
   ['GFA', 'Gestor Farmacéutico'],
   ['IND', 'Profesional Independiente'],
-];
+] as const;
 /** The codes of `ColombianProviderClass`: https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianProviderClass. */
-export const ColombianProviderClass: CodeList<'IPS' | 'TEP' | 'OTHER' | 'GFA' | 'IND'> = defineCodeList(
+export const ColombianProviderClass: CodeList<(typeof codesColombianProviderClassCodes)[number][0]> = defineCodeList(
   'ColombianProviderClass',
   'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianProviderClass',
   codesColombianProviderClassCodes,
 );
-const codesColombianLegalNatureTypeCodes: Codes = [
+const codesColombianLegalNatureTypeCodes = [
   ['PRIV', 'Privada'],
   ['PUB', 'Pública'],
   ['ESE', 'Empresa Social del Estado'],
   ['MIX', 'Mixta'],
-];
+] as const;
 /** The codes of `ColombianLegalNatureType`: https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianLegalNatureType. */
-export const ColombianLegalNatureType: CodeList<'PRIV' | 'PUB' | 'ESE' | 'MIX'> = defineCodeList(
+export const ColombianLegalNatureType: CodeList<(typeof codesColombianLegalNatureTypeCodes)[number][0]> = defineCodeList(
   'ColombianLegalNatureType',
   'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianLegalNatureType',
   codesColombianLegalNatureTypeCodes,
 );
-const codesColombianHealthcareLevelCodes: Codes = [
+const codesColombianHealthcareLevelCodes = [
   ['1', 'Nivel I'],
   ['2', 'Nivel II'],
   ['3', 'Nivel III'],
   ['4', 'Nivel IV'],
-];
+] as const;
 /** The codes of `ColombianHealthcareLevel`: https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianHealthcareLevel. */
-export const ColombianHealthcareLevel: CodeList<'1' | '2' | '3' | '4'> = defineCodeList(
+export const ColombianHealthcareLevel: CodeList<(typeof codesColombianHealthcareLevelCodes)[number][0]> = defineCodeList(
   'ColombianHealthcareLevel',
   'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianHealthcareLevel',
   codesColombianHealthcareLevelCodes,
 );
-const codesDIVIPOLAdepartments: Codes = [
+const codesDIVIPOLAdepartments = [
   ['05', 'ANTIOQUIA'],
   ['08', 'ATLÁNTICO'],
   ['11', 'BOGOTÁ, D.C.'],
@@ -396,91 +348,47 @@ const codesDIVIPOLAdepartments: Codes = [
   ['95', 'GUAVIARE'],
   ['97', 'VAUPÉS'],
   ['99', 'VICHADA'],
-];
+] as const;
 const extensionDivipolaDepartmentRule: ElementRule = {
   parts: {
-    extension: { list: true, max: 0 },
-    url: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionDivipolaDepartment' },
+    extension: ABSENT,
+    url: fixed('https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionDivipolaDepartment'),
     'value[x]': { min: 1, types: ['Coding'] },
-    valueCoding: { codes: codesDIVIPOLAdepartments, parts: { system: systemRule, version: { max: 0 }, code: { min: 1 }, userSelected: { max: 0 } } },
+    valueCoding: { codes: codesDIVIPOLAdepartments, parts: { system: systemRule, version: ABSENT, code: REQUIRED, userSelected: ABSENT } },
   },
 };
 /** The extension `ExtensionDivipolaDepartment`: https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionDivipolaDepartment. */
-export const extensionDivipolaDepartment: GuideExtension<
-  | '05'
-  | '08'
-  | '11'
-  | '13'
-  | '15'
-  | '17'
-  | '18'
-  | '19'
-  | '20'
-  | '23'
-  | '25'
-  | '27'
-  | '41'
-  | '44'
-  | '47'
-  | '50'
-  | '52'
-  | '54'
-  | '63'
-  | '66'
-  | '68'
-  | '70'
-  | '73'
-  | '76'
-  | '81'
-  | '85'
-  | '86'
-  | '88'
-  | '91'
-  | '94'
-  | '95'
-  | '97'
-  | '99'
-> = defineExtension(extensionDivipolaDepartmentRule);
-const codesTipoAlergiaCodigos: Codes = [
+export const extensionDivipolaDepartment: GuideExtension<(typeof codesDIVIPOLAdepartments)[number][0]> = defineExtension(extensionDivipolaDepartmentRule);
+const codesTipoAlergiaCodigos = [
   ['01', 'Medicamento'],
   ['02', 'Alimento'],
   ['03', 'Sustancia del ambiente'],
   ['04', 'Sustancia que entran en contacto con la piel'],
   ['05', 'Picadura de insectos'],
   ['06', 'Otra'],
-];
+] as const;
 /** The codes of `TipoAlergia`: https://fhir.minsalud.gov.co/rda/CodeSystem/TipoAlergia. */
-export const TipoAlergia: CodeList<'01' | '02' | '03' | '04' | '05' | '06'> = defineCodeList(
+export const TipoAlergia: CodeList<(typeof codesTipoAlergiaCodigos)[number][0]> = defineCodeList(
   'TipoAlergia',
   'https://fhir.minsalud.gov.co/rda/CodeSystem/TipoAlergia',
   codesTipoAlergiaCodigos,
 );
-const codesColombianHealthTechnologyMedicationCodes: Codes = [
+const codesColombianHealthTechnologyMedicationCodes = [
   ['02', 'Medicamento con registro sanitario'],
   ['03', 'Medicamento vital no disponible'],
   ['04', 'Preparación magistral'],
   ['05', 'Medicamento UNIRS'],
-];
+] as const;
 const cityRule: ElementRule = { parts: { extension: { list: true, slices: { ExtensionDivipolaMunicipality: { from: extensionDivipolaMunicipalityRule, max: 1 } } } } };
 const stateRule: ElementRule = { parts: { extension: { list: true, slices: { ExtensionDivipolaDepartment: { from: extensionDivipolaDepartmentRule, max: 1 } } } } };
 const countryRule: ElementRule = { parts: { extension: { list: true, min: 1, slices: { ExtensionCountryCode: { from: extensionCountryCodeRule, min: 1, max: 1 } } } } };
 const extensionAddressRule: ElementRule = {
   parts: {
-    extension: { list: true, max: 0 },
-    url: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionAddress' },
+    extension: ABSENT,
+    url: fixed('https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionAddress'),
     'value[x]': { min: 1, types: ['Address'] },
     valueAddress: {
-      parts: {
-        use: { max: 0 },
-        type: { max: 0 },
-        line: { list: true, max: 0 },
-        _city: cityRule,
-        district: { max: 0 },
-        _state: stateRule,
-        postalCode: { max: 0 },
-        _country: countryRule,
-        period: { max: 0 },
-      },
+      parts: { use: ABSENT, type: ABSENT, line: ABSENT, _city: cityRule, district: ABSENT, _state: stateRule, postalCode: ABSENT, _country: countryRule, period: ABSENT },
     },
   },
 };
@@ -488,15 +396,15 @@ const extensionAddressRule: ElementRule = {
 export const extensionAddress: GuideExtension<Address> = defineExtension(extensionAddressRule);
 const extensionTelecomPhoneRule: ElementRule = {
   parts: {
-    extension: { list: true, max: 0 },
-    url: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionTelecomPhone' },
+    extension: ABSENT,
+    url: fixed('https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionTelecomPhone'),
     'value[x]': { min: 1, types: ['ContactPoint'] },
-    valueContactPoint: { parts: { system: { min: 1, only: 'phone' }, value: { min: 1 }, rank: { max: 0 }, period: { max: 0 } } },
+    valueContactPoint: { parts: { system: fixed('phone'), value: REQUIRED, rank: ABSENT, period: ABSENT } },
   },
 };
 /** The extension `ExtensionTelecomPhone`: https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionTelecomPhone. */
 export const extensionTelecomPhone: GuideExtension<ContactPoint> = defineExtension(extensionTelecomPhoneRule);
-const codesRIPSFinalidadConsultaVersion2Codigos: Codes = [
+const codesRIPSFinalidadConsultaVersion2Codigos = [
   ['11', 'VALORACION INTEGRAL PARA LA PROMOCION Y MANTENIMIENTO'],
   ['12', 'DETECCION TEMPRANA DE ENFERMEDAD GENERAL'],
   ['13', 'DETECCION TEMPRANA DE ENFERMEDAD LABORAL'],
@@ -531,45 +439,14 @@ const codesRIPSFinalidadConsultaVersion2Codigos: Codes = [
   ['42', 'INTERVENCION COLECTIVA'],
   ['43', 'MODIFICACION DE LA ESTETICA CORPORAL FINES ESTETICOS'],
   ['44', 'OTRA'],
-];
+] as const;
 /** The codes of `RIPSFinalidadConsultaVersion2`: https://fhir.minsalud.gov.co/rda/CodeSystem/RIPSFinalidadConsultaVersion2. */
-export const RIPSFinalidadConsultaVersion2: CodeList<
-  | '11'
-  | '12'
-  | '13'
-  | '14'
-  | '15'
-  | '16'
-  | '17'
-  | '18'
-  | '19'
-  | '20'
-  | '21'
-  | '22'
-  | '23'
-  | '24'
-  | '25'
-  | '26'
-  | '27'
-  | '28'
-  | '29'
-  | '30'
-  | '31'
-  | '32'
-  | '33'
-  | '34'
-  | '35'
-  | '36'
-  | '37'
-  | '38'
-  | '39'
-  | '40'
-  | '41'
-  | '42'
-  | '43'
-  | '44'
-> = defineCodeList('RIPSFinalidadConsultaVersion2', 'https://fhir.minsalud.gov.co/rda/CodeSystem/RIPSFinalidadConsultaVersion2', codesRIPSFinalidadConsultaVersion2Codigos);
-const codesMipresSpecialInstructionCodes: Codes = [
+export const RIPSFinalidadConsultaVersion2: CodeList<(typeof codesRIPSFinalidadConsultaVersion2Codigos)[number][0]> = defineCodeList(
+  'RIPSFinalidadConsultaVersion2',
+  'https://fhir.minsalud.gov.co/rda/CodeSystem/RIPSFinalidadConsultaVersion2',
+  codesRIPSFinalidadConsultaVersion2Codigos,
+);
+const codesMipresSpecialInstructionCodes = [
   ['1', 'Administración en dosis única'],
   ['2', 'Administración inmediata'],
   ['3', 'Administrar en Bolo'],
@@ -580,14 +457,14 @@ const codesMipresSpecialInstructionCodes: Codes = [
   ['8', 'Microgoteo'],
   ['9', 'Perfusión'],
   ['10', 'Sin indicación Especial'],
-];
+] as const;
 /** The codes of `MipresSpecialInstruction`: https://fhir.minsalud.gov.co/rda/CodeSystem/MipresSpecialInstruction. */
-export const MipresSpecialInstruction: CodeList<'1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9' | '10'> = defineCodeList(
+export const MipresSpecialInstruction: CodeList<(typeof codesMipresSpecialInstructionCodes)[number][0]> = defineCodeList(
   'MipresSpecialInstruction',
   'https://fhir.minsalud.gov.co/rda/CodeSystem/MipresSpecialInstruction',
   codesMipresSpecialInstructionCodes,
 );
-const codesMedicationTimeCodes: Codes = [
+const codesMedicationTimeCodes = [
   ['1', 'Minutos'],
   ['2', 'Horas'],
   ['3', 'Día'],
@@ -595,14 +472,14 @@ const codesMedicationTimeCodes: Codes = [
   ['5', 'Mes'],
   ['6', 'Año'],
   ['7', 'Según respuesta al tratamiento'],
-];
+] as const;
 /** The codes of `MedicationTime`: https://fhir.minsalud.gov.co/rda/CodeSystem/MedicationTime. */
-export const MedicationTime: CodeList<'1' | '2' | '3' | '4' | '5' | '6' | '7'> = defineCodeList(
+export const MedicationTime: CodeList<(typeof codesMedicationTimeCodes)[number][0]> = defineCodeList(
   'MedicationTime',
   'https://fhir.minsalud.gov.co/rda/CodeSystem/MedicationTime',
   codesMedicationTimeCodes,
 );
-const codesMipresDoseFormCodes: Codes = [
+const codesMipresDoseFormCodes = [
   ['C28944', 'CREMA'],
   ['C29167', 'LOCION'],
   ['C29269', 'ENJUAGUE'],
@@ -642,114 +519,72 @@ const codesMipresDoseFormCodes: Codes = [
   ['COLFF008', 'TABLETAS DE LIBERACION MODIFICADA'],
   ['COLFF009', 'GRANULOS DE LIBERACION NO MODIFICADA'],
   ['COLFF010', 'GRANULOS DE LIBERACION MODIFICADA'],
-];
+] as const;
 /** The codes of `MipresDoseForm`: https://fhir.minsalud.gov.co/rda/CodeSystem/MipresDoseForm. */
-export const MipresDoseForm: CodeList<
-  | 'C28944'
-  | 'C29167'
-  | 'C29269'
-  | 'C42887'
-  | 'C42909'
-  | 'C42912'
-  | 'C42932'
-  | 'C42933'
-  | 'C42938'
-  | 'C42941'
-  | 'C42942'
-  | 'C42948'
-  | 'C42953'
-  | 'C42966'
-  | 'C42967'
-  | 'C42968'
-  | 'C42969'
-  | 'C42983'
-  | 'C42989'
-  | 'C42993'
-  | 'C42994'
-  | 'C42996'
-  | 'C43000'
-  | 'C47913'
-  | 'C47914'
-  | 'C47915'
-  | 'C64898'
-  | 'C69031'
-  | 'C91199'
-  | 'COLFF001'
-  | 'COLFF002'
-  | 'COLFF003'
-  | 'COLFF004'
-  | 'COLFF005'
-  | 'COLFF006'
-  | 'COLFF007'
-  | 'COLFF008'
-  | 'COLFF009'
-  | 'COLFF010'
-> = defineCodeList('MipresDoseForm', 'https://fhir.minsalud.gov.co/rda/CodeSystem/MipresDoseForm', codesMipresDoseFormCodes);
+export const MipresDoseForm: CodeList<(typeof codesMipresDoseFormCodes)[number][0]> = defineCodeList(
+  'MipresDoseForm',
+  'https://fhir.minsalud.gov.co/rda/CodeSystem/MipresDoseForm',
+  codesMipresDoseFormCodes,
+);
 const extensionMedicationDispenseQuantityRule: ElementRule = {
   parts: {
-    extension: { list: true, max: 0 },
-    url: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionMedicationDispenseQuantity' },
+    extension: ABSENT,
+    url: fixed('https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionMedicationDispenseQuantity'),
     'value[x]': { min: 1, types: ['Quantity'] },
     valueQuantity: {
-      parts: {
-        value: { min: 1 },
-        comparator: { max: 0 },
-        unit: { min: 1 },
-        system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/MipresDispenseUnit' },
-        code: { min: 1 },
-      },
+      parts: { value: REQUIRED, comparator: ABSENT, unit: REQUIRED, system: fixed('https://fhir.minsalud.gov.co/rda/CodeSystem/MipresDispenseUnit'), code: REQUIRED },
     },
   },
 };
 /** The extension `ExtensionMedicationDispenseQuantity`: https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionMedicationDispenseQuantity. */
 export const extensionMedicationDispenseQuantity: GuideExtension<Quantity> = defineExtension(extensionMedicationDispenseQuantityRule);
-const codesColombianLicenseScopeCodes: Codes = [
+const codesColombianLicenseScopeCodes = [
   ['01', 'Nueva'],
   ['02', 'Prórroga'],
-];
+] as const;
 /** The codes of `ColombianLicenseScope`: https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianLicenseScope. */
-export const ColombianLicenseScope: CodeList<'01' | '02'> = defineCodeList(
+export const ColombianLicenseScope: CodeList<(typeof codesColombianLicenseScopeCodes)[number][0]> = defineCodeList(
   'ColombianLicenseScope',
   'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianLicenseScope',
   codesColombianLicenseScopeCodes,
 );
-const codesColombianRetroactiveReasonCodes: Codes = [
+const codesColombianRetroactiveReasonCodes = [
   ['1', 'Internación del paciente'],
   ['2', 'Trastorno de Memoria'],
   ['3', 'Evento catastrófico y terrorista'],
-];
+] as const;
 /** The codes of `ColombianRetroactiveReason`: https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianRetroactiveReason. */
-export const ColombianRetroactiveReason: CodeList<'1' | '2' | '3'> = defineCodeList(
+export const ColombianRetroactiveReason: CodeList<(typeof codesColombianRetroactiveReasonCodes)[number][0]> = defineCodeList(
   'ColombianRetroactiveReason',
   'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianRetroactiveReason',
   codesColombianRetroactiveReasonCodes,
 );
-const codesColombianMemoryDisorderCodes: Codes = [
+const codesColombianMemoryDisorderCodes = [
   ['1', 'Confusión mental'],
   ['2', 'Desorientación en persona tiempo y lugar'],
   ['3', 'Otras alteraciones de la esfera psíquica, orgánica o funcional'],
-];
+] as const;
 /** The codes of `ColombianMemoryDisorder`: https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianMemoryDisorder. */
-export const ColombianMemoryDisorder: CodeList<'1' | '2' | '3'> = defineCodeList(
+export const ColombianMemoryDisorder: CodeList<(typeof codesColombianMemoryDisorderCodes)[number][0]> = defineCodeList(
   'ColombianMemoryDisorder',
   'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianMemoryDisorder',
   codesColombianMemoryDisorderCodes,
 );
-const codesFactorRiesgoCodigos: Codes = [
+const codesFactorRiesgoCodigos = [
   ['01', 'Químicos'],
   ['02', 'Físicos'],
   ['03', 'Biomecánicos'],
   ['04', 'Psicosociales'],
   ['05', 'Biológicos'],
   ['06', 'Otro'],
-];
+] as const;
 /** The codes of `FactorRiesgo`: https://fhir.minsalud.gov.co/rda/CodeSystem/FactorRiesgo. */
-export const FactorRiesgo: CodeList<'01' | '02' | '03' | '04' | '05' | '06'> = defineCodeList(
+export const FactorRiesgo: CodeList<(typeof codesFactorRiesgoCodigos)[number][0]> = defineCodeList(
   'FactorRiesgo',
   'https://fhir.minsalud.gov.co/rda/CodeSystem/FactorRiesgo',
   codesFactorRiesgoCodigos,
 );
-const codesColombianHealthTechnologyCodes: Codes = [
+const codesColombianHealthTechnologyCodes = [
   ['01', 'Procedimiento en salud'],
   ['02', 'Medicamento con registro sanitario'],
   ['03', 'Medicamento vital no disponible'],
@@ -763,14 +598,14 @@ const codesColombianHealthTechnologyCodes: Codes = [
   ['11', 'Células'],
   ['12', 'Producto Soporte Nutricional'],
   ['13', 'Servicio complementario'],
-];
+] as const;
 /** The codes of `ColombianHealthTechnologyCategory`: https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianHealthTechnologyCategory. */
-export const ColombianHealthTechnologyCategory: CodeList<'01' | '02' | '03' | '04' | '05' | '06' | '07' | '08' | '09' | '10' | '11' | '12' | '13'> = defineCodeList(
+export const ColombianHealthTechnologyCategory: CodeList<(typeof codesColombianHealthTechnologyCodes)[number][0]> = defineCodeList(
   'ColombianHealthTechnologyCategory',
   'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianHealthTechnologyCategory',
   codesColombianHealthTechnologyCodes,
 );
-const codesColombianOtherHealthTechnologyCategoryCodes: Codes = [
+const codesColombianOtherHealthTechnologyCategoryCodes = [
   ['06', 'Dispositivo médico'],
   ['07', 'Componentes sanguíneos'],
   ['08', 'Fluidos orgánicos'],
@@ -779,7 +614,7 @@ const codesColombianOtherHealthTechnologyCategoryCodes: Codes = [
   ['11', 'Células'],
   ['12', 'Producto Soporte Nutricional'],
   ['13', 'Servicio complementario'],
-];
+] as const;
 const extensionContentSignatureRDARule: ElementRule = {
   parts: {
     extension: {
@@ -788,8 +623,8 @@ const extensionContentSignatureRDARule: ElementRule = {
         Signature: {
           max: 1,
           parts: {
-            extension: { list: true, max: 0 },
-            url: { min: 1, only: 'Signature' },
+            extension: ABSENT,
+            url: fixed('Signature'),
             'value[x]': { min: 1, types: ['Signature'] },
             valueSignature: {
               parts: {
@@ -797,49 +632,30 @@ const extensionContentSignatureRDARule: ElementRule = {
                   list: true,
                   min: 1,
                   max: 1,
-                  parts: {
-                    system: { min: 1, only: 'urn:iso-astm:E1762-95:2013' },
-                    code: { min: 1, only: '1.2.840.10065.1.12.1.14' },
-                    display: { min: 1, only: 'Source Signature' },
-                  },
+                  parts: { system: fixed('urn:iso-astm:E1762-95:2013'), code: fixed('1.2.840.10065.1.12.1.14'), display: fixed('Source Signature') },
                 },
-                when: { min: 1 },
+                when: REQUIRED,
                 who: { min: 1, targets: ['CareDeliveryOrganizationRDA'] },
-                targetFormat: { min: 1, only: 'application/pdf' },
+                targetFormat: fixed('application/pdf'),
               },
             },
           },
         },
-        GlobalValidationSuccess: {
-          max: 1,
-          parts: { extension: { list: true, max: 0 }, url: { min: 1, only: 'GlobalValidationSuccess' }, 'value[x]': { min: 1, types: ['Boolean'] } },
-        },
-        DigitalRecordItemUuid: { max: 1, parts: { extension: { list: true, max: 0 }, url: { min: 1, only: 'DigitalRecordItemUuid' }, 'value[x]': { min: 1, types: ['String'] } } },
-        RegistrationDate: { max: 1, parts: { extension: { list: true, max: 0 }, url: { min: 1, only: 'RegistrationDate' }, 'value[x]': { min: 1, types: ['DateTime'] } } },
-        ValidationSuccess: { max: 1, parts: { extension: { list: true, max: 0 }, url: { min: 1, only: 'ValidationSuccess' }, 'value[x]': { min: 1, types: ['Boolean'] } } },
-        IntegrityValidation: { max: 1, parts: { extension: { list: true, max: 0 }, url: { min: 1, only: 'IntegrityValidation' }, 'value[x]': { min: 1, types: ['Boolean'] } } },
-        ExpirationDateValidation: {
-          max: 1,
-          parts: { extension: { list: true, max: 0 }, url: { min: 1, only: 'ExpirationDateValidation' }, 'value[x]': { min: 1, types: ['Boolean'] } },
-        },
-        TrustValidation: { max: 1, parts: { extension: { list: true, max: 0 }, url: { min: 1, only: 'TrustValidation' }, 'value[x]': { min: 1, types: ['Boolean'] } } },
-        CRLRevocationValidation: {
-          max: 1,
-          parts: { extension: { list: true, max: 0 }, url: { min: 1, only: 'CRLRevocationValidation' }, 'value[x]': { min: 1, types: ['Boolean'] } },
-        },
-        ResponsePropertiesListName: {
-          max: 1,
-          parts: { extension: { list: true, max: 0 }, url: { min: 1, only: 'ResponsePropertiesListName' }, 'value[x]': { min: 1, types: ['String'] } },
-        },
-        ResponsePropertiesListValue: {
-          max: 1,
-          parts: { extension: { list: true, max: 0 }, url: { min: 1, only: 'ResponsePropertiesListValue' }, 'value[x]': { min: 1, types: ['String'] } },
-        },
-        ErrorMessage: { max: 1, parts: { extension: { list: true, max: 0 }, url: { min: 1, only: 'ErrorMessage' }, 'value[x]': { min: 1, types: ['String'] } } },
+        GlobalValidationSuccess: { max: 1, parts: { extension: ABSENT, url: fixed('GlobalValidationSuccess'), 'value[x]': { min: 1, types: ['Boolean'] } } },
+        DigitalRecordItemUuid: { max: 1, parts: { extension: ABSENT, url: fixed('DigitalRecordItemUuid'), 'value[x]': { min: 1, types: ['String'] } } },
+        RegistrationDate: { max: 1, parts: { extension: ABSENT, url: fixed('RegistrationDate'), 'value[x]': { min: 1, types: ['DateTime'] } } },
+        ValidationSuccess: { max: 1, parts: { extension: ABSENT, url: fixed('ValidationSuccess'), 'value[x]': { min: 1, types: ['Boolean'] } } },
+        IntegrityValidation: { max: 1, parts: { extension: ABSENT, url: fixed('IntegrityValidation'), 'value[x]': { min: 1, types: ['Boolean'] } } },
+        ExpirationDateValidation: { max: 1, parts: { extension: ABSENT, url: fixed('ExpirationDateValidation'), 'value[x]': { min: 1, types: ['Boolean'] } } },
+        TrustValidation: { max: 1, parts: { extension: ABSENT, url: fixed('TrustValidation'), 'value[x]': { min: 1, types: ['Boolean'] } } },
+        CRLRevocationValidation: { max: 1, parts: { extension: ABSENT, url: fixed('CRLRevocationValidation'), 'value[x]': { min: 1, types: ['Boolean'] } } },
+        ResponsePropertiesListName: { max: 1, parts: { extension: ABSENT, url: fixed('ResponsePropertiesListName'), 'value[x]': { min: 1, types: ['String'] } } },
+        ResponsePropertiesListValue: { max: 1, parts: { extension: ABSENT, url: fixed('ResponsePropertiesListValue'), 'value[x]': { min: 1, types: ['String'] } } },
+        ErrorMessage: { max: 1, parts: { extension: ABSENT, url: fixed('ErrorMessage'), 'value[x]': { min: 1, types: ['String'] } } },
       },
     },
-    url: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionContentSignatureRDA' },
-    'value[x]': { max: 0 },
+    url: fixed('https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionContentSignatureRDA'),
+    'value[x]': ABSENT,
   },
 };
 /** The extension `ExtensionContentSignatureRDA`: https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionContentSignatureRDA. */
@@ -857,7 +673,7 @@ export const extensionContentSignatureRDA: GuideExtension<{
   ResponsePropertiesListValue?: string;
   ErrorMessage?: string;
 }> = defineExtension(extensionContentSignatureRDARule);
-const codesCondicionyDestinoUsuarioEgresoCodigos: Codes = [
+const codesCondicionyDestinoUsuarioEgresoCodigos = [
   ['01', 'PACIENTE CON DESTINO A SU DOMICILIO'],
   ['02', 'PACIENTE MUERTO'],
   ['03', 'PACIENTE DERIVADO A OTRO SERVICIO'],
@@ -866,14 +682,14 @@ const codesCondicionyDestinoUsuarioEgresoCodigos: Codes = [
   ['06', 'DERIVADO O REFERIDO A HOSPITALIZACION DOMICILIRIA'],
   ['07', 'DERIVADO A SERVICIO SOCIAL'],
   ['08', 'PACIENTE CONTINUA EN EL SERVICIO (CORTE FACTURACION)'],
-];
+] as const;
 /** The codes of `CondicionyDestinoUsuarioEgreso`: https://fhir.minsalud.gov.co/rda/CodeSystem/CondicionyDestinoUsuarioEgreso. */
-export const CondicionyDestinoUsuarioEgreso: CodeList<'01' | '02' | '03' | '04' | '05' | '06' | '07' | '08'> = defineCodeList(
+export const CondicionyDestinoUsuarioEgreso: CodeList<(typeof codesCondicionyDestinoUsuarioEgresoCodigos)[number][0]> = defineCodeList(
   'CondicionyDestinoUsuarioEgreso',
   'https://fhir.minsalud.gov.co/rda/CodeSystem/CondicionyDestinoUsuarioEgreso',
   codesCondicionyDestinoUsuarioEgresoCodigos,
 );
-const systemRule2: ElementRule = { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/CondicionyDestinoUsuarioEgreso' };
+const systemRule2: ElementRule = fixed('https://fhir.minsalud.gov.co/rda/CodeSystem/CondicionyDestinoUsuarioEgreso');
 const extensionDischargeDispositionRule: ElementRule = {
   parts: {
     extension: {
@@ -884,34 +700,34 @@ const extensionDischargeDispositionRule: ElementRule = {
           min: 1,
           max: 1,
           parts: {
-            extension: { list: true, max: 0 },
-            url: { min: 1, only: 'DispositionCode' },
+            extension: ABSENT,
+            url: fixed('DispositionCode'),
             'value[x]': { min: 1, types: ['Coding'] },
             valueCoding: {
               codes: codesCondicionyDestinoUsuarioEgresoCodigos,
-              parts: { system: systemRule2, version: { max: 0 }, code: { min: 1 }, display: { min: 1 }, userSelected: { max: 0 } },
+              parts: { system: systemRule2, version: ABSENT, code: REQUIRED, display: REQUIRED, userSelected: ABSENT },
             },
           },
         },
         ReferenceOrganization: {
           max: 1,
           parts: {
-            extension: { list: true, max: 0 },
-            url: { min: 1, only: 'ReferenceOrganization' },
+            extension: ABSENT,
+            url: fixed('ReferenceOrganization'),
             'value[x]': { min: 1, types: ['Reference'] },
-            valueReference: { targets: ['CareDeliveryOrganizationRDA', 'CareDeliveryLocationRDA'], parts: { identifier: { max: 0 }, display: { max: 0 } } },
+            valueReference: { targets: ['CareDeliveryOrganizationRDA', 'CareDeliveryLocationRDA'], parts: { identifier: ABSENT, display: ABSENT } },
           },
         },
       },
     },
-    url: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionDischargeDisposition' },
-    'value[x]': { max: 0 },
+    url: fixed('https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionDischargeDisposition'),
+    'value[x]': ABSENT,
   },
 };
 /** The extension `ExtensionDischargeDisposition`: https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionDischargeDisposition. */
-export const extensionDischargeDisposition: GuideExtension<{ DispositionCode: '01' | '02' | '03' | '04' | '05' | '06' | '07' | '08'; ReferenceOrganization?: Reference }> =
+export const extensionDischargeDisposition: GuideExtension<{ DispositionCode: (typeof codesCondicionyDestinoUsuarioEgresoCodigos)[number][0]; ReferenceOrganization?: Reference }> =
   defineExtension(extensionDischargeDispositionRule);
-const codesColombianTechModalityCodes: Codes = [
+const codesColombianTechModalityCodes = [
   ['01', 'Intramural'],
   ['02', 'Extramural unidad móvil'],
   ['03', 'Extramural domiciliaria'],
@@ -921,44 +737,44 @@ const codesColombianTechModalityCodes: Codes = [
   ['07', 'Telemedicina no interactiva'],
   ['08', 'Telemedicina - Telexperticia'],
   ['09', 'Telemedicina - Telemonitoreo'],
-];
+] as const;
 /** The codes of `ColombianTechModality`: https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianTechModality. */
-export const ColombianTechModality: CodeList<'01' | '02' | '03' | '04' | '05' | '06' | '07' | '08' | '09'> = defineCodeList(
+export const ColombianTechModality: CodeList<(typeof codesColombianTechModalityCodes)[number][0]> = defineCodeList(
   'ColombianTechModality',
   'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianTechModality',
   codesColombianTechModalityCodes,
 );
-const codesGrupoServiciosCodigos: Codes = [
+const codesGrupoServiciosCodigos = [
   ['01', 'Consulta externa'],
   ['02', 'Apoyo diagnóstico y complementación terapéutica'],
   ['03', 'Internación'],
   ['04', 'Quirúrgico'],
   ['05', 'Atención inmediata'],
-];
+] as const;
 /** The codes of `GrupoServicios`: https://fhir.minsalud.gov.co/rda/CodeSystem/GrupoServicios. */
-export const GrupoServicios: CodeList<'01' | '02' | '03' | '04' | '05'> = defineCodeList(
+export const GrupoServicios: CodeList<(typeof codesGrupoServiciosCodigos)[number][0]> = defineCodeList(
   'GrupoServicios',
   'https://fhir.minsalud.gov.co/rda/CodeSystem/GrupoServicios',
   codesGrupoServiciosCodigos,
 );
-const codesEntornoAtencionCodigos: Codes = [
+const codesEntornoAtencionCodigos = [
   ['01', 'Hogar'],
   ['02', 'Comunitario'],
   ['03', 'Escolar'],
   ['04', 'Laboral'],
   ['05', 'Institucional'],
-];
+] as const;
 /** The codes of `EntornoAtencion`: https://fhir.minsalud.gov.co/rda/CodeSystem/EntornoAtencion. */
-export const EntornoAtencion: CodeList<'01' | '02' | '03' | '04' | '05'> = defineCodeList(
+export const EntornoAtencion: CodeList<(typeof codesEntornoAtencionCodigos)[number][0]> = defineCodeList(
   'EntornoAtencion',
   'https://fhir.minsalud.gov.co/rda/CodeSystem/EntornoAtencion',
   codesEntornoAtencionCodigos,
 );
-const codesMipresAmbitosAtencionAmbulatorio: Codes = [
+const codesMipresAmbitosAtencionAmbulatorio = [
   ['11', 'Ambulatorio - priorizado'],
   ['12', 'Ambulatorio - no priorizado'],
-];
-const codesRIPSCausaExternaVersion2Codigos: Codes = [
+] as const;
+const codesRIPSCausaExternaVersion2Codigos = [
   ['21', 'ACCIDENTE DE TRABAJO'],
   ['22', 'ACCIDENTE EN EL HOGAR'],
   ['23', 'ACCIDENTE DE TRANSITO DE ORIGEN COMUN'],
@@ -988,46 +804,20 @@ const codesRIPSCausaExternaVersion2Codigos: Codes = [
   ['47', 'ACCIDENTE DE MUNICION SIN EXPLOTAR - MUSE'],
   ['48', 'OTRA VICTIMA DE CONFLICTO ARMADO COLOMBIANO'],
   ['49', 'IVE POR DECISION O MANIFESTACION DE VOLUNTAD DE LA PERSONA GESTANTE HASTA LA SEMANA 24 DE GESTACION'],
-];
+] as const;
 /** The codes of `RIPSCausaExternaVersion2`: https://fhir.minsalud.gov.co/rda/CodeSystem/RIPSCausaExternaVersion2. */
-export const RIPSCausaExternaVersion2: CodeList<
-  | '21'
-  | '22'
-  | '23'
-  | '24'
-  | '25'
-  | '26'
-  | '27'
-  | '28'
-  | '29'
-  | '30'
-  | '31'
-  | '32'
-  | '33'
-  | '34'
-  | '35'
-  | '36'
-  | '37'
-  | '38'
-  | '39'
-  | '40'
-  | '41'
-  | '42'
-  | '43'
-  | '44'
-  | '45'
-  | '46'
-  | '47'
-  | '48'
-  | '49'
-> = defineCodeList('RIPSCausaExternaVersion2', 'https://fhir.minsalud.gov.co/rda/CodeSystem/RIPSCausaExternaVersion2', codesRIPSCausaExternaVersion2Codigos);
-const codesRIPSTipoDiagnosticoPrincipalVersion2Codigos: Codes = [
+export const RIPSCausaExternaVersion2: CodeList<(typeof codesRIPSCausaExternaVersion2Codigos)[number][0]> = defineCodeList(
+  'RIPSCausaExternaVersion2',
+  'https://fhir.minsalud.gov.co/rda/CodeSystem/RIPSCausaExternaVersion2',
+  codesRIPSCausaExternaVersion2Codigos,
+);
+const codesRIPSTipoDiagnosticoPrincipalVersion2Codigos = [
   ['01', 'Impresión Diagnóstica'],
   ['02', 'Confirmado Nuevo'],
   ['03', 'Confirmado Repetido'],
-];
+] as const;
 /** The codes of `RIPSTipoDiagnosticoPrincipalVersion2`: https://fhir.minsalud.gov.co/rda/CodeSystem/RIPSTipoDiagnosticoPrincipalVersion2. */
-export const RIPSTipoDiagnosticoPrincipalVersion2: CodeList<'01' | '02' | '03'> = defineCodeList(
+export const RIPSTipoDiagnosticoPrincipalVersion2: CodeList<(typeof codesRIPSTipoDiagnosticoPrincipalVersion2Codigos)[number][0]> = defineCodeList(
   'RIPSTipoDiagnosticoPrincipalVersion2',
   'https://fhir.minsalud.gov.co/rda/CodeSystem/RIPSTipoDiagnosticoPrincipalVersion2',
   codesRIPSTipoDiagnosticoPrincipalVersion2Codigos,
@@ -1035,88 +825,81 @@ export const RIPSTipoDiagnosticoPrincipalVersion2: CodeList<'01' | '02' | '03'> 
 const extensionDiagnosisTypeRule: ElementRule = {
   parts: {
     id: { only: 'SurgicalMethod' },
-    extension: { list: true, max: 0 },
-    url: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionDiagnosisType' },
+    extension: ABSENT,
+    url: fixed('https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionDiagnosisType'),
     'value[x]': { min: 1, types: ['Coding'] },
     valueCoding: {
       codes: codesRIPSTipoDiagnosticoPrincipalVersion2Codigos,
       parts: {
-        system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/RIPSTipoDiagnosticoPrincipalVersion2' },
-        version: { max: 0 },
-        code: { min: 1 },
-        display: { min: 1 },
-        userSelected: { max: 0 },
+        system: fixed('https://fhir.minsalud.gov.co/rda/CodeSystem/RIPSTipoDiagnosticoPrincipalVersion2'),
+        version: ABSENT,
+        code: REQUIRED,
+        display: REQUIRED,
+        userSelected: ABSENT,
       },
     },
   },
 };
 /** The extension `ExtensionDiagnosisType`: https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionDiagnosisType. */
-export const extensionDiagnosisType: GuideExtension<'01' | '02' | '03'> = defineExtension(extensionDiagnosisTypeRule);
-const codesColombianDiagnosisRoleCodes: Codes = [
+export const extensionDiagnosisType: GuideExtension<(typeof codesRIPSTipoDiagnosticoPrincipalVersion2Codigos)[number][0]> = defineExtension(extensionDiagnosisTypeRule);
+const codesColombianDiagnosisRoleCodes = [
   ['8319008', 'diagnóstico primario'],
   ['398192003', 'comorbilidades'],
   ['89100005', 'diagnóstico final (alta)'],
   ['16100001', 'diagnóstico de la causa de muerte'],
   ['52870002', 'diagnóstico de ingreso'],
   ['263718001', 'complicación'],
-];
+] as const;
 /** The codes of `ColombianDiagnosisRole`: https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianDiagnosisRole. */
-export const ColombianDiagnosisRole: CodeList<'8319008' | '398192003' | '89100005' | '16100001' | '52870002' | '263718001'> = defineCodeList(
+export const ColombianDiagnosisRole: CodeList<(typeof codesColombianDiagnosisRoleCodes)[number][0]> = defineCodeList(
   'ColombianDiagnosisRole',
   'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianDiagnosisRole',
   codesColombianDiagnosisRoleCodes,
 );
-const codesClaseTriageCodigos: Codes = [
+const codesClaseTriageCodigos = [
   ['01', 'Triage I'],
   ['02', 'Triage II'],
   ['03', 'Triage III'],
   ['04', 'Triage IV'],
   ['05', 'Triage V'],
-];
+] as const;
 /** The codes of `ClaseTriage`: https://fhir.minsalud.gov.co/rda/CodeSystem/ClaseTriage. */
-export const ClaseTriage: CodeList<'01' | '02' | '03' | '04' | '05'> = defineCodeList(
+export const ClaseTriage: CodeList<(typeof codesClaseTriageCodigos)[number][0]> = defineCodeList(
   'ClaseTriage',
   'https://fhir.minsalud.gov.co/rda/CodeSystem/ClaseTriage',
   codesClaseTriageCodigos,
 );
-const systemRule3: ElementRule = { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/UMM' };
 const extensionMedicationQuantityRule: ElementRule = {
   parts: {
-    extension: { list: true, max: 0 },
-    url: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionMedicationQuantity' },
+    extension: ABSENT,
+    url: fixed('https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionMedicationQuantity'),
     'value[x]': { min: 1, types: ['Quantity'] },
-    valueQuantity: { parts: { value: { min: 1 }, comparator: { max: 0 }, unit: { min: 1 }, system: systemRule3, code: { min: 1 } } },
+    valueQuantity: { parts: { value: REQUIRED, comparator: ABSENT, unit: REQUIRED, system: fixed('https://fhir.minsalud.gov.co/rda/CodeSystem/UMM'), code: REQUIRED } },
   },
 };
 /** The extension `ExtensionMedicationQuantity`: https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionMedicationQuantity. */
 export const extensionMedicationQuantity: GuideExtension<Quantity> = defineExtension(extensionMedicationQuantityRule);
 const extensionDoseQuantityRule: ElementRule = {
   parts: {
-    extension: { list: true, max: 0 },
-    url: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionDoseQuantity' },
+    extension: ABSENT,
+    url: fixed('https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionDoseQuantity'),
     'value[x]': { min: 1, types: ['Quantity'] },
     valueQuantity: {
-      parts: {
-        value: { min: 1 },
-        comparator: { max: 0 },
-        unit: { min: 1 },
-        system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/FormaFarmaceutica' },
-        code: { min: 1 },
-      },
+      parts: { value: REQUIRED, comparator: ABSENT, unit: REQUIRED, system: fixed('https://fhir.minsalud.gov.co/rda/CodeSystem/FormaFarmaceutica'), code: REQUIRED },
     },
   },
 };
 /** The extension `ExtensionDoseQuantity`: https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionDoseQuantity. */
 export const extensionDoseQuantity: GuideExtension<Quantity> = defineExtension(extensionDoseQuantityRule);
-const codesColombianSurgicalMethodCodes: Codes = [
+const codesColombianSurgicalMethodCodes = [
   ['1', 'Único o unilateral'],
   ['2', 'Múltiple o bilateral, misma vía, diferente especialidad'],
   ['3', 'Múltiple o bilateral, misma vía, igual especialidad'],
   ['4', 'Múltiple o bilateral, diferente vía, diferente especialidad'],
   ['5', 'Múltiple o bilateral, diferente vía, igual especialidad'],
-];
+] as const;
 /** The codes of `ColombianSurgicalMethod`: https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianSurgicalMethod. */
-export const ColombianSurgicalMethod: CodeList<'1' | '2' | '3' | '4' | '5'> = defineCodeList(
+export const ColombianSurgicalMethod: CodeList<(typeof codesColombianSurgicalMethodCodes)[number][0]> = defineCodeList(
   'ColombianSurgicalMethod',
   'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianSurgicalMethod',
   codesColombianSurgicalMethodCodes,
@@ -1124,24 +907,18 @@ export const ColombianSurgicalMethod: CodeList<'1' | '2' | '3' | '4' | '5'> = de
 const extensionSurgicalMethodRule: ElementRule = {
   parts: {
     id: { only: 'SurgicalMethod' },
-    extension: { list: true, max: 0 },
-    url: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionSurgicalMethod' },
+    extension: ABSENT,
+    url: fixed('https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionSurgicalMethod'),
     'value[x]': { min: 1, types: ['Coding'] },
     valueCoding: {
       codes: codesColombianSurgicalMethodCodes,
-      parts: {
-        system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianSurgicalMethod' },
-        version: { max: 0 },
-        code: { min: 1 },
-        display: { min: 1 },
-        userSelected: { max: 0 },
-      },
+      parts: { system: fixed('https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianSurgicalMethod'), version: ABSENT, code: REQUIRED, display: REQUIRED, userSelected: ABSENT },
     },
   },
 };
 /** The extension `ExtensionSurgicalMethod`: https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionSurgicalMethod. */
-export const extensionSurgicalMethod: GuideExtension<'1' | '2' | '3' | '4' | '5'> = defineExtension(extensionSurgicalMethodRule);
-const codesColombianHealthTechnologyCategoryCodes: Codes = [
+export const extensionSurgicalMethod: GuideExtension<(typeof codesColombianSurgicalMethodCodes)[number][0]> = defineExtension(extensionSurgicalMethodRule);
+const codesColombianHealthTechnologyCategoryCodes = [
   ['01', 'Procedimiento en salud'],
   ['02', 'Medicamento con registro sanitario'],
   ['03', 'Medicamento vital no disponible'],
@@ -1155,38 +932,39 @@ const codesColombianHealthTechnologyCategoryCodes: Codes = [
   ['11', 'Células'],
   ['12', 'Producto Soporte Nutricional'],
   ['13', 'Servicio complementario'],
-];
-const codesMipresAmbitosAtencionUrgencias: Codes = [['30', 'Urgencias']];
-const codesColombianDischargeDeceasedStatusCodes: Codes = [
+] as const;
+const codesMipresAmbitosAtencionUrgencias = [['30', 'Urgencias']] as const;
+const codesColombianDischargeDeceasedStatusCodes = [
   ['1', 'Vivo (a)'],
   ['2', 'Muerto (a)'],
-];
+] as const;
 /** The codes of `ColombianDischargeDeceasedStatus`: https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianDischargeDeceasedStatus. */
-export const ColombianDischargeDeceasedStatus: CodeList<'1' | '2'> = defineCodeList(
+export const ColombianDischargeDeceasedStatus: CodeList<(typeof codesColombianDischargeDeceasedStatusCodes)[number][0]> = defineCodeList(
   'ColombianDischargeDeceasedStatus',
   'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianDischargeDeceasedStatus',
   codesColombianDischargeDeceasedStatusCodes,
 );
 const extensionDischargeDeceasedStatusRule: ElementRule = {
   parts: {
-    extension: { list: true, max: 0 },
-    url: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionDischargeDeceasedStatus' },
+    extension: ABSENT,
+    url: fixed('https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionDischargeDeceasedStatus'),
     'value[x]': { min: 1, types: ['Coding'] },
     valueCoding: {
       codes: codesColombianDischargeDeceasedStatusCodes,
       parts: {
-        system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianDischargeDeceasedStatus' },
-        version: { max: 0 },
-        code: { min: 1 },
-        display: { min: 1 },
-        userSelected: { max: 0 },
+        system: fixed('https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianDischargeDeceasedStatus'),
+        version: ABSENT,
+        code: REQUIRED,
+        display: REQUIRED,
+        userSelected: ABSENT,
       },
     },
   },
 };
 /** The extension `ExtensionDischargeDeceasedStatus`: https://fhir.minsalud.gov.co/rda/StructureDefinition/ExtensionDischargeDeceasedStatus. */
-export const extensionDischargeDeceasedStatus: GuideExtension<'1' | '2'> = defineExtension(extensionDischargeDeceasedStatusRule);
-const codesViaIngresoCodigos: Codes = [
+export const extensionDischargeDeceasedStatus: GuideExtension<(typeof codesColombianDischargeDeceasedStatusCodes)[number][0]> =
+  defineExtension(extensionDischargeDeceasedStatusRule);
+const codesViaIngresoCodigos = [
   ['01', 'DEMANDA ESPONTANEA'],
   ['02', 'DERIVADO DE CONSULTA EXTERNA'],
   ['03', 'DERIVADO DE URGENCIAS'],
@@ -1201,18 +979,18 @@ const codesViaIngresoCodigos: Codes = [
   ['12', 'DERIVADO DE JORNADA DE SALUD'],
   ['13', 'REFERIDO DE OTRA INSTITUCION'],
   ['14', 'CONTRAREFERIDO DE OTRA INSTITUCION'],
-];
+] as const;
 /** The codes of `ViaIngreso`: https://fhir.minsalud.gov.co/rda/CodeSystem/ViaIngreso. */
-export const ViaIngreso: CodeList<'01' | '02' | '03' | '04' | '05' | '06' | '07' | '08' | '09' | '10' | '11' | '12' | '13' | '14'> = defineCodeList(
+export const ViaIngreso: CodeList<(typeof codesViaIngresoCodigos)[number][0]> = defineCodeList(
   'ViaIngreso',
   'https://fhir.minsalud.gov.co/rda/CodeSystem/ViaIngreso',
   codesViaIngresoCodigos,
 );
-const codesMipresAmbitosAtencionHospitalario: Codes = [
+const codesMipresAmbitosAtencionHospitalario = [
   ['21', 'Hospitalario - domiciliario'],
   ['22', 'Hospitalario - internación'],
-];
-const codesDocumentTypeCodesRDA: Codes = [
+] as const;
+const codesDocumentTypeCodesRDA = [
   ['60591-5', 'Patient Summary Document'],
   ['18842-5', 'Discharge summary'],
   ['11502-2', 'Laboratory report'],
@@ -1241,36 +1019,31 @@ const codesDocumentTypeCodesRDA: Codes = [
   ['34778-1', 'Obstetrics and Gynecology Note'],
   ['34801-1', 'Nutrition and dietetics Note'],
   ['102089-0', 'FHIR resource patient medical record'],
-];
-const codesParentescoAntecedenteCodigos: Codes = [
+] as const;
+const codesParentescoAntecedenteCodigos = [
   ['01', 'Padres'],
   ['02', 'Hermanos'],
   ['03', 'Tíos'],
   ['04', 'Abuelos'],
-];
+] as const;
 /** The codes of `ParentescoAntecedente`: https://fhir.minsalud.gov.co/rda/CodeSystem/ParentescoAntecedente. */
-export const ParentescoAntecedente: CodeList<'01' | '02' | '03' | '04'> = defineCodeList(
+export const ParentescoAntecedente: CodeList<(typeof codesParentescoAntecedenteCodigos)[number][0]> = defineCodeList(
   'ParentescoAntecedente',
   'https://fhir.minsalud.gov.co/rda/CodeSystem/ParentescoAntecedente',
   codesParentescoAntecedenteCodigos,
 );
-const subjectRule: ElementRule = { min: 1, targets: ['PatientRDA'], parts: { reference: { min: 1 } } };
+const subjectRule: ElementRule = { min: 1, targets: ['PatientRDA'], parts: { reference: REQUIRED } };
 const authorRule: ElementRule = { list: true, min: 1, max: 1, targets: ['CareDeliveryOrganizationRDA', 'PractitionerRDA'] };
-const attesterRule: ElementRule = { list: true, max: 1, parts: { mode: { min: 1, only: 'legal' }, party: { targets: ['CareDeliveryOrganizationRDA', 'PractitionerRDA'] } } };
+const attesterRule: ElementRule = { list: true, max: 1, parts: { mode: fixed('legal'), party: { targets: ['CareDeliveryOrganizationRDA', 'PractitionerRDA'] } } };
 const relatesToRule: ElementRule = {
   list: true,
   max: 1,
-  parts: { code: { min: 1, only: 'appends' }, 'target[x]': { min: 1, types: ['Reference'] }, targetReference: { targets: ['CompositionPatientStatementRDA'] } },
+  parts: { code: fixed('appends'), 'target[x]': { min: 1, types: ['Reference'] }, targetReference: { targets: ['CompositionPatientStatementRDA'] } },
 };
 const authorRule2: ElementRule = { list: true, targets: ['Practitioner', 'PractitionerRole', 'Device', 'Patient', 'RelatedPerson', 'Organization'] };
-const codeRule: ElementRule = { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '48768-6', display: 'Payment sources Document' }] } };
+const codeRule: ElementRule = fixed({ coding: [{ system: 'http://loinc.org', code: '48768-6', display: 'Payment sources Document' }] });
 const emptyReasonRule: ElementRule = {
-  parts: {
-    coding: {
-      list: true,
-      parts: { system: { min: 1, only: 'http://terminology.hl7.org/CodeSystem/list-empty-reason' }, code: { min: 1, only: 'nilknown' }, display: { min: 1, only: 'Nil Known' } },
-    },
-  },
+  parts: { coding: { list: true, parts: { system: fixed('http://terminology.hl7.org/CodeSystem/list-empty-reason'), code: fixed('nilknown'), display: fixed('Nil Known') } } },
 };
 const sectionHistoryOfOccupationRule: ElementRule = {
   min: 1,
@@ -1278,45 +1051,50 @@ const sectionHistoryOfOccupationRule: ElementRule = {
   parts: {
     author: authorRule2,
     title: { only: 'Otros datos demográficos' },
-    code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '74208-0', display: 'Demographic information + History of occupation Document' }] } },
+    code: fixed({ coding: [{ system: 'http://loinc.org', code: '74208-0', display: 'Demographic information + History of occupation Document' }] }),
     entry: { list: true, max: 1, targets: ['PatientOccupationAtEncounterRDA'] },
     emptyReason: emptyReasonRule,
   },
 };
-const titleRule: ElementRule = { min: 1, only: 'Datos incapacidad (SIPE – Sistema de Incapacidades y Prestaciones Economicas)' };
+const titleRule: ElementRule = fixed('Datos incapacidad (SIPE – Sistema de Incapacidades y Prestaciones Economicas)');
 const sectionAttendanceAllowanceRule: ElementRule = {
   min: 1,
   max: 1,
   parts: {
     author: authorRule2,
     title: titleRule,
-    code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '105583-9', display: 'Worker Sick leave form' }] } },
+    code: fixed({ coding: [{ system: 'http://loinc.org', code: '105583-9', display: 'Worker Sick leave form' }] }),
     entry: { list: true, max: 1, targets: ['AttendanceAllowanceRDA'] },
     emptyReason: emptyReasonRule,
   },
 };
-const codeRule2: ElementRule = { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '10160-0', display: 'History of Medication use Narrative' }] } };
-const titleRule2: ElementRule = { min: 1, only: 'Historial de alergias, intolerancias y reacciones adversas' };
-const codeRule3: ElementRule = { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '48765-2', display: 'Allergies and adverse reactions Document' }] } };
+const codeRule2: ElementRule = fixed({ coding: [{ system: 'http://loinc.org', code: '10160-0', display: 'History of Medication use Narrative' }] });
+const titleRule2: ElementRule = fixed('Historial de alergias, intolerancias y reacciones adversas');
+const codeRule3: ElementRule = fixed({ coding: [{ system: 'http://loinc.org', code: '48765-2', display: 'Allergies and adverse reactions Document' }] });
 const sectionAllergiesRule: ElementRule = {
   min: 1,
   max: 1,
   parts: { author: authorRule2, title: titleRule2, code: codeRule3, entry: { list: true, targets: ['AllergyIntoleranceRDA'] }, emptyReason: emptyReasonRule },
 };
-const titleRule3: ElementRule = { min: 1, only: 'Historial de diagnósticos de problemas de salud' };
-const codeRule4: ElementRule = { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '11450-4', display: 'Problem list - Reported' }] } };
+const codeRule4: ElementRule = fixed({ coding: [{ system: 'http://loinc.org', code: '11450-4', display: 'Problem list - Reported' }] });
 const sectionProblemsRule: ElementRule = {
   min: 1,
   max: 1,
-  parts: { author: authorRule2, title: titleRule3, code: codeRule4, entry: { list: true, min: 1, targets: ['ConditionRDA'] }, emptyReason: emptyReasonRule },
+  parts: {
+    author: authorRule2,
+    title: fixed('Historial de diagnósticos de problemas de salud'),
+    code: codeRule4,
+    entry: { list: true, min: 1, targets: ['ConditionRDA'] },
+    emptyReason: emptyReasonRule,
+  },
 };
 const sectionRiskFactorsRule: ElementRule = {
   min: 1,
   max: 1,
   parts: {
     author: authorRule2,
-    title: { min: 1, only: 'Factores de riesgo' },
-    code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '75492-9', display: 'Risk assessment and screening note' }] } },
+    title: fixed('Factores de riesgo'),
+    code: fixed({ coding: [{ system: 'http://loinc.org', code: '75492-9', display: 'Risk assessment and screening note' }] }),
     entry: { list: true, targets: ['RiskFactorRDA'] },
     emptyReason: emptyReasonRule,
   },
@@ -1326,8 +1104,8 @@ const sectionServiceRequestsRule: ElementRule = {
   max: 1,
   parts: {
     author: authorRule2,
-    title: { min: 1, only: 'Órdenes, prescripciones o solicitudes de servicio' },
-    code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '61146-1', display: 'Orders for services Document' }] } },
+    title: fixed('Órdenes, prescripciones o solicitudes de servicio'),
+    code: fixed({ coding: [{ system: 'http://loinc.org', code: '61146-1', display: 'Orders for services Document' }] }),
     entry: { list: true, slices: { serviceRequest: { targets: ['ServiceRequestRDA'] }, OtherTechnologyServiceRequest: { targets: ['OtherTechnologyServiceRequestRDA'] } } },
     emptyReason: emptyReasonRule,
   },
@@ -1336,21 +1114,21 @@ const sectionClarificationNotesRule: ElementRule = {
   max: 1,
   parts: {
     author: authorRule2,
-    title: { min: 1, only: 'Notas aclaratorias' },
-    code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '34109-9', display: 'Note' }] } },
+    title: fixed('Notas aclaratorias'),
+    code: fixed({ coding: [{ system: 'http://loinc.org', code: '34109-9', display: 'Note' }] }),
     entry: { list: true, min: 1, targets: ['ObservationClarificationNoteRDA'] },
   },
 };
-const codeRule5: ElementRule = { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '55107-7', display: 'Addendum Document' }] } };
+const codeRule5: ElementRule = fixed({ coding: [{ system: 'http://loinc.org', code: '55107-7', display: 'Addendum Document' }] });
 const sectionAddendumDocumentsRule: ElementRule = {
   min: 1,
   max: 1,
   parts: {
     author: authorRule2,
-    title: { min: 1, only: 'Documentos de soporte' },
+    title: fixed('Documentos de soporte'),
     code: codeRule5,
     entry: { list: true, min: 1, max: 1, targets: ['DocumentReferenceEPIRDA'] },
-    emptyReason: { max: 0 },
+    emptyReason: ABSENT,
   },
 };
 /** `Composition` as `CompositionAmbulatoryRDA` asks for it: https://fhir.minsalud.gov.co/rda/StructureDefinition/CompositionAmbulatoryRDA. */
@@ -1360,17 +1138,14 @@ export const CompositionAmbulatoryRDA: FhirSchema<CompositionAmbulatoryRDA> = de
   url: 'https://fhir.minsalud.gov.co/rda/StructureDefinition/CompositionAmbulatoryRDA',
   renames,
   parts: {
-    text: { max: 0 },
+    text: ABSENT,
     status: { min: 1, modifies: true },
-    type: {
-      min: 1,
-      parts: { coding: { list: true, parts: { system: { min: 1, only: 'http://loinc.org' }, code: { min: 1, only: '51845-6' }, display: { only: 'Outpatient Consult note' } } } },
-    },
+    type: { min: 1, parts: { coding: { list: true, parts: { system: fixed('http://loinc.org'), code: fixed('51845-6'), display: { only: 'Outpatient Consult note' } } } } },
     subject: subjectRule,
-    encounter: { min: 1, targets: ['EncounterAmbulatoryRDA'], parts: { reference: { min: 1 } } },
-    date: { min: 1 },
+    encounter: { min: 1, targets: ['EncounterAmbulatoryRDA'], parts: { reference: REQUIRED } },
+    date: REQUIRED,
     author: authorRule,
-    title: { min: 1 },
+    title: REQUIRED,
     confidentiality: { only: 'N' },
     attester: attesterRule,
     custodian: { min: 1, targets: ['CareDeliveryOrganizationRDA'] },
@@ -1387,7 +1162,7 @@ export const CompositionAmbulatoryRDA: FhirSchema<CompositionAmbulatoryRDA> = de
           max: 1,
           parts: {
             author: authorRule2,
-            title: { min: 1, only: 'Entidad(es) responsable(s) por el plan de beneficios en salud (consulta)' },
+            title: fixed('Entidad(es) responsable(s) por el plan de beneficios en salud (consulta)'),
             code: codeRule,
             entry: { list: true, slices: { EAPBPayer: { targets: ['HealthBenefitPlanAdminOrganizationRDA'] }, privatePayer: { max: 1, targets: ['PatientRDA'] } } },
             emptyReason: emptyReasonRule,
@@ -1400,7 +1175,7 @@ export const CompositionAmbulatoryRDA: FhirSchema<CompositionAmbulatoryRDA> = de
           max: 1,
           parts: {
             author: authorRule2,
-            title: { min: 1, only: 'Historial de medicamentos' },
+            title: fixed('Historial de medicamentos'),
             code: codeRule2,
             entry: { list: true, slices: { medicationRequest: { targets: ['MedicationRequestRDA'] } } },
             emptyReason: emptyReasonRule,
@@ -1417,15 +1192,18 @@ export const CompositionAmbulatoryRDA: FhirSchema<CompositionAmbulatoryRDA> = de
   },
   periods: { 'event.period': { days: true } },
 });
-const systemRule4: ElementRule = { min: 1, only: 'http://terminology.hl7.org/CodeSystem/v2-0203' };
-const InternationalCodeRule: ElementRule = { min: 1, max: 1, parts: { system: systemRule4, code: { min: 1, only: 'PN' }, display: { min: 1, only: 'Person number' } } };
+const InternationalCodeRule: ElementRule = {
+  min: 1,
+  max: 1,
+  parts: { system: fixed('http://terminology.hl7.org/CodeSystem/v2-0203'), code: fixed('PN'), display: fixed('Person number') },
+};
 const ColombianCodeRule: ElementRule = {
   min: 1,
   max: 1,
   codes: codesColombianPersonIdentifierCodes,
-  parts: { system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianPersonIdentifier' }, code: { min: 1 }, display: { min: 1 } },
+  parts: { system: fixed('https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianPersonIdentifier'), code: REQUIRED, display: REQUIRED },
 };
-const systemRule5: ElementRule = { only: 'https://fhir.minsalud.gov.co/rda/NamingSystem/RNEC' };
+const systemRule3: ElementRule = { only: 'https://fhir.minsalud.gov.co/rda/NamingSystem/RNEC' };
 /** `Patient` as `PatientRDA` asks for it: https://fhir.minsalud.gov.co/rda/StructureDefinition/PatientRDA. */
 export type PatientRDA = Patient;
 export const PatientRDA: FhirSchema<PatientRDA> = defineProfile(Patient, {
@@ -1453,14 +1231,14 @@ export const PatientRDA: FhirSchema<PatientRDA> = defineProfile(Patient, {
         NationalPersonIdentifier: {
           max: 1,
           parts: {
-            id: { min: 1, only: 'NationalPersonIdentifier-0' },
-            use: { min: 1, only: 'official' },
+            id: fixed('NationalPersonIdentifier-0'),
+            use: fixed('official'),
             type: {
               min: 1,
               parts: { coding: { list: true, min: 2, max: 2, closed: true, slices: { InternationalCode: InternationalCodeRule, ColombianCode: ColombianCodeRule } } },
             },
-            system: systemRule5,
-            value: { min: 1 },
+            system: systemRule3,
+            value: REQUIRED,
           },
         },
       },
@@ -1476,8 +1254,8 @@ export const PatientRDA: FhirSchema<PatientRDA> = defineProfile(Patient, {
           min: 1,
           max: 1,
           parts: {
-            use: { min: 1, only: 'official' },
-            family: { min: 1 },
+            use: fixed('official'),
+            family: REQUIRED,
             _family: {
               parts: {
                 extension: {
@@ -1491,22 +1269,13 @@ export const PatientRDA: FhirSchema<PatientRDA> = defineProfile(Patient, {
         },
         PatientIdentifyingName: {
           max: 1,
-          parts: {
-            extension: { list: true, max: 0 },
-            use: { min: 1, only: 'usual' },
-            text: { min: 1 },
-            family: { max: 0 },
-            given: { list: true, max: 0 },
-            prefix: { list: true, max: 0 },
-            suffix: { list: true, max: 0 },
-            period: { max: 0 },
-          },
+          parts: { extension: ABSENT, use: fixed('usual'), text: REQUIRED, family: ABSENT, given: ABSENT, prefix: ABSENT, suffix: ABSENT, period: ABSENT },
         },
       },
     },
-    telecom: { list: true, max: 0 },
+    telecom: ABSENT,
     _gender: { parts: { extension: { list: true, min: 1, slices: { ExtensionBiologicalGender: { from: extensionBiologicalGenderRule, min: 1, max: 1 } } } } },
-    birthDate: { min: 1 },
+    birthDate: REQUIRED,
     _birthDate: { parts: { extension: { list: true, slices: { ExtensionBirthTime: { from: extensionBirthTimeRule, max: 1 } } } } },
     address: {
       list: true,
@@ -1517,36 +1286,34 @@ export const PatientRDA: FhirSchema<PatientRDA> = defineProfile(Patient, {
           min: 1,
           max: 1,
           parts: {
-            id: { min: 1, only: 'HomeAddress-0' },
+            id: fixed('HomeAddress-0'),
             extension: { list: true, min: 1, slices: { ExtensionResidenceZone: { from: extensionResidenceZoneRule, min: 1, max: 1 } } },
-            use: { min: 1, only: 'home' },
-            type: { min: 1, only: 'physical' },
-            text: { max: 0 },
-            line: { list: true, max: 0 },
-            city: { min: 1 },
+            use: fixed('home'),
+            type: fixed('physical'),
+            text: ABSENT,
+            line: ABSENT,
+            city: REQUIRED,
             _city: cityRule,
-            district: { max: 0 },
-            state: { max: 0 },
-            postalCode: { max: 0 },
-            country: { min: 1 },
+            district: ABSENT,
+            state: ABSENT,
+            postalCode: ABSENT,
+            country: REQUIRED,
             _country: countryRule,
           },
         },
       },
     },
-    maritalStatus: { max: 0 },
-    'multipleBirth[x]': { max: 0 },
-    multipleBirthBoolean: { max: 0 },
-    multipleBirthInteger: { max: 0 },
-    photo: { list: true, max: 0 },
-    contact: { list: true, max: 0 },
-    communication: { list: true, max: 0, parts: { language: { min: 1 } } },
-    generalPractitioner: { list: true, max: 0 },
+    maritalStatus: ABSENT,
+    'multipleBirth[x]': ABSENT,
+    photo: ABSENT,
+    contact: ABSENT,
+    communication: ABSENT,
+    generalPractitioner: ABSENT,
     managingOrganization: { targets: ['HealthBenefitPlanAdminOrganizationRDA'] },
-    link: { list: true, modifies: true, parts: { other: { min: 1, targets: ['PatientRDA'] }, type: { min: 1 } } },
+    link: { list: true, modifies: true, parts: { other: { min: 1, targets: ['PatientRDA'] }, type: REQUIRED } },
   },
 });
-const systemRule6: ElementRule = { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianOrganizationIdentifiers' };
+const systemRule4: ElementRule = fixed('https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianOrganizationIdentifiers');
 /** `Organization` as `CareDeliveryOrganizationRDA` asks for it: https://fhir.minsalud.gov.co/rda/StructureDefinition/CareDeliveryOrganizationRDA. */
 export type CareDeliveryOrganizationRDA = Organization;
 export const CareDeliveryOrganizationRDA: FhirSchema<CareDeliveryOrganizationRDA> = defineProfile(Organization, {
@@ -1563,8 +1330,8 @@ export const CareDeliveryOrganizationRDA: FhirSchema<CareDeliveryOrganizationRDA
           min: 1,
           max: 1,
           parts: {
-            id: { min: 1, only: 'TaxIdentifier-0' },
-            use: { min: 1, only: 'official' },
+            id: fixed('TaxIdentifier-0'),
+            use: fixed('official'),
             type: {
               min: 1,
               parts: {
@@ -1573,20 +1340,24 @@ export const CareDeliveryOrganizationRDA: FhirSchema<CareDeliveryOrganizationRDA
                   min: 2,
                   max: 2,
                   slices: {
-                    InternationalCode: { min: 1, max: 1, parts: { system: systemRule4, code: { min: 1, only: 'TAX' }, display: { min: 1, only: 'Tax ID number' } } },
+                    InternationalCode: {
+                      min: 1,
+                      max: 1,
+                      parts: { system: fixed('http://terminology.hl7.org/CodeSystem/v2-0203'), code: fixed('TAX'), display: fixed('Tax ID number') },
+                    },
                     ColombianCode: {
                       min: 1,
                       max: 1,
                       codes: codesColombianOrganizationIdentifierCodes,
-                      parts: { system: systemRule6, code: { min: 1, only: 'NIT' }, display: { min: 1, only: 'Número de Identificación Tributaria' } },
+                      parts: { system: systemRule4, code: fixed('NIT'), display: fixed('Número de Identificación Tributaria') },
                     },
                   },
                 },
               },
             },
             system: { only: 'https://fhir.minsalud.gov.co/rda/NamingSystem/DIAN' },
-            value: { min: 1 },
-            period: { parts: { start: { min: 1 } } },
+            value: REQUIRED,
+            period: { parts: { start: REQUIRED } },
             assigner: { parts: { display: { only: 'DIAN' } } },
           },
         },
@@ -1594,8 +1365,8 @@ export const CareDeliveryOrganizationRDA: FhirSchema<CareDeliveryOrganizationRDA
           min: 1,
           max: 1,
           parts: {
-            id: { min: 1, only: 'HealthcareProviderIdentifier-0' },
-            use: { min: 1, only: 'official' },
+            id: fixed('HealthcareProviderIdentifier-0'),
+            use: fixed('official'),
             type: {
               min: 1,
               parts: {
@@ -1604,24 +1375,24 @@ export const CareDeliveryOrganizationRDA: FhirSchema<CareDeliveryOrganizationRDA
                   min: 2,
                   max: 2,
                   slices: {
-                    InternationalCode: { min: 1, max: 1, parts: { system: systemRule4, code: { min: 1, only: 'PRN' }, display: { min: 1, only: 'Provider number' } } },
+                    InternationalCode: {
+                      min: 1,
+                      max: 1,
+                      parts: { system: fixed('http://terminology.hl7.org/CodeSystem/v2-0203'), code: fixed('PRN'), display: fixed('Provider number') },
+                    },
                     ColombianCode: {
                       min: 1,
                       max: 1,
                       codes: codesColombianOrganizationIdentifierCodes,
-                      parts: {
-                        system: systemRule6,
-                        code: { min: 1, only: 'CodigoPrestador' },
-                        display: { min: 1, only: 'Código de habilitación de prestador de servicios de salud' },
-                      },
+                      parts: { system: systemRule4, code: fixed('CodigoPrestador'), display: fixed('Código de habilitación de prestador de servicios de salud') },
                     },
                   },
                 },
               },
             },
             system: { only: 'https://fhir.minsalud.gov.co/rda/NamingSystem/REPS' },
-            value: { min: 1 },
-            period: { parts: { start: { min: 1 } } },
+            value: REQUIRED,
+            period: { parts: { start: REQUIRED } },
           },
         },
       },
@@ -1641,7 +1412,7 @@ export const CareDeliveryOrganizationRDA: FhirSchema<CareDeliveryOrganizationRDA
               list: true,
               min: 1,
               max: 1,
-              parts: { system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianProviderClass' }, code: { min: 1 }, display: { min: 1 } },
+              parts: { system: fixed('https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianProviderClass'), code: REQUIRED, display: REQUIRED },
             },
           },
         },
@@ -1653,7 +1424,7 @@ export const CareDeliveryOrganizationRDA: FhirSchema<CareDeliveryOrganizationRDA
               list: true,
               min: 1,
               max: 1,
-              parts: { system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianLegalNatureType' }, code: { min: 1 }, display: { min: 1 } },
+              parts: { system: fixed('https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianLegalNatureType'), code: REQUIRED, display: REQUIRED },
             },
           },
         },
@@ -1665,49 +1436,33 @@ export const CareDeliveryOrganizationRDA: FhirSchema<CareDeliveryOrganizationRDA
               list: true,
               min: 1,
               max: 1,
-              parts: { system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianHealthcareLevel' }, code: { min: 1 }, display: { min: 1 } },
+              parts: { system: fixed('https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianHealthcareLevel'), code: REQUIRED, display: REQUIRED },
             },
           },
         },
         TerritorialJurisdiction: { max: 1 },
       },
     },
-    name: { min: 1 },
+    name: REQUIRED,
     telecom: {
       list: true,
       slices: {
-        TelecomPhone: { parts: { id: { min: 1, only: 'TelecomPhone-0' }, system: { min: 1, only: 'phone' }, value: { min: 1 } } },
-        TelecomMobile: { parts: { id: { min: 1, only: 'TelecomMobile-0' }, system: { min: 1, only: 'phone' }, value: { min: 1 }, use: { min: 1, only: 'mobile' } } },
-        TelecomEmail: { parts: { id: { min: 1, only: 'TelecomEmail-0' }, system: { min: 1, only: 'email' }, value: { min: 1 } } },
-        TelecomURL: { parts: { id: { min: 1, only: 'TelecomURL-0' }, system: { min: 1, only: 'url' }, value: { min: 1 } } },
+        TelecomPhone: { parts: { id: fixed('TelecomPhone-0'), system: fixed('phone'), value: REQUIRED } },
+        TelecomMobile: { parts: { id: fixed('TelecomMobile-0'), system: fixed('phone'), value: REQUIRED, use: fixed('mobile') } },
+        TelecomEmail: { parts: { id: fixed('TelecomEmail-0'), system: fixed('email'), value: REQUIRED } },
+        TelecomURL: { parts: { id: fixed('TelecomURL-0'), system: fixed('url'), value: REQUIRED } },
       },
     },
     address: {
       list: true,
       min: 1,
-      parts: {
-        use: { min: 1, only: 'work' },
-        type: { min: 1, only: 'physical' },
-        text: { min: 1 },
-        city: { min: 1 },
-        _city: cityRule,
-        state: { min: 1 },
-        _state: stateRule,
-        country: { min: 1, only: 'CO' },
-      },
+      parts: { use: fixed('work'), type: fixed('physical'), text: REQUIRED, city: REQUIRED, _city: cityRule, state: REQUIRED, _state: stateRule, country: fixed('CO') },
     },
   },
 });
 const codeRule6: ElementRule = {
   min: 1,
-  parts: {
-    coding: {
-      list: true,
-      min: 1,
-      max: 1,
-      parts: { system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/RETHUSqualification' }, code: { min: 1 }, display: { min: 1 } },
-    },
-  },
+  parts: { coding: { list: true, min: 1, max: 1, parts: { system: fixed('https://fhir.minsalud.gov.co/rda/CodeSystem/RETHUSqualification'), code: REQUIRED, display: REQUIRED } } },
 };
 /** `Practitioner` as `PractitionerRDA` asks for it: https://fhir.minsalud.gov.co/rda/StructureDefinition/PractitionerRDA. */
 export type PractitionerRDA = Practitioner;
@@ -1724,25 +1479,25 @@ export const PractitionerRDA: FhirSchema<PractitionerRDA> = defineProfile(Practi
           min: 1,
           max: 1,
           parts: {
-            id: { min: 1, only: 'NationalPersonIdentifier-0' },
-            use: { min: 1, only: 'official' },
+            id: fixed('NationalPersonIdentifier-0'),
+            use: fixed('official'),
             type: { min: 1, parts: { coding: { list: true, min: 2, max: 2, slices: { InternationalCode: InternationalCodeRule, ColombianCode: ColombianCodeRule } } } },
-            system: systemRule5,
-            value: { min: 1 },
-            period: { max: 0 },
-            assigner: { max: 0 },
+            system: systemRule3,
+            value: REQUIRED,
+            period: ABSENT,
+            assigner: ABSENT,
           },
         },
       },
     },
-    active: { min: 1 },
+    active: REQUIRED,
     name: {
       list: true,
       min: 1,
       max: 1,
       parts: {
-        use: { min: 1, only: 'official' },
-        family: { min: 1 },
+        use: fixed('official'),
+        family: REQUIRED,
         _family: {
           parts: {
             extension: {
@@ -1753,28 +1508,20 @@ export const PractitionerRDA: FhirSchema<PractitionerRDA> = defineProfile(Practi
           },
         },
         given: { list: true, min: 1 },
-        prefix: { list: true, max: 0 },
-        suffix: { list: true, max: 0 },
+        prefix: ABSENT,
+        suffix: ABSENT,
       },
     },
-    telecom: { list: true, max: 0 },
+    telecom: ABSENT,
     address: {
       list: true,
       max: 1,
-      parts: {
-        use: { min: 1, only: 'work' },
-        type: { min: 1, only: 'physical' },
-        city: { min: 1 },
-        _city: cityRule,
-        state: { min: 1 },
-        _state: stateRule,
-        country: { min: 1, only: 'CO' },
-      },
+      parts: { use: fixed('work'), type: fixed('physical'), city: REQUIRED, _city: cityRule, state: REQUIRED, _state: stateRule, country: fixed('CO') },
     },
     qualification: {
       list: true,
       min: 1,
-      parts: { code: { min: 1 } },
+      parts: { code: REQUIRED },
       slices: {
         Rethus: {
           parts: {
@@ -1783,10 +1530,13 @@ export const PractitionerRDA: FhirSchema<PractitionerRDA> = defineProfile(Practi
               list: true,
               min: 1,
               parts: {
-                use: { min: 1, only: 'official' },
-                type: { min: 1, parts: { coding: { list: true, parts: { system: systemRule4, code: { min: 1, only: 'LN' }, display: { min: 1, only: 'License number' } } } } },
-                system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/NamingSystem/RETHUS' },
-                value: { min: 1 },
+                use: fixed('official'),
+                type: {
+                  min: 1,
+                  parts: { coding: { list: true, parts: { system: fixed('http://terminology.hl7.org/CodeSystem/v2-0203'), code: fixed('LN'), display: fixed('License number') } } },
+                },
+                system: fixed('https://fhir.minsalud.gov.co/rda/NamingSystem/RETHUS'),
+                value: REQUIRED,
                 assigner: { parts: { type: { only: 'Organization' } } },
               },
             },
@@ -1800,13 +1550,18 @@ export const PractitionerRDA: FhirSchema<PractitionerRDA> = defineProfile(Practi
               list: true,
               min: 1,
               parts: {
-                use: { min: 1, only: 'official' },
+                use: fixed('official'),
                 type: {
                   min: 1,
-                  parts: { coding: { list: true, parts: { system: systemRule4, code: { min: 1, only: 'TRL' }, display: { min: 1, only: 'Training License Number' } } } },
+                  parts: {
+                    coding: {
+                      list: true,
+                      parts: { system: fixed('http://terminology.hl7.org/CodeSystem/v2-0203'), code: fixed('TRL'), display: fixed('Training License Number') },
+                    },
+                  },
                 },
-                system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/NamingSystem/SSO' },
-                value: { min: 1 },
+                system: fixed('https://fhir.minsalud.gov.co/rda/NamingSystem/SSO'),
+                value: REQUIRED,
                 assigner: { parts: { type: { only: 'Organization' } } },
               },
             },
@@ -1832,7 +1587,7 @@ export const HealthBenefitPlanAdminOrganizationRDA: FhirSchema<HealthBenefitPlan
           min: 1,
           max: 1,
           parts: {
-            use: { min: 1, only: 'official' },
+            use: fixed('official'),
             type: {
               min: 1,
               parts: {
@@ -1844,39 +1599,34 @@ export const HealthBenefitPlanAdminOrganizationRDA: FhirSchema<HealthBenefitPlan
                     InternationalCode: {
                       min: 1,
                       max: 1,
-                      parts: { system: systemRule4, code: { min: 1, only: 'NIIP' }, display: { min: 1, only: 'National Insurance Payor Identifier' } },
+                      parts: { system: fixed('http://terminology.hl7.org/CodeSystem/v2-0203'), code: fixed('NIIP'), display: fixed('National Insurance Payor Identifier') },
                     },
                     ColombianCode: {
                       min: 1,
                       max: 1,
                       codes: codesColombianOrganizationIdentifierCodes,
-                      parts: { system: systemRule6, code: { min: 1, only: 'EAPB' }, display: { min: 1, only: 'Entidad Administradora de Planes de Beneficios' } },
+                      parts: { system: systemRule4, code: fixed('EAPB'), display: fixed('Entidad Administradora de Planes de Beneficios') },
                     },
                   },
                 },
               },
             },
-            system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/NamingSystem/EAPB' },
-            value: { min: 1 },
+            system: fixed('https://fhir.minsalud.gov.co/rda/NamingSystem/EAPB'),
+            value: REQUIRED,
           },
         },
       },
     },
     active: { min: 1, modifies: true },
-    name: { min: 1 },
+    name: REQUIRED,
   },
 });
 const clinicalStatusRule: ElementRule = {
   modifies: true,
-  parts: {
-    coding: {
-      list: true,
-      parts: { system: { min: 1, only: 'http://terminology.hl7.org/CodeSystem/condition-clinical' }, code: { min: 1, only: 'active' }, display: { min: 1, only: 'Active' } },
-    },
-  },
+  parts: { coding: { list: true, parts: { system: fixed('http://terminology.hl7.org/CodeSystem/condition-clinical'), code: fixed('active'), display: fixed('Active') } } },
 };
-const systemRule7: ElementRule = { only: 'http://terminology.hl7.org/CodeSystem/condition-ver-status' };
-const ICD11Rule: ElementRule = { max: 1, parts: { system: { min: 1, only: 'http://hl7.org/fhir/sid/icd-11' }, code: { min: 1 }, display: { min: 1 } } };
+const systemRule5: ElementRule = { only: 'http://terminology.hl7.org/CodeSystem/condition-ver-status' };
+const ICD11Rule: ElementRule = { max: 1, parts: { system: fixed('http://hl7.org/fhir/sid/icd-11'), code: REQUIRED, display: REQUIRED } };
 /** `Condition` as `ConditionRDA` asks for it: https://fhir.minsalud.gov.co/rda/StructureDefinition/ConditionRDA. */
 export type ConditionRDA = Condition;
 export const ConditionRDA: FhirSchema<ConditionRDA> = defineProfile(Condition, {
@@ -1885,11 +1635,8 @@ export const ConditionRDA: FhirSchema<ConditionRDA> = defineProfile(Condition, {
   renames,
   parts: {
     clinicalStatus: clinicalStatusRule,
-    verificationStatus: {
-      modifies: true,
-      parts: { coding: { list: true, parts: { system: systemRule7, code: { min: 1, only: 'confirmed' }, display: { min: 1, only: 'Confirmed' } } } },
-    },
-    severity: { max: 0 },
+    verificationStatus: { modifies: true, parts: { coding: { list: true, parts: { system: systemRule5, code: fixed('confirmed'), display: fixed('Confirmed') } } } },
+    severity: ABSENT,
     code: {
       min: 1,
       parts: {
@@ -1898,39 +1645,35 @@ export const ConditionRDA: FhirSchema<ConditionRDA> = defineProfile(Condition, {
           min: 1,
           closed: true,
           slices: {
-            ICD10: { min: 1, max: 1, parts: { system: { min: 1, only: 'http://hl7.org/fhir/sid/icd-10' }, code: { min: 1 }, display: { min: 1 } } },
+            ICD10: { min: 1, max: 1, parts: { system: fixed('http://hl7.org/fhir/sid/icd-10'), code: REQUIRED, display: REQUIRED } },
             ICD11: ICD11Rule,
-            EHuerfana: { max: 1, parts: { system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/MipresOrphanDiseases' }, code: { min: 1 }, display: { min: 1 } } },
+            EHuerfana: { max: 1, parts: { system: fixed('https://fhir.minsalud.gov.co/rda/CodeSystem/MipresOrphanDiseases'), code: REQUIRED, display: REQUIRED } },
           },
         },
       },
     },
-    bodySite: { list: true, max: 0 },
+    bodySite: ABSENT,
     subject: { min: 1, targets: ['PatientRDA'] },
-    encounter: { max: 0 },
-    'onset[x]': { max: 0 },
-    'abatement[x]': { max: 0 },
-    recordedDate: { max: 0 },
-    recorder: { max: 0 },
-    asserter: { max: 0 },
-    note: { list: true, max: 0 },
+    encounter: ABSENT,
+    'onset[x]': ABSENT,
+    'abatement[x]': ABSENT,
+    recordedDate: ABSENT,
+    recorder: ABSENT,
+    asserter: ABSENT,
+    note: ABSENT,
   },
 });
 const clinicalStatusRule2: ElementRule = {
   modifies: true,
-  parts: { coding: { list: true, parts: { system: { only: 'http://terminology.hl7.org/CodeSystem/allergyintolerance-clinical' }, code: { min: 1 } } } },
+  parts: { coding: { list: true, parts: { system: { only: 'http://terminology.hl7.org/CodeSystem/allergyintolerance-clinical' }, code: REQUIRED } } },
 };
-const systemRule8: ElementRule = { only: 'http://terminology.hl7.org/CodeSystem/allergyintolerance-verification' };
+const systemRule6: ElementRule = { only: 'http://terminology.hl7.org/CodeSystem/allergyintolerance-verification' };
 const codeRule7: ElementRule = {
   min: 1,
   codes: codesTipoAlergiaCodigos,
-  parts: {
-    coding: { list: true, max: 1, parts: { system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/TipoAlergia' }, code: { min: 1 }, display: { min: 1 } } },
-    text: { min: 1 },
-  },
+  parts: { coding: { list: true, max: 1, parts: { system: fixed('https://fhir.minsalud.gov.co/rda/CodeSystem/TipoAlergia'), code: REQUIRED, display: REQUIRED } }, text: REQUIRED },
 };
 const encounterRule: ElementRule = { targets: ['EncounterAmbulatoryRDA', 'EncounterEmergencyRDA', 'EncounterHospitalizationRDA'] };
-const reactionRule: ElementRule = { list: true, max: 0, parts: { manifestation: { list: true, min: 1 } } };
 /** `AllergyIntolerance` as `AllergyIntoleranceRDA` asks for it: https://fhir.minsalud.gov.co/rda/StructureDefinition/AllergyIntoleranceRDA. */
 export type AllergyIntoleranceRDA = AllergyIntolerance;
 export const AllergyIntoleranceRDA: FhirSchema<AllergyIntoleranceRDA> = defineProfile(AllergyIntolerance, {
@@ -1938,51 +1681,43 @@ export const AllergyIntoleranceRDA: FhirSchema<AllergyIntoleranceRDA> = definePr
   url: 'https://fhir.minsalud.gov.co/rda/StructureDefinition/AllergyIntoleranceRDA',
   renames,
   parts: {
-    identifier: { list: true, max: 0 },
+    identifier: ABSENT,
     clinicalStatus: clinicalStatusRule2,
-    verificationStatus: {
-      modifies: true,
-      parts: { coding: { list: true, parts: { system: systemRule8, code: { min: 1, only: 'confirmed' }, display: { min: 1, only: 'Confirmed' } } } },
-    },
-    type: { max: 0 },
-    category: { list: true, max: 0 },
-    criticality: { max: 0 },
+    verificationStatus: { modifies: true, parts: { coding: { list: true, parts: { system: systemRule6, code: fixed('confirmed'), display: fixed('Confirmed') } } } },
+    type: ABSENT,
+    category: ABSENT,
+    criticality: ABSENT,
     code: codeRule7,
     patient: { min: 1, targets: ['PatientRDA'] },
     encounter: encounterRule,
-    recordedDate: { max: 0 },
-    recorder: { max: 0 },
-    asserter: { max: 0 },
-    lastOccurrence: { max: 0 },
-    note: { list: true, max: 0 },
-    reaction: reactionRule,
+    recordedDate: ABSENT,
+    recorder: ABSENT,
+    asserter: ABSENT,
+    lastOccurrence: ABSENT,
+    note: ABSENT,
+    reaction: ABSENT,
   },
 });
-const systemRule9: ElementRule = { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianHealthTechnologyCategory' };
+const systemRule7: ElementRule = fixed('https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianHealthTechnologyCategory');
 const codingRule: ElementRule = {
   list: true,
   closed: true,
-  slices: { R866: { max: 1, codes: codesColombianHealthTechnologyMedicationCodes, parts: { system: systemRule9, code: { min: 1 }, display: { min: 1 } } } },
+  slices: { R866: { max: 1, codes: codesColombianHealthTechnologyMedicationCodes, parts: { system: systemRule7, code: REQUIRED, display: REQUIRED } } },
 };
 const categoryRule: ElementRule = { list: true, min: 1, max: 1, parts: { coding: codingRule } };
-const systemRule10: ElementRule = { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/MipresINN' };
+const systemRule8: ElementRule = fixed('https://fhir.minsalud.gov.co/rda/CodeSystem/MipresINN');
 const reasonCodeRule: ElementRule = {
   list: true,
   min: 1,
   max: 1,
   codes: codesRIPSFinalidadConsultaVersion2Codigos,
-  parts: {
-    coding: { list: true, parts: { system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/RIPSFinalidadConsultaVersion2' }, code: { min: 1 }, display: { min: 1 } } },
-  },
+  parts: { coding: { list: true, parts: { system: fixed('https://fhir.minsalud.gov.co/rda/CodeSystem/RIPSFinalidadConsultaVersion2'), code: REQUIRED, display: REQUIRED } } },
 };
-const systemRule11: ElementRule = { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/MedicationTime' };
-const codeRule8: ElementRule = {
-  min: 1,
-  parts: { coding: { list: true, codes: codesMedicationTimeCodes, parts: { system: systemRule11, code: { min: 1 }, display: { min: 1 } } } },
-};
+const systemRule9: ElementRule = fixed('https://fhir.minsalud.gov.co/rda/CodeSystem/MedicationTime');
+const codeRule8: ElementRule = { min: 1, parts: { coding: { list: true, codes: codesMedicationTimeCodes, parts: { system: systemRule9, code: REQUIRED, display: REQUIRED } } } };
 const routeRule: ElementRule = {
   min: 1,
-  parts: { coding: { list: true, parts: { system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/VAD' }, code: { min: 1 }, display: { min: 1 } } } },
+  parts: { coding: { list: true, parts: { system: fixed('https://fhir.minsalud.gov.co/rda/CodeSystem/VAD'), code: REQUIRED, display: REQUIRED } } },
 };
 /** `MedicationRequest` as `MedicationRequestRDA` asks for it: https://fhir.minsalud.gov.co/rda/StructureDefinition/MedicationRequestRDA. */
 export type MedicationRequestRDA = MedicationRequest;
@@ -1991,19 +1726,19 @@ export const MedicationRequestRDA: FhirSchema<MedicationRequestRDA> = defineProf
   url: 'https://fhir.minsalud.gov.co/rda/StructureDefinition/MedicationRequestRDA',
   renames,
   parts: {
-    contained: { list: true, max: 0 },
+    contained: ABSENT,
     identifier: {
       list: true,
       max: 2,
       slices: {
-        PrescriptionNumber: { max: 1, parts: { id: { min: 1, only: 'PrescriptionNumber' }, system: { min: 1 }, value: { min: 1 } } },
-        MipresID: { max: 1, parts: { id: { min: 1, only: 'MipresID' }, system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/NamingSystem/MIPRES' }, value: { min: 1 } } },
+        PrescriptionNumber: { max: 1, parts: { id: fixed('PrescriptionNumber'), system: REQUIRED, value: REQUIRED } },
+        MipresID: { max: 1, parts: { id: fixed('MipresID'), system: fixed('https://fhir.minsalud.gov.co/rda/NamingSystem/MIPRES'), value: REQUIRED } },
       },
     },
     status: { min: 1, only: 'active', modifies: true },
     intent: { min: 1, only: 'order', modifies: true },
     category: categoryRule,
-    priority: { max: 0 },
+    priority: ABSENT,
     doNotPerform: { max: 0, modifies: true },
     'reported[x]': { min: 1, types: ['Boolean'] },
     'medication[x]': { min: 1, types: ['CodeableConcept'] },
@@ -2014,8 +1749,8 @@ export const MedicationRequestRDA: FhirSchema<MedicationRequestRDA> = defineProf
           min: 1,
           closed: true,
           slices: {
-            DCI: { parts: { system: systemRule10, code: { min: 1 } } },
-            IUMPrimerNivel: { max: 1, parts: { system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/IUMPrimerNivel' }, code: { min: 1 } } },
+            DCI: { parts: { system: systemRule8, code: REQUIRED } },
+            IUMPrimerNivel: { max: 1, parts: { system: fixed('https://fhir.minsalud.gov.co/rda/CodeSystem/IUMPrimerNivel'), code: REQUIRED } },
           },
         },
       },
@@ -2028,8 +1763,8 @@ export const MedicationRequestRDA: FhirSchema<MedicationRequestRDA> = defineProf
       },
     },
     encounter: encounterRule,
-    supportingInformation: { list: true, max: 0 },
-    authoredOn: { min: 1 },
+    supportingInformation: ABSENT,
+    authoredOn: REQUIRED,
     requester: {
       targets: ['PractitionerRDA'],
       parts: {
@@ -2039,23 +1774,23 @@ export const MedicationRequestRDA: FhirSchema<MedicationRequestRDA> = defineProf
         },
       },
     },
-    performer: { max: 0 },
-    performerType: { max: 0 },
-    recorder: { max: 0 },
+    performer: ABSENT,
+    performerType: ABSENT,
+    recorder: ABSENT,
     reasonCode: reasonCodeRule,
     reasonReference: { list: true, targets: ['ConditionRDA'] },
-    instantiatesCanonical: { list: true, max: 0 },
-    instantiatesUri: { list: true, max: 0 },
-    basedOn: { list: true, max: 0 },
-    groupIdentifier: { parts: { system: { min: 1 }, value: { min: 1 } } },
-    courseOfTherapyType: { max: 0 },
-    insurance: { list: true, max: 0 },
+    instantiatesCanonical: ABSENT,
+    instantiatesUri: ABSENT,
+    basedOn: ABSENT,
+    groupIdentifier: { parts: { system: REQUIRED, value: REQUIRED } },
+    courseOfTherapyType: ABSENT,
+    insurance: ABSENT,
     dosageInstruction: {
       list: true,
       min: 1,
       max: 1,
       parts: {
-        sequence: { max: 0 },
+        sequence: ABSENT,
         additionalInstruction: {
           list: true,
           max: 1,
@@ -2063,17 +1798,13 @@ export const MedicationRequestRDA: FhirSchema<MedicationRequestRDA> = defineProf
             coding: {
               list: true,
               codes: codesMipresSpecialInstructionCodes,
-              parts: { system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/MipresSpecialInstruction' }, code: { min: 1 }, display: { min: 1 } },
+              parts: { system: fixed('https://fhir.minsalud.gov.co/rda/CodeSystem/MipresSpecialInstruction'), code: REQUIRED, display: REQUIRED },
             },
           },
         },
         timing: {
           min: 1,
-          parts: {
-            event: { list: true, max: 0 },
-            repeat: { min: 1, parts: { duration: { min: 1 }, durationMax: { max: 0 }, durationUnit: { min: 1 }, frequencyMax: { max: 0 } } },
-            code: codeRule8,
-          },
+          parts: { event: ABSENT, repeat: { min: 1, parts: { duration: REQUIRED, durationMax: ABSENT, durationUnit: REQUIRED, frequencyMax: ABSENT } }, code: codeRule8 },
         },
         route: routeRule,
         doseAndRate: {
@@ -2085,9 +1816,9 @@ export const MedicationRequestRDA: FhirSchema<MedicationRequestRDA> = defineProf
               max: 1,
               parts: {
                 'dose[x]': { min: 1, types: ['Quantity'] },
-                doseQuantity: { parts: { value: { min: 1 }, comparator: { max: 0 }, system: systemRule3, code: { min: 1 } } },
+                doseQuantity: { parts: { value: REQUIRED, comparator: ABSENT, system: fixed('https://fhir.minsalud.gov.co/rda/CodeSystem/UMM'), code: REQUIRED } },
                 'rate[x]': { min: 1, types: ['Quantity'] },
-                rateQuantity: { parts: { value: { min: 1 }, comparator: { max: 0 }, system: systemRule11, code: { min: 1, codes: codesMedicationTimeCodes } } },
+                rateQuantity: { parts: { value: REQUIRED, comparator: ABSENT, system: systemRule9, code: { min: 1, codes: codesMedicationTimeCodes } } },
               },
             },
             MipresDoseForm: {
@@ -2096,9 +1827,9 @@ export const MedicationRequestRDA: FhirSchema<MedicationRequestRDA> = defineProf
                 'dose[x]': { min: 1, types: ['Quantity'] },
                 doseQuantity: {
                   parts: {
-                    value: { min: 1 },
-                    comparator: { max: 0 },
-                    system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/MipresDoseForm' },
+                    value: REQUIRED,
+                    comparator: ABSENT,
+                    system: fixed('https://fhir.minsalud.gov.co/rda/CodeSystem/MipresDoseForm'),
                     code: { min: 1, codes: codesMipresDoseFormCodes },
                   },
                 },
@@ -2109,20 +1840,11 @@ export const MedicationRequestRDA: FhirSchema<MedicationRequestRDA> = defineProf
       },
     },
     dispenseRequest: { parts: { extension: { list: true, max: 1, slices: { ExtensionMedicationDispenseQuantity: { from: extensionMedicationDispenseQuantityRule, max: 1 } } } } },
-    substitution: { parts: { 'allowed[x]': { min: 1 } } },
+    substitution: { parts: { 'allowed[x]': REQUIRED } },
   },
 });
-const codingRule2: ElementRule = {
-  list: true,
-  min: 1,
-  max: 1,
-  parts: { system: { min: 1, only: 'http://snomed.info/sct' }, code: { min: 1, only: '410670007' }, display: { min: 1, only: 'tiempo' } },
-};
-const valueQuantityRule: ElementRule = {
-  min: 1,
-  parts: { value: { min: 1 }, unit: { min: 1, only: 'días' }, system: { min: 1, only: 'http://unitsofmeasure.org' }, code: { min: 1, only: 'd' } },
-};
-const valuePeriodRule: ElementRule = { min: 1, parts: { start: { min: 1 }, end: { min: 1 } } };
+const codingRule2: ElementRule = { list: true, min: 1, max: 1, parts: { system: fixed('http://snomed.info/sct'), code: fixed('410670007'), display: fixed('tiempo') } };
+const valueQuantityRule: ElementRule = { min: 1, parts: { value: REQUIRED, unit: fixed('días'), system: fixed('http://unitsofmeasure.org'), code: fixed('d') } };
 /** `Observation` as `AttendanceAllowanceRDA` asks for it: https://fhir.minsalud.gov.co/rda/StructureDefinition/AttendanceAllowanceRDA. */
 export type AttendanceAllowanceRDA = Observation;
 export const AttendanceAllowanceRDA: FhirSchema<AttendanceAllowanceRDA> = defineProfile(Observation, {
@@ -2130,78 +1852,61 @@ export const AttendanceAllowanceRDA: FhirSchema<AttendanceAllowanceRDA> = define
   url: 'https://fhir.minsalud.gov.co/rda/StructureDefinition/AttendanceAllowanceRDA',
   renames,
   parts: {
-    extension: { list: true, max: 0 },
-    modifierExtension: { list: true, max: 0, modifies: true },
-    identifier: { list: true, max: 0 },
-    basedOn: { list: true, max: 0 },
-    partOf: { list: true, max: 0 },
+    extension: ABSENT,
+    modifierExtension: { max: 0, modifies: true },
+    identifier: ABSENT,
+    basedOn: ABSENT,
+    partOf: ABSENT,
     status: { min: 1, only: 'final', modifies: true },
-    category: { list: true, max: 0 },
+    category: ABSENT,
     code: {
       min: 1,
       parts: {
-        coding: {
-          list: true,
-          min: 1,
-          max: 1,
-          parts: { system: { min: 1, only: 'http://snomed.info/sct' }, code: { min: 1, only: '160983005' }, display: { min: 1, only: 'permiso de concurrencia' } },
-        },
+        coding: { list: true, min: 1, max: 1, parts: { system: fixed('http://snomed.info/sct'), code: fixed('160983005'), display: fixed('permiso de concurrencia') } },
         text: titleRule,
       },
     },
     subject: { min: 1, targets: ['PatientRDA'] },
-    focus: { list: true, max: 0 },
+    focus: ABSENT,
     encounter: encounterRule,
-    'effective[x]': { max: 0 },
-    issued: { max: 0 },
-    performer: { list: true, max: 0 },
-    'value[x]': { max: 0 },
-    dataAbsentReason: { max: 0 },
-    interpretation: { list: true, max: 0 },
-    note: { list: true, max: 0 },
-    bodySite: { max: 0 },
-    method: { max: 0 },
-    specimen: { max: 0 },
-    device: { max: 0 },
-    referenceRange: { list: true, max: 0 },
-    hasMember: { list: true, max: 0 },
-    derivedFrom: { list: true, max: 0 },
+    'effective[x]': ABSENT,
+    issued: ABSENT,
+    performer: ABSENT,
+    'value[x]': ABSENT,
+    dataAbsentReason: ABSENT,
+    interpretation: ABSENT,
+    note: ABSENT,
+    bodySite: ABSENT,
+    method: ABSENT,
+    specimen: ABSENT,
+    device: ABSENT,
+    referenceRange: ABSENT,
+    hasMember: ABSENT,
+    derivedFrom: ABSENT,
     component: {
       list: true,
       min: 2,
       max: 8,
       closed: true,
-      parts: {
-        extension: { list: true, max: 0 },
-        modifierExtension: { list: true, max: 0 },
-        code: { min: 1 },
-        dataAbsentReason: { max: 0 },
-        interpretation: { list: true, max: 0 },
-        referenceRange: { list: true, max: 0 },
-      },
+      parts: { extension: ABSENT, modifierExtension: ABSENT, code: REQUIRED, dataAbsentReason: ABSENT, interpretation: ABSENT, referenceRange: ABSENT },
       slices: {
         LicenseScope: {
           min: 1,
           max: 1,
           parts: {
-            extension: { list: true, max: 0 },
-            modifierExtension: { list: true, max: 0 },
+            extension: ABSENT,
+            modifierExtension: ABSENT,
             code: {
               min: 1,
               parts: {
-                coding: {
-                  list: true,
-                  min: 1,
-                  max: 1,
-                  parts: { system: { min: 1, only: 'http://snomed.info/sct' }, code: { min: 1, only: '255590007' }, display: { min: 1, only: 'alcance' } },
-                },
-                text: { min: 1, only: 'Incapacidad - Alcance de la incapacidad' },
+                coding: { list: true, min: 1, max: 1, parts: { system: fixed('http://snomed.info/sct'), code: fixed('255590007'), display: fixed('alcance') } },
+                text: fixed('Incapacidad - Alcance de la incapacidad'),
               },
             },
-            dataAbsentReason: { max: 0 },
-            interpretation: { list: true, max: 0 },
-            referenceRange: { list: true, max: 0 },
-            id: { min: 1, only: 'LicenseScope' },
+            dataAbsentReason: ABSENT,
+            interpretation: ABSENT,
+            referenceRange: ABSENT,
+            id: fixed('LicenseScope'),
             'value[x]': { min: 1, types: ['CodeableConcept'] },
             valueCodeableConcept: {
               min: 1,
@@ -2211,7 +1916,7 @@ export const AttendanceAllowanceRDA: FhirSchema<AttendanceAllowanceRDA> = define
                   min: 1,
                   max: 1,
                   codes: codesColombianLicenseScopeCodes,
-                  parts: { system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianLicenseScope' }, code: { min: 1 }, display: { min: 1 } },
+                  parts: { system: fixed('https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianLicenseScope'), code: REQUIRED, display: REQUIRED },
                 },
               },
             },
@@ -2220,13 +1925,13 @@ export const AttendanceAllowanceRDA: FhirSchema<AttendanceAllowanceRDA> = define
         LicenseTime: {
           max: 1,
           parts: {
-            extension: { list: true, max: 0 },
-            modifierExtension: { list: true, max: 0 },
-            code: { min: 1, parts: { coding: codingRule2, text: { min: 1, only: 'Días de incapacidad' } } },
-            dataAbsentReason: { max: 0 },
-            interpretation: { list: true, max: 0 },
-            referenceRange: { list: true, max: 0 },
-            id: { min: 1, only: 'LicenseTime' },
+            extension: ABSENT,
+            modifierExtension: ABSENT,
+            code: { min: 1, parts: { coding: codingRule2, text: fixed('Días de incapacidad') } },
+            dataAbsentReason: ABSENT,
+            interpretation: ABSENT,
+            referenceRange: ABSENT,
+            id: fixed('LicenseTime'),
             'value[x]': { min: 1, types: ['Quantity'] },
             valueQuantity: valueQuantityRule,
           },
@@ -2234,99 +1939,79 @@ export const AttendanceAllowanceRDA: FhirSchema<AttendanceAllowanceRDA> = define
         LicensePeriod: {
           max: 1,
           parts: {
-            extension: { list: true, max: 0 },
-            modifierExtension: { list: true, max: 0 },
+            extension: ABSENT,
+            modifierExtension: ABSENT,
             code: {
               min: 1,
               parts: {
-                coding: {
-                  list: true,
-                  min: 1,
-                  max: 1,
-                  parts: { system: { min: 1, only: 'http://snomed.info/sct' }, code: { min: 1, only: '259037005' }, display: { min: 1, only: 'por período' } },
-                },
-                text: { min: 1, only: 'Período de incapacidad' },
+                coding: { list: true, min: 1, max: 1, parts: { system: fixed('http://snomed.info/sct'), code: fixed('259037005'), display: fixed('por período') } },
+                text: fixed('Período de incapacidad'),
               },
             },
-            dataAbsentReason: { max: 0 },
-            interpretation: { list: true, max: 0 },
-            referenceRange: { list: true, max: 0 },
-            id: { min: 1, only: 'LicensePeriod' },
+            dataAbsentReason: ABSENT,
+            interpretation: ABSENT,
+            referenceRange: ABSENT,
+            id: fixed('LicensePeriod'),
             'value[x]': { min: 1, types: ['Period'] },
-            valuePeriod: valuePeriodRule,
+            valuePeriod: { min: 1, parts: { start: REQUIRED, end: REQUIRED } },
           },
         },
         Prospective: {
           max: 1,
           parts: {
-            extension: { list: true, max: 0 },
-            modifierExtension: { list: true, max: 0 },
+            extension: ABSENT,
+            modifierExtension: ABSENT,
             code: {
               min: 1,
               parts: {
-                coding: {
-                  list: true,
-                  min: 1,
-                  max: 1,
-                  parts: { system: { min: 1, only: 'http://snomed.info/sct' }, code: { min: 1, only: '255234002' }, display: { min: 1, only: 'después' } },
-                },
-                text: { min: 1, only: 'Incapacidad - Prospectiva' },
+                coding: { list: true, min: 1, max: 1, parts: { system: fixed('http://snomed.info/sct'), code: fixed('255234002'), display: fixed('después') } },
+                text: fixed('Incapacidad - Prospectiva'),
               },
             },
-            dataAbsentReason: { max: 0 },
-            interpretation: { list: true, max: 0 },
-            referenceRange: { list: true, max: 0 },
-            id: { min: 1, only: 'Prospective' },
+            dataAbsentReason: ABSENT,
+            interpretation: ABSENT,
+            referenceRange: ABSENT,
+            id: fixed('Prospective'),
             'value[x]': { min: 1, types: ['Boolean'] },
-            valueBoolean: { min: 1 },
+            valueBoolean: REQUIRED,
           },
         },
         Retroactive: {
           max: 1,
           parts: {
-            extension: { list: true, max: 0 },
-            modifierExtension: { list: true, max: 0 },
+            extension: ABSENT,
+            modifierExtension: ABSENT,
             code: {
               min: 1,
               parts: {
-                coding: {
-                  list: true,
-                  min: 1,
-                  max: 1,
-                  parts: { system: { min: 1, only: 'http://snomed.info/sct' }, code: { min: 1, only: '288556008' }, display: { min: 1, only: 'antes' } },
-                },
-                text: { min: 1, only: 'Incapacidad - Retroactiva' },
+                coding: { list: true, min: 1, max: 1, parts: { system: fixed('http://snomed.info/sct'), code: fixed('288556008'), display: fixed('antes') } },
+                text: fixed('Incapacidad - Retroactiva'),
               },
             },
-            dataAbsentReason: { max: 0 },
-            interpretation: { list: true, max: 0 },
-            referenceRange: { list: true, max: 0 },
-            id: { min: 1, only: 'Retroactive' },
+            dataAbsentReason: ABSENT,
+            interpretation: ABSENT,
+            referenceRange: ABSENT,
+            id: fixed('Retroactive'),
             'value[x]': { min: 1, types: ['Boolean'] },
-            valueBoolean: { min: 1 },
+            valueBoolean: REQUIRED,
           },
         },
         RetroactiveReason: {
           max: 1,
           parts: {
-            extension: { list: true, max: 0 },
-            modifierExtension: { list: true, max: 0 },
+            extension: ABSENT,
+            modifierExtension: ABSENT,
             code: {
               min: 1,
               parts: {
-                coding: {
-                  list: true,
-                  min: 1,
-                  max: 1,
-                  parts: { system: { min: 1, only: 'http://snomed.info/sct' }, code: { min: 1, only: '410666004' }, display: { min: 1, only: 'motivo de' } },
-                },
-                text: { min: 1, only: 'Incapacidad - Motivo de la retroactividad' },
+                coding: { list: true, min: 1, max: 1, parts: { system: fixed('http://snomed.info/sct'), code: fixed('410666004'), display: fixed('motivo de') } },
+                text: fixed('Incapacidad - Motivo de la retroactividad'),
               },
             },
-            dataAbsentReason: { max: 0 },
-            interpretation: { list: true, max: 0 },
-            referenceRange: { list: true, max: 0 },
-            id: { min: 1, only: 'RetroactiveReason' },
+            dataAbsentReason: ABSENT,
+            interpretation: ABSENT,
+            referenceRange: ABSENT,
+            id: fixed('RetroactiveReason'),
             'value[x]': { min: 1, types: ['CodeableConcept'] },
             valueCodeableConcept: {
               min: 1,
@@ -2336,7 +2021,7 @@ export const AttendanceAllowanceRDA: FhirSchema<AttendanceAllowanceRDA> = define
                   min: 1,
                   max: 1,
                   codes: codesColombianRetroactiveReasonCodes,
-                  parts: { system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianRetroactiveReason' }, code: { min: 1 }, display: { min: 1 } },
+                  parts: { system: fixed('https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianRetroactiveReason'), code: REQUIRED, display: REQUIRED },
                 },
               },
             },
@@ -2345,8 +2030,8 @@ export const AttendanceAllowanceRDA: FhirSchema<AttendanceAllowanceRDA> = define
         MemoryDisorder: {
           max: 1,
           parts: {
-            extension: { list: true, max: 0 },
-            modifierExtension: { list: true, max: 0 },
+            extension: ABSENT,
+            modifierExtension: ABSENT,
             code: {
               min: 1,
               parts: {
@@ -2354,19 +2039,15 @@ export const AttendanceAllowanceRDA: FhirSchema<AttendanceAllowanceRDA> = define
                   list: true,
                   min: 1,
                   max: 1,
-                  parts: {
-                    system: { min: 1, only: 'http://snomed.info/sct' },
-                    code: { min: 1, only: '106136008' },
-                    display: { min: 1, only: 'hallazgo en el área de la memoria' },
-                  },
+                  parts: { system: fixed('http://snomed.info/sct'), code: fixed('106136008'), display: fixed('hallazgo en el área de la memoria') },
                 },
-                text: { min: 1, only: 'Incapacidad - Motivo de la retroactividad - hallazgo en el área de la memoria' },
+                text: fixed('Incapacidad - Motivo de la retroactividad - hallazgo en el área de la memoria'),
               },
             },
-            dataAbsentReason: { max: 0 },
-            interpretation: { list: true, max: 0 },
-            referenceRange: { list: true, max: 0 },
-            id: { min: 1, only: 'MemoryDisorder' },
+            dataAbsentReason: ABSENT,
+            interpretation: ABSENT,
+            referenceRange: ABSENT,
+            id: fixed('MemoryDisorder'),
             'value[x]': { min: 1, types: ['CodeableConcept'] },
             valueCodeableConcept: {
               min: 1,
@@ -2376,7 +2057,7 @@ export const AttendanceAllowanceRDA: FhirSchema<AttendanceAllowanceRDA> = define
                   min: 1,
                   max: 1,
                   codes: codesColombianMemoryDisorderCodes,
-                  parts: { system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianMemoryDisorder' }, code: { min: 1 }, display: { min: 1 } },
+                  parts: { system: fixed('https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianMemoryDisorder'), code: REQUIRED, display: REQUIRED },
                 },
               },
             },
@@ -2385,13 +2066,13 @@ export const AttendanceAllowanceRDA: FhirSchema<AttendanceAllowanceRDA> = define
         MaternityLicenseTime: {
           max: 1,
           parts: {
-            extension: { list: true, max: 0 },
-            modifierExtension: { list: true, max: 0 },
-            code: { min: 1, parts: { coding: codingRule2, text: { min: 1, only: 'Días de licencia de maternidad' } } },
-            dataAbsentReason: { max: 0 },
-            interpretation: { list: true, max: 0 },
-            referenceRange: { list: true, max: 0 },
-            id: { min: 1, only: 'MaternityLicenseTime' },
+            extension: ABSENT,
+            modifierExtension: ABSENT,
+            code: { min: 1, parts: { coding: codingRule2, text: fixed('Días de licencia de maternidad') } },
+            dataAbsentReason: ABSENT,
+            interpretation: ABSENT,
+            referenceRange: ABSENT,
+            id: fixed('MaternityLicenseTime'),
             'value[x]': { min: 1, types: ['Quantity'] },
             valueQuantity: valueQuantityRule,
           },
@@ -2407,49 +2088,44 @@ export const PatientOccupationAtEncounterRDA: FhirSchema<PatientOccupationAtEnco
   url: 'https://fhir.minsalud.gov.co/rda/StructureDefinition/PatientOccupationAtEncounterRDA',
   renames,
   parts: {
-    extension: { list: true, max: 0 },
-    modifierExtension: { list: true, max: 0, modifies: true },
-    identifier: { list: true, max: 0 },
-    basedOn: { list: true, max: 0 },
-    partOf: { list: true, max: 0 },
+    extension: ABSENT,
+    modifierExtension: { max: 0, modifies: true },
+    identifier: ABSENT,
+    basedOn: ABSENT,
+    partOf: ABSENT,
     status: { min: 1, only: 'final', modifies: true },
-    category: { list: true, max: 0 },
+    category: ABSENT,
     code: {
       min: 1,
       parts: {
-        coding: {
-          list: true,
-          min: 1,
-          max: 1,
-          parts: { system: { min: 1, only: 'http://snomed.info/sct' }, code: { min: 1, only: '184104002' }, display: { min: 1, only: 'ocupación del paciente' } },
-        },
-        text: { min: 1, only: 'Ocupación del paciente en el momento de la atención' },
+        coding: { list: true, min: 1, max: 1, parts: { system: fixed('http://snomed.info/sct'), code: fixed('184104002'), display: fixed('ocupación del paciente') } },
+        text: fixed('Ocupación del paciente en el momento de la atención'),
       },
     },
     subject: { min: 1, targets: ['PatientRDA'] },
-    focus: { list: true, max: 0 },
+    focus: ABSENT,
     encounter: encounterRule,
-    'effective[x]': { max: 0 },
-    issued: { max: 0 },
-    performer: { list: true, max: 0 },
+    'effective[x]': ABSENT,
+    issued: ABSENT,
+    performer: ABSENT,
     'value[x]': { min: 1, types: ['CodeableConcept'] },
     valueCodeableConcept: {
       parts: {
-        coding: { list: true, min: 1, max: 1, parts: { system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/CIUO88AC' }, code: { min: 1 }, display: { min: 1 } } },
-        text: { max: 0 },
+        coding: { list: true, min: 1, max: 1, parts: { system: fixed('https://fhir.minsalud.gov.co/rda/CodeSystem/CIUO88AC'), code: REQUIRED, display: REQUIRED } },
+        text: ABSENT,
       },
     },
-    dataAbsentReason: { max: 0 },
-    interpretation: { list: true, max: 0 },
-    note: { list: true, max: 0 },
-    bodySite: { max: 0 },
-    method: { max: 0 },
-    specimen: { max: 0 },
-    device: { max: 0 },
-    referenceRange: { list: true, max: 0 },
-    hasMember: { list: true, max: 0 },
-    derivedFrom: { list: true, max: 0 },
-    component: { list: true, max: 0, parts: { code: { min: 1 } } },
+    dataAbsentReason: ABSENT,
+    interpretation: ABSENT,
+    note: ABSENT,
+    bodySite: ABSENT,
+    method: ABSENT,
+    specimen: ABSENT,
+    device: ABSENT,
+    referenceRange: ABSENT,
+    hasMember: ABSENT,
+    derivedFrom: ABSENT,
+    component: ABSENT,
   },
 });
 /** `RiskAssessment` as `RiskFactorRDA` asks for it: https://fhir.minsalud.gov.co/rda/StructureDefinition/RiskFactorRDA. */
@@ -2459,11 +2135,11 @@ export const RiskFactorRDA: FhirSchema<RiskFactorRDA> = defineProfile(RiskAssess
   url: 'https://fhir.minsalud.gov.co/rda/StructureDefinition/RiskFactorRDA',
   renames,
   parts: {
-    identifier: { list: true, max: 0 },
-    basedOn: { max: 0 },
-    parent: { max: 0 },
-    status: { min: 1, only: 'registered' },
-    method: { max: 0 },
+    identifier: ABSENT,
+    basedOn: ABSENT,
+    parent: ABSENT,
+    status: fixed('registered'),
+    method: ABSENT,
     code: {
       min: 1,
       parts: {
@@ -2472,27 +2148,27 @@ export const RiskFactorRDA: FhirSchema<RiskFactorRDA> = defineProfile(RiskAssess
           min: 1,
           max: 1,
           codes: codesFactorRiesgoCodigos,
-          parts: { system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/FactorRiesgo' }, code: { min: 1 }, display: { min: 1 } },
+          parts: { system: fixed('https://fhir.minsalud.gov.co/rda/CodeSystem/FactorRiesgo'), code: REQUIRED, display: REQUIRED },
         },
-        text: { min: 1 },
+        text: REQUIRED,
       },
     },
     subject: { min: 1, targets: ['PatientRDA'] },
     encounter: { min: 1, targets: ['EncounterAmbulatoryRDA', 'EncounterEmergencyRDA', 'EncounterHospitalizationRDA'] },
-    'occurrence[x]': { max: 0 },
-    condition: { max: 0 },
-    performer: { max: 0 },
-    reasonCode: { list: true, max: 0 },
-    reasonReference: { list: true, max: 0 },
-    basis: { list: true, max: 0 },
-    prediction: { list: true, max: 0 },
-    mitigation: { max: 0 },
-    note: { list: true, max: 0 },
+    'occurrence[x]': ABSENT,
+    condition: ABSENT,
+    performer: ABSENT,
+    reasonCode: ABSENT,
+    reasonReference: ABSENT,
+    basis: ABSENT,
+    prediction: ABSENT,
+    mitigation: ABSENT,
+    note: ABSENT,
   },
 });
 const codeRule9: ElementRule = {
   min: 1,
-  parts: { coding: { list: true, parts: { system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/CUPS' }, code: { min: 1 }, display: { min: 1 } } } },
+  parts: { coding: { list: true, parts: { system: fixed('https://fhir.minsalud.gov.co/rda/CodeSystem/CUPS'), code: REQUIRED, display: REQUIRED } } },
 };
 /** `ServiceRequest` as `ServiceRequestRDA` asks for it: https://fhir.minsalud.gov.co/rda/StructureDefinition/ServiceRequestRDA. */
 export type ServiceRequestRDA = ServiceRequest;
@@ -2501,12 +2177,12 @@ export const ServiceRequestRDA: FhirSchema<ServiceRequestRDA> = defineProfile(Se
   url: 'https://fhir.minsalud.gov.co/rda/StructureDefinition/ServiceRequestRDA',
   renames,
   parts: {
-    identifier: { list: true, max: 0 },
-    instantiatesCanonical: { list: true, max: 0 },
-    instantiatesUri: { list: true, max: 0 },
-    basedOn: { list: true, max: 0 },
-    replaces: { list: true, max: 0 },
-    requisition: { max: 0 },
+    identifier: ABSENT,
+    instantiatesCanonical: ABSENT,
+    instantiatesUri: ABSENT,
+    basedOn: ABSENT,
+    replaces: ABSENT,
+    requisition: ABSENT,
     status: { min: 1, only: 'active', modifies: true },
     intent: { min: 1, only: 'order', modifies: true },
     category: {
@@ -2517,40 +2193,34 @@ export const ServiceRequestRDA: FhirSchema<ServiceRequestRDA> = defineProfile(Se
         coding: {
           list: true,
           closed: true,
-          slices: {
-            R866: {
-              max: 1,
-              codes: codesColombianHealthTechnologyCodes,
-              parts: { system: systemRule9, code: { min: 1, only: '01' }, display: { min: 1, only: 'Procedimiento en salud' } },
-            },
-          },
+          slices: { R866: { max: 1, codes: codesColombianHealthTechnologyCodes, parts: { system: systemRule7, code: fixed('01'), display: fixed('Procedimiento en salud') } } },
         },
       },
     },
-    priority: { max: 0 },
+    priority: ABSENT,
     doNotPerform: { max: 0, modifies: true },
     code: codeRule9,
-    orderDetail: { list: true, max: 0 },
-    'quantity[x]': { max: 0 },
+    orderDetail: ABSENT,
+    'quantity[x]': ABSENT,
     subject: { min: 1, targets: ['PatientRDA'] },
     encounter: encounterRule,
-    'occurrence[x]': { max: 0 },
-    'asNeeded[x]': { max: 0 },
-    authoredOn: { min: 1 },
+    'occurrence[x]': ABSENT,
+    'asNeeded[x]': ABSENT,
+    authoredOn: REQUIRED,
     requester: { targets: ['PractitionerRDA'] },
-    performerType: { max: 0 },
-    performer: { list: true, max: 0 },
-    locationCode: { list: true, max: 0 },
-    locationReference: { list: true, max: 0 },
+    performerType: ABSENT,
+    performer: ABSENT,
+    locationCode: ABSENT,
+    locationReference: ABSENT,
     reasonCode: reasonCodeRule,
-    reasonReference: { list: true, max: 0 },
-    insurance: { list: true, max: 0 },
-    supportingInfo: { list: true, max: 0 },
-    specimen: { list: true, max: 0 },
-    bodySite: { list: true, max: 0 },
-    note: { list: true, max: 0 },
-    patientInstruction: { max: 0 },
-    relevantHistory: { list: true, max: 0 },
+    reasonReference: ABSENT,
+    insurance: ABSENT,
+    supportingInfo: ABSENT,
+    specimen: ABSENT,
+    bodySite: ABSENT,
+    note: ABSENT,
+    patientInstruction: ABSENT,
+    relevantHistory: ABSENT,
   },
 });
 /** `ServiceRequest` as `OtherTechnologyServiceRequestRDA` asks for it: https://fhir.minsalud.gov.co/rda/StructureDefinition/OtherTechnologyServiceRequestRDA. */
@@ -2560,12 +2230,12 @@ export const OtherTechnologyServiceRequestRDA: FhirSchema<OtherTechnologyService
   url: 'https://fhir.minsalud.gov.co/rda/StructureDefinition/OtherTechnologyServiceRequestRDA',
   renames,
   parts: {
-    identifier: { list: true, max: 0 },
-    instantiatesCanonical: { list: true, max: 0 },
-    instantiatesUri: { list: true, max: 0 },
-    basedOn: { list: true, max: 0 },
-    replaces: { list: true, max: 0 },
-    requisition: { max: 0 },
+    identifier: ABSENT,
+    instantiatesCanonical: ABSENT,
+    instantiatesUri: ABSENT,
+    basedOn: ABSENT,
+    replaces: ABSENT,
+    requisition: ABSENT,
     status: { min: 1, only: 'active', modifies: true },
     intent: { min: 1, only: 'order', modifies: true },
     category: {
@@ -2576,34 +2246,34 @@ export const OtherTechnologyServiceRequestRDA: FhirSchema<OtherTechnologyService
         coding: {
           list: true,
           closed: true,
-          slices: { R866: { max: 1, codes: codesColombianOtherHealthTechnologyCategoryCodes, parts: { system: systemRule9, code: { min: 1 }, display: { min: 1 } } } },
+          slices: { R866: { max: 1, codes: codesColombianOtherHealthTechnologyCategoryCodes, parts: { system: systemRule7, code: REQUIRED, display: REQUIRED } } },
         },
       },
     },
-    priority: { max: 0 },
+    priority: ABSENT,
     doNotPerform: { max: 0, modifies: true },
-    code: { min: 1, parts: { coding: { list: true, max: 1, parts: { system: { only: 'http://snomed.info/sct' }, code: { min: 1 } } }, text: { min: 1 } } },
-    orderDetail: { list: true, max: 0 },
-    'quantity[x]': { max: 0 },
+    code: { min: 1, parts: { coding: { list: true, max: 1, parts: { system: { only: 'http://snomed.info/sct' }, code: REQUIRED } }, text: REQUIRED } },
+    orderDetail: ABSENT,
+    'quantity[x]': ABSENT,
     subject: { min: 1, targets: ['PatientRDA'] },
     encounter: encounterRule,
-    'occurrence[x]': { max: 0 },
-    'asNeeded[x]': { max: 0 },
-    authoredOn: { min: 1 },
+    'occurrence[x]': ABSENT,
+    'asNeeded[x]': ABSENT,
+    authoredOn: REQUIRED,
     requester: { targets: ['PractitionerRDA'] },
-    performerType: { max: 0 },
-    performer: { list: true, max: 0 },
-    locationCode: { list: true, max: 0 },
-    locationReference: { list: true, max: 0 },
+    performerType: ABSENT,
+    performer: ABSENT,
+    locationCode: ABSENT,
+    locationReference: ABSENT,
     reasonCode: reasonCodeRule,
-    reasonReference: { list: true, max: 0 },
-    insurance: { list: true, max: 0 },
-    supportingInfo: { list: true, max: 0 },
-    specimen: { list: true, max: 0 },
-    bodySite: { list: true, max: 0 },
-    note: { list: true, max: 0 },
-    patientInstruction: { max: 0 },
-    relevantHistory: { list: true, max: 0 },
+    reasonReference: ABSENT,
+    insurance: ABSENT,
+    supportingInfo: ABSENT,
+    specimen: ABSENT,
+    bodySite: ABSENT,
+    note: ABSENT,
+    patientInstruction: ABSENT,
+    relevantHistory: ABSENT,
   },
 });
 /** `DocumentReference` as `DocumentReferenceEPIRDA` asks for it: https://fhir.minsalud.gov.co/rda/StructureDefinition/DocumentReferenceEPIRDA. */
@@ -2615,18 +2285,11 @@ export const DocumentReferenceEPIRDA: FhirSchema<DocumentReferenceEPIRDA> = defi
   parts: {
     extension: { list: true, slices: { ExtensionContentSignatureRDA: { from: extensionContentSignatureRDARule, max: 1 } } },
     masterIdentifier: {
-      parts: {
-        use: { max: 0 },
-        type: { max: 0 },
-        system: { only: 'https://fhir.minsalud.gov.co/rda/NamingSystem/EPI' },
-        value: { min: 1 },
-        period: { max: 0 },
-        assigner: { max: 0 },
-      },
+      parts: { use: ABSENT, type: ABSENT, system: { only: 'https://fhir.minsalud.gov.co/rda/NamingSystem/EPI' }, value: REQUIRED, period: ABSENT, assigner: ABSENT },
     },
-    identifier: { list: true, max: 0 },
+    identifier: ABSENT,
     status: { min: 1, only: 'current', modifies: true },
-    docStatus: { max: 0 },
+    docStatus: ABSENT,
     type: {
       min: 1,
       parts: {
@@ -2635,15 +2298,11 @@ export const DocumentReferenceEPIRDA: FhirSchema<DocumentReferenceEPIRDA> = defi
           min: 2,
           closed: true,
           slices: {
-            LOINC: { min: 1, max: 1, parts: { system: { min: 1, only: 'http://loinc.org' }, code: { min: 1, only: '18842-5' }, display: { min: 1, only: 'Discharge summary' } } },
+            LOINC: { min: 1, max: 1, parts: { system: fixed('http://loinc.org'), code: fixed('18842-5'), display: fixed('Discharge summary') } },
             R2284: {
               min: 1,
               max: 1,
-              parts: {
-                system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianDocumentTypes' },
-                code: { min: 1, only: 'EPI' },
-                display: { min: 1, only: 'Epicrisis' },
-              },
+              parts: { system: fixed('https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianDocumentTypes'), code: fixed('EPI'), display: fixed('Epicrisis') },
             },
           },
         },
@@ -2653,43 +2312,38 @@ export const DocumentReferenceEPIRDA: FhirSchema<DocumentReferenceEPIRDA> = defi
       list: true,
       min: 1,
       max: 1,
-      parts: { coding: { list: true, parts: { system: { only: 'http://loinc.org' }, code: { min: 1, only: '55108-5' }, display: { only: 'Clinical presentation Document' } } } },
+      parts: { coding: { list: true, parts: { system: { only: 'http://loinc.org' }, code: fixed('55108-5'), display: { only: 'Clinical presentation Document' } } } },
     },
     subject: { min: 1, targets: ['PatientRDA'] },
-    date: { min: 1 },
+    date: REQUIRED,
     author: authorRule,
     custodian: { min: 1, parts: { reference: { only: 'Organization/MinSalud' } } },
-    relatesTo: { list: true, max: 0, parts: { code: { min: 1 }, target: { min: 1 } } },
-    description: { min: 1, only: 'Epicrisis del encuentro de atención en salud - RDA' },
+    relatesTo: ABSENT,
+    description: fixed('Epicrisis del encuentro de atención en salud - RDA'),
     securityLabel: {
       list: true,
       min: 1,
       max: 1,
-      parts: {
-        coding: {
-          list: true,
-          parts: { system: { min: 1, only: 'http://terminology.hl7.org/CodeSystem/v3-Confidentiality' }, code: { min: 1, only: 'R' }, display: { min: 1, only: 'restricted' } },
-        },
-      },
+      parts: { coding: { list: true, parts: { system: fixed('http://terminology.hl7.org/CodeSystem/v3-Confidentiality'), code: fixed('R'), display: fixed('restricted') } } },
     },
     content: {
       list: true,
       min: 1,
       max: 1,
       parts: {
-        attachment: { min: 1, parts: { contentType: { max: 0 } } },
-        format: { parts: { system: { min: 1, only: 'urn:ietf:bcp:13' }, code: { min: 1, only: 'application/pdf' }, display: { only: 'PDF' } } },
+        attachment: { min: 1, parts: { contentType: ABSENT } },
+        format: { parts: { system: fixed('urn:ietf:bcp:13'), code: fixed('application/pdf'), display: { only: 'PDF' } } },
       },
     },
     context: {
       parts: {
         encounter: { list: true, min: 1, max: 1, targets: ['EncounterAmbulatoryRDA', 'EncounterEmergencyRDA', 'EncounterHospitalizationRDA'] },
-        event: { list: true, max: 0 },
-        period: { max: 0 },
-        facilityType: { max: 0 },
-        practiceSetting: { max: 0 },
-        sourcePatientInfo: { max: 0 },
-        related: { list: true, max: 0 },
+        event: ABSENT,
+        period: ABSENT,
+        facilityType: ABSENT,
+        practiceSetting: ABSENT,
+        sourcePatientInfo: ABSENT,
+        related: ABSENT,
       },
     },
   },
@@ -2701,55 +2355,48 @@ const identifierRule: ElementRule = {
   slices: {
     EncounterIdentifier: {
       max: 1,
-      parts: {
-        id: { min: 1, only: 'EncounterIdentifier' },
-        use: { min: 1, only: 'usual' },
-        system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/NamingSystem/Encounters' },
-        value: { min: 1 },
-      },
+      parts: { id: fixed('EncounterIdentifier'), use: fixed('usual'), system: fixed('https://fhir.minsalud.gov.co/rda/NamingSystem/Encounters'), value: REQUIRED },
     },
   },
 };
-const statusHistoryRule: ElementRule = { list: true, parts: { status: { min: 1 }, period: { min: 1 } } };
-const systemRule12: ElementRule = { only: 'http://terminology.hl7.org/CodeSystem/v3-ActCode' };
-const classHistoryRule: ElementRule = { list: true, parts: { class: { min: 1 }, period: { min: 1 } } };
-const systemRule13: ElementRule = { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianTechModality' };
+const statusHistoryRule: ElementRule = { list: true, parts: { status: REQUIRED, period: REQUIRED } };
+const systemRule10: ElementRule = { only: 'http://terminology.hl7.org/CodeSystem/v3-ActCode' };
+const classHistoryRule: ElementRule = { list: true, parts: { class: REQUIRED, period: REQUIRED } };
+const systemRule11: ElementRule = fixed('https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianTechModality');
 const encounterModalityRule: ElementRule = {
   min: 1,
   max: 1,
   codes: codesColombianTechModalityCodes,
-  parts: { coding: { list: true, min: 1, max: 1, parts: { system: systemRule13, code: { min: 1 }, display: { min: 1 } } } },
+  parts: { coding: { list: true, min: 1, max: 1, parts: { system: systemRule11, code: REQUIRED, display: REQUIRED } } },
 };
-const systemRule14: ElementRule = { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/GrupoServicios' };
-const systemRule15: ElementRule = { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/EntornoAtencion' };
+const systemRule12: ElementRule = fixed('https://fhir.minsalud.gov.co/rda/CodeSystem/GrupoServicios');
+const systemRule13: ElementRule = fixed('https://fhir.minsalud.gov.co/rda/CodeSystem/EntornoAtencion');
 const encounterEnvironmentRule: ElementRule = {
   min: 1,
   max: 1,
   codes: codesEntornoAtencionCodigos,
-  parts: { coding: { list: true, min: 1, max: 1, parts: { system: systemRule15, code: { min: 1 }, display: { min: 1 } } } },
+  parts: { coding: { list: true, min: 1, max: 1, parts: { system: systemRule13, code: REQUIRED, display: REQUIRED } } },
 };
 const codingRule3: ElementRule = {
   list: true,
   min: 1,
   max: 1,
-  parts: { system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/MipresAmbitosAtencion' }, code: { min: 1 }, display: { min: 1 } },
+  parts: { system: fixed('https://fhir.minsalud.gov.co/rda/CodeSystem/MipresAmbitosAtencion'), code: REQUIRED, display: REQUIRED },
 };
-const systemRule16: ElementRule = { min: 1, only: 'http://terminology.hl7.org/CodeSystem/v3-ParticipationType' };
+const systemRule14: ElementRule = fixed('http://terminology.hl7.org/CodeSystem/v3-ParticipationType');
 const reasonCodeRule2: ElementRule = {
   list: true,
   min: 1,
   max: 1,
   codes: codesRIPSCausaExternaVersion2Codigos,
-  parts: {
-    coding: { list: true, parts: { system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/RIPSCausaExternaVersion2' }, code: { min: 1 }, display: { min: 1 } } },
-  },
+  parts: { coding: { list: true, parts: { system: fixed('https://fhir.minsalud.gov.co/rda/CodeSystem/RIPSCausaExternaVersion2'), code: REQUIRED, display: REQUIRED } } },
 };
 const extensionRule: ElementRule = { list: true, min: 1, slices: { ExtensionDiagnosisType: { from: extensionDiagnosisTypeRule, min: 1, max: 1 } } };
-const systemRule17: ElementRule = { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianDiagnosisRole' };
+const systemRule15: ElementRule = fixed('https://fhir.minsalud.gov.co/rda/CodeSystem/ColombianDiagnosisRole');
 const useRule: ElementRule = {
   min: 1,
   codes: codesColombianDiagnosisRoleCodes,
-  parts: { coding: { list: true, parts: { system: systemRule17, code: { min: 1, only: '398192003' }, display: { min: 1, only: 'comorbilidades' } } } },
+  parts: { coding: { list: true, parts: { system: systemRule15, code: fixed('398192003'), display: fixed('comorbilidades') } } },
 };
 const locationRule: ElementRule = { list: true, parts: { location: { min: 1, targets: ['CareDeliveryLocationRDA'] } } };
 /** `Encounter` as `EncounterAmbulatoryRDA` asks for it: https://fhir.minsalud.gov.co/rda/StructureDefinition/EncounterAmbulatoryRDA. */
@@ -2763,7 +2410,7 @@ export const EncounterAmbulatoryRDA: FhirSchema<EncounterAmbulatoryRDA> = define
     identifier: identifierRule,
     status: { min: 1, only: 'finished', modifies: true },
     statusHistory: statusHistoryRule,
-    class: { min: 1, parts: { system: systemRule12, code: { min: 1, only: 'AMB' }, display: { min: 1, only: 'ambulatory' } } },
+    class: { min: 1, parts: { system: systemRule10, code: fixed('AMB'), display: fixed('ambulatory') } },
     classHistory: classHistoryRule,
     type: {
       list: true,
@@ -2776,7 +2423,7 @@ export const EncounterAmbulatoryRDA: FhirSchema<EncounterAmbulatoryRDA> = define
           min: 1,
           max: 1,
           codes: codesGrupoServiciosCodigos,
-          parts: { coding: { list: true, min: 1, max: 1, parts: { system: systemRule14, code: { min: 1, only: '01' }, display: { min: 1, only: 'Consulta externa' } } } },
+          parts: { coding: { list: true, min: 1, max: 1, parts: { system: systemRule12, code: fixed('01'), display: fixed('Consulta externa') } } },
         },
         encounterService: {
           max: 1,
@@ -2785,7 +2432,7 @@ export const EncounterAmbulatoryRDA: FhirSchema<EncounterAmbulatoryRDA> = define
               list: true,
               min: 1,
               max: 1,
-              parts: { system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/REPShealthcareServices' }, code: { min: 1 }, display: { min: 1 } },
+              parts: { system: fixed('https://fhir.minsalud.gov.co/rda/CodeSystem/REPShealthcareServices'), code: REQUIRED, display: REQUIRED },
             },
           },
         },
@@ -2805,46 +2452,46 @@ export const EncounterAmbulatoryRDA: FhirSchema<EncounterAmbulatoryRDA> = define
           min: 1,
           max: 1,
           parts: {
-            id: { min: 1, only: 'AttenderPhysician' },
+            id: fixed('AttenderPhysician'),
             type: {
               list: true,
               min: 1,
               max: 1,
-              parts: { coding: { list: true, min: 1, max: 1, parts: { system: systemRule16, code: { min: 1, only: 'ATND' }, display: { min: 1, only: 'attender' } } } },
+              parts: { coding: { list: true, min: 1, max: 1, parts: { system: systemRule14, code: fixed('ATND'), display: fixed('attender') } } },
             },
-            period: { max: 0 },
+            period: ABSENT,
             individual: { min: 1, targets: ['PractitionerRDA'] },
           },
         },
       },
     },
-    period: valuePeriodRule,
+    period: { min: 1, parts: { start: REQUIRED, end: REQUIRED } },
     reasonCode: reasonCodeRule2,
     diagnosis: {
       list: true,
       min: 1,
       max: 4,
       closed: true,
-      parts: { condition: { min: 1 } },
+      parts: { condition: REQUIRED },
       slices: {
         MainDiagnosis: {
           min: 1,
           max: 1,
           parts: {
             condition: { min: 1, targets: ['ConditionRDA'] },
-            id: { min: 1, only: 'MainDiagnosis' },
+            id: fixed('MainDiagnosis'),
             extension: extensionRule,
             use: {
               min: 1,
               codes: codesColombianDiagnosisRoleCodes,
-              parts: { coding: { list: true, parts: { system: systemRule17, code: { min: 1, only: '8319008' }, display: { min: 1, only: 'diagnóstico primario' } } } },
+              parts: { coding: { list: true, parts: { system: systemRule15, code: fixed('8319008'), display: fixed('diagnóstico primario') } } },
             },
-            rank: { min: 1, only: 1 },
+            rank: fixed(1),
           },
         },
-        'Comorbidity-1': { max: 1, parts: { condition: { min: 1, targets: ['ConditionRDA'] }, id: { min: 1, only: 'Comorbidity-1' }, use: useRule, rank: { min: 1, only: 2 } } },
-        'Comorbidity-2': { max: 1, parts: { condition: { min: 1, targets: ['ConditionRDA'] }, id: { min: 1, only: 'Comorbidity-2' }, use: useRule, rank: { min: 1, only: 3 } } },
-        'Comorbidity-3': { max: 1, parts: { condition: { min: 1, targets: ['ConditionRDA'] }, id: { min: 1, only: 'Comorbidity-3' }, use: useRule, rank: { min: 1, only: 4 } } },
+        'Comorbidity-1': { max: 1, parts: { condition: { min: 1, targets: ['ConditionRDA'] }, id: fixed('Comorbidity-1'), use: useRule, rank: fixed(2) } },
+        'Comorbidity-2': { max: 1, parts: { condition: { min: 1, targets: ['ConditionRDA'] }, id: fixed('Comorbidity-2'), use: useRule, rank: fixed(3) } },
+        'Comorbidity-3': { max: 1, parts: { condition: { min: 1, targets: ['ConditionRDA'] }, id: fixed('Comorbidity-3'), use: useRule, rank: fixed(4) } },
       },
     },
     location: locationRule,
@@ -2860,23 +2507,18 @@ export const ObservationClarificationNoteRDA: FhirSchema<ObservationClarificatio
   url: 'https://fhir.minsalud.gov.co/rda/StructureDefinition/ObservationClarificationNoteRDA',
   renames,
   parts: {
-    extension: { list: true, max: 0 },
-    modifierExtension: { list: true, max: 0, modifies: true },
-    identifier: { list: true, max: 0 },
-    basedOn: { list: true, max: 0 },
-    partOf: { list: true, max: 0 },
+    extension: ABSENT,
+    modifierExtension: { max: 0, modifies: true },
+    identifier: ABSENT,
+    basedOn: ABSENT,
+    partOf: ABSENT,
     status: { min: 1, only: 'final', modifies: true },
-    category: { list: true, max: 0 },
+    category: ABSENT,
     code: {
       min: 1,
       parts: {
-        coding: {
-          list: true,
-          min: 1,
-          max: 1,
-          parts: { system: { min: 1, only: 'http://snomed.info/sct' }, code: { min: 1, only: '445664008' }, display: { min: 1, only: 'informe enmendado' } },
-        },
-        text: { min: 1, only: 'Nota aclaratoria' },
+        coding: { list: true, min: 1, max: 1, parts: { system: fixed('http://snomed.info/sct'), code: fixed('445664008'), display: fixed('informe enmendado') } },
+        text: fixed('Nota aclaratoria'),
       },
     },
     subject: { min: 1, targets: ['PatientRDA'] },
@@ -2889,7 +2531,7 @@ export const ObservationClarificationNoteRDA: FhirSchema<ObservationClarificatio
           min: 1,
           max: 1,
           targets: ['CompositionAmbulatoryRDA', 'CompositionEmergencyRDA', 'CompositionHospitalizationRDA'],
-          parts: { id: { min: 1, only: 'CompositionRDA' } },
+          parts: { id: fixed('CompositionRDA') },
         },
         Resource: {
           targets: [
@@ -2908,26 +2550,26 @@ export const ObservationClarificationNoteRDA: FhirSchema<ObservationClarificatio
             'OtherTechnologyServiceRequestRDA',
             'ObservationTriageRDA',
           ],
-          parts: { id: { min: 1, only: 'Resource-1' } },
+          parts: { id: fixed('Resource-1') },
         },
       },
     },
     encounter: { targets: ['EncounterEmergencyRDA', 'EncounterHospitalizationRDA', 'EncounterAmbulatoryRDA'] },
     'effective[x]': { min: 1, types: ['DateTime'] },
-    issued: { max: 0 },
+    issued: ABSENT,
     performer: performerRule,
     'value[x]': { min: 1, types: ['String'] },
-    dataAbsentReason: { max: 0 },
-    interpretation: { list: true, max: 0 },
-    note: { list: true, max: 0 },
-    bodySite: { max: 0 },
-    method: { max: 0 },
-    specimen: { max: 0 },
-    device: { max: 0 },
-    referenceRange: { list: true, max: 0 },
-    hasMember: { list: true, max: 0 },
-    derivedFrom: { list: true, max: 0 },
-    component: { list: true, max: 0, parts: { code: { min: 1 } } },
+    dataAbsentReason: ABSENT,
+    interpretation: ABSENT,
+    note: ABSENT,
+    bodySite: ABSENT,
+    method: ABSENT,
+    specimen: ABSENT,
+    device: ABSENT,
+    referenceRange: ABSENT,
+    hasMember: ABSENT,
+    derivedFrom: ABSENT,
+    component: ABSENT,
   },
 });
 /** `Location` as `CareDeliveryLocationRDA` asks for it: https://fhir.minsalud.gov.co/rda/StructureDefinition/CareDeliveryLocationRDA. */
@@ -2942,32 +2584,22 @@ export const CareDeliveryLocationRDA: FhirSchema<CareDeliveryLocationRDA> = defi
       min: 1,
       max: 1,
       slices: {
-        REPS: { max: 1, parts: { use: { only: 'official' }, system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/NamingSystem/REPS' }, value: { min: 1 } } },
-        NoREPS: { max: 1, parts: { use: { only: 'official' }, system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/NamingSystem/NoREPS' }, value: { min: 1 } } },
+        REPS: { max: 1, parts: { use: { only: 'official' }, system: fixed('https://fhir.minsalud.gov.co/rda/NamingSystem/REPS'), value: REQUIRED } },
+        NoREPS: { max: 1, parts: { use: { only: 'official' }, system: fixed('https://fhir.minsalud.gov.co/rda/NamingSystem/NoREPS'), value: REQUIRED } },
       },
     },
     status: { min: 1, modifies: true },
-    name: { min: 1 },
-    alias: { list: true, max: 0 },
-    description: { max: 0 },
+    name: REQUIRED,
+    alias: ABSENT,
+    description: ABSENT,
     mode: { only: 'instance' },
-    type: { list: true, max: 0 },
-    telecom: { list: true, max: 0 },
-    address: {
-      parts: {
-        use: { min: 1, only: 'work' },
-        type: { min: 1, only: 'physical' },
-        city: { min: 1 },
-        _city: cityRule,
-        state: { min: 1 },
-        _state: stateRule,
-        country: { min: 1, only: 'CO' },
-      },
-    },
-    position: { max: 0, parts: { longitude: { min: 1 }, latitude: { min: 1 } } },
+    type: ABSENT,
+    telecom: ABSENT,
+    address: { parts: { use: fixed('work'), type: fixed('physical'), city: REQUIRED, _city: cityRule, state: REQUIRED, _state: stateRule, country: fixed('CO') } },
+    position: ABSENT,
     managingOrganization: { min: 1, targets: ['CareDeliveryOrganizationRDA'] },
-    partOf: { max: 0 },
-    availabilityExceptions: { max: 0 },
+    partOf: ABSENT,
+    availabilityExceptions: ABSENT,
   },
 });
 /** What the document `BundleAmbulatoryRDA` is written of: https://fhir.minsalud.gov.co/rda/StructureDefinition/BundleAmbulatoryRDA. */
@@ -3038,7 +2670,7 @@ const sectionMedicationsRule: ElementRule = {
   max: 1,
   parts: {
     author: authorRule2,
-    title: { min: 1, only: 'Historial de medicamentos' },
+    title: fixed('Historial de medicamentos'),
     code: codeRule2,
     entry: {
       list: true,
@@ -3056,8 +2688,8 @@ const sectionProceduresHxRule: ElementRule = {
   max: 1,
   parts: {
     author: authorRule2,
-    title: { min: 1, only: 'Historial de procedimientos' },
-    code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '47519-4', display: 'History of Procedures Document' }] } },
+    title: fixed('Historial de procedimientos'),
+    code: fixed({ coding: [{ system: 'http://loinc.org', code: '47519-4', display: 'History of Procedures Document' }] }),
     entry: { list: true, targets: ['ProcedureRDA'] },
     emptyReason: emptyReasonRule,
   },
@@ -3067,8 +2699,8 @@ const sectionResultsRule: ElementRule = {
   max: 1,
   parts: {
     author: authorRule2,
-    title: { min: 1, only: 'Resultados del uso de las tecnologías en salud' },
-    code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '30954-2', display: 'Relevant diagnostic tests/laboratory data note' }] } },
+    title: fixed('Resultados del uso de las tecnologías en salud'),
+    code: fixed({ coding: [{ system: 'http://loinc.org', code: '30954-2', display: 'Relevant diagnostic tests/laboratory data note' }] }),
     entry: { list: true, targets: ['ProcedureResultRDA'] },
     emptyReason: emptyReasonRule,
   },
@@ -3083,18 +2715,13 @@ export const CompositionEmergencyRDA: FhirSchema<CompositionEmergencyRDA> = defi
     status: { min: 1, modifies: true },
     type: {
       min: 1,
-      parts: {
-        coding: {
-          list: true,
-          parts: { system: { min: 1, only: 'http://loinc.org' }, code: { min: 1, only: '59258-4' }, display: { only: 'Emergency department Discharge summary' } },
-        },
-      },
+      parts: { coding: { list: true, parts: { system: fixed('http://loinc.org'), code: fixed('59258-4'), display: { only: 'Emergency department Discharge summary' } } } },
     },
     subject: subjectRule,
-    encounter: { min: 1, targets: ['EncounterEmergencyRDA'], parts: { reference: { min: 1 } } },
-    date: { min: 1 },
+    encounter: { min: 1, targets: ['EncounterEmergencyRDA'], parts: { reference: REQUIRED } },
+    date: REQUIRED,
     author: authorRule,
-    title: { min: 1 },
+    title: REQUIRED,
     confidentiality: { only: 'N' },
     attester: attesterRule,
     custodian: { min: 1, targets: ['CareDeliveryOrganizationRDA'] },
@@ -3109,7 +2736,7 @@ export const CompositionEmergencyRDA: FhirSchema<CompositionEmergencyRDA> = defi
         sectionPayers: {
           min: 1,
           max: 1,
-          parts: { author: authorRule2, title: { min: 1, only: 'Entidad(es) responsable(s) por el plan de beneficios en salud (urgencias)' }, code: codeRule, entry: entryRule },
+          parts: { author: authorRule2, title: fixed('Entidad(es) responsable(s) por el plan de beneficios en salud (urgencias)'), code: codeRule, entry: entryRule },
         },
         sectionHistoryOfOccupation: sectionHistoryOfOccupationRule,
         sectionAttendanceAllowance: sectionAttendanceAllowanceRule,
@@ -3121,10 +2748,10 @@ export const CompositionEmergencyRDA: FhirSchema<CompositionEmergencyRDA> = defi
           max: 1,
           parts: {
             author: authorRule2,
-            title: { min: 1, only: 'Clasificación de triaje' },
-            code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '54094-8', display: 'Emergency department Triage note' }] } },
+            title: fixed('Clasificación de triaje'),
+            code: fixed({ coding: [{ system: 'http://loinc.org', code: '54094-8', display: 'Emergency department Triage note' }] }),
             entry: { list: true, min: 1, max: 1, targets: ['ObservationTriageRDA'] },
-            emptyReason: { max: 0 },
+            emptyReason: ABSENT,
           },
         },
         sectionRiskFactors: sectionRiskFactorsRule,
@@ -3145,31 +2772,26 @@ export const ObservationTriageRDA: FhirSchema<ObservationTriageRDA> = defineProf
   url: 'https://fhir.minsalud.gov.co/rda/StructureDefinition/ObservationTriageRDA',
   renames,
   parts: {
-    extension: { list: true, max: 0 },
-    modifierExtension: { list: true, max: 0, modifies: true },
-    identifier: { list: true, max: 0 },
-    basedOn: { list: true, max: 0 },
-    partOf: { list: true, max: 0 },
+    extension: ABSENT,
+    modifierExtension: { max: 0, modifies: true },
+    identifier: ABSENT,
+    basedOn: ABSENT,
+    partOf: ABSENT,
     status: { min: 1, only: 'final', modifies: true },
-    category: { list: true, max: 0 },
+    category: ABSENT,
     code: {
       min: 1,
       parts: {
-        coding: {
-          list: true,
-          min: 1,
-          max: 1,
-          parts: { system: { min: 1, only: 'http://snomed.info/sct' }, code: { min: 1, only: '225390008' }, display: { min: 1, only: 'triaje' } },
-        },
-        text: { min: 1, only: 'Triage' },
+        coding: { list: true, min: 1, max: 1, parts: { system: fixed('http://snomed.info/sct'), code: fixed('225390008'), display: fixed('triaje') } },
+        text: fixed('Triage'),
       },
     },
     subject: { min: 1, targets: ['PatientRDA'] },
-    focus: { list: true, max: 0 },
+    focus: ABSENT,
     encounter: { targets: ['EncounterEmergencyRDA'] },
     'effective[x]': { min: 1, types: ['DateTime'] },
-    issued: { max: 0 },
-    performer: { list: true, max: 0 },
+    issued: ABSENT,
+    performer: ABSENT,
     'value[x]': { min: 1, types: ['CodeableConcept'] },
     valueCodeableConcept: {
       parts: {
@@ -3178,22 +2800,22 @@ export const ObservationTriageRDA: FhirSchema<ObservationTriageRDA> = defineProf
           min: 1,
           max: 1,
           codes: codesClaseTriageCodigos,
-          parts: { system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ClaseTriage' }, code: { min: 1 }, display: { min: 1 } },
+          parts: { system: fixed('https://fhir.minsalud.gov.co/rda/CodeSystem/ClaseTriage'), code: REQUIRED, display: REQUIRED },
         },
-        text: { max: 0 },
+        text: ABSENT,
       },
     },
-    dataAbsentReason: { max: 0 },
-    interpretation: { list: true, max: 0 },
-    note: { list: true, max: 0 },
-    bodySite: { max: 0 },
-    method: { max: 0 },
-    specimen: { max: 0 },
-    device: { max: 0 },
-    referenceRange: { list: true, max: 0 },
-    hasMember: { list: true, max: 0 },
-    derivedFrom: { list: true, max: 0 },
-    component: { list: true, max: 0, parts: { code: { min: 1 } } },
+    dataAbsentReason: ABSENT,
+    interpretation: ABSENT,
+    note: ABSENT,
+    bodySite: ABSENT,
+    method: ABSENT,
+    specimen: ABSENT,
+    device: ABSENT,
+    referenceRange: ABSENT,
+    hasMember: ABSENT,
+    derivedFrom: ABSENT,
+    component: ABSENT,
   },
 });
 const medicationCodeableConceptRule: ElementRule = {
@@ -3204,8 +2826,8 @@ const medicationCodeableConceptRule: ElementRule = {
       max: 3,
       closed: true,
       slices: {
-        IUM: { max: 1, parts: { system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/IUM' }, code: { min: 1 } } },
-        CUMS: { max: 1, parts: { system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/CUMS' }, code: { min: 1 } } },
+        IUM: { max: 1, parts: { system: fixed('https://fhir.minsalud.gov.co/rda/CodeSystem/IUM'), code: REQUIRED } },
+        CUMS: { max: 1, parts: { system: fixed('https://fhir.minsalud.gov.co/rda/CodeSystem/CUMS'), code: REQUIRED } },
       },
     },
   },
@@ -3221,7 +2843,7 @@ export const MedicationAdministrationRDA: FhirSchema<MedicationAdministrationRDA
       list: true,
       slices: { ExtensionMedicationQuantity: { from: extensionMedicationQuantityRule, max: 1 }, ExtensionDoseQuantity: { from: extensionDoseQuantityRule, max: 1 } },
     },
-    identifier: { list: true, max: 0 },
+    identifier: ABSENT,
     status: { min: 1, only: 'completed', modifies: true },
     category: { min: 1, parts: { coding: codingRule } },
     'medication[x]': { min: 1, types: ['CodeableConcept'] },
@@ -3231,9 +2853,7 @@ export const MedicationAdministrationRDA: FhirSchema<MedicationAdministrationRDA
     supportingInformation: {
       list: true,
       closed: true,
-      slices: {
-        CareDeliveryOrganization: { max: 1, targets: ['CareDeliveryOrganizationRDA'], parts: { id: { min: 1, only: 'CareDeliveryOrganization' }, reference: { min: 1 } } },
-      },
+      slices: { CareDeliveryOrganization: { max: 1, targets: ['CareDeliveryOrganizationRDA'], parts: { id: fixed('CareDeliveryOrganization'), reference: REQUIRED } } },
     },
     'effective[x]': { min: 1, types: ['DateTime'] },
     performer: { list: true, max: 1, parts: { actor: { min: 1, targets: ['PractitionerRDA'] } } },
@@ -3241,11 +2861,11 @@ export const MedicationAdministrationRDA: FhirSchema<MedicationAdministrationRDA
     dosage: {
       min: 1,
       parts: {
-        text: { max: 0 },
+        text: ABSENT,
         route: routeRule,
-        dose: { min: 1, parts: { value: { min: 1 }, comparator: { max: 0 }, unit: { min: 1 }, system: systemRule3, code: { min: 1 } } },
+        dose: { min: 1, parts: { value: REQUIRED, comparator: ABSENT, unit: REQUIRED, system: fixed('https://fhir.minsalud.gov.co/rda/CodeSystem/UMM'), code: REQUIRED } },
         'rate[x]': { min: 1, types: ['Quantity'] },
-        rateQuantity: { codes: codesMedicationTimeCodes, parts: { value: { min: 1 }, comparator: { max: 0 }, system: systemRule11, code: { min: 1 } } },
+        rateQuantity: { codes: codesMedicationTimeCodes, parts: { value: REQUIRED, comparator: ABSENT, system: systemRule9, code: REQUIRED } },
       },
     },
   },
@@ -3257,78 +2877,78 @@ export const MedicationAdminRequestRDA: FhirSchema<MedicationAdminRequestRDA> = 
   url: 'https://fhir.minsalud.gov.co/rda/StructureDefinition/MedicationAdminRequestRDA',
   renames,
   parts: {
-    contained: { list: true, max: 0 },
-    identifier: { list: true, max: 0 },
+    contained: ABSENT,
+    identifier: ABSENT,
     status: { min: 1, only: 'completed', modifies: true },
-    statusReason: { max: 0 },
+    statusReason: ABSENT,
     intent: { min: 1, only: 'order', modifies: true },
     category: categoryRule,
-    priority: { max: 0 },
+    priority: ABSENT,
     doNotPerform: { max: 0, modifies: true },
     'reported[x]': { min: 1, types: ['Boolean'] },
     'medication[x]': { min: 1, types: ['CodeableConcept'] },
     medicationCodeableConcept: medicationCodeableConceptRule,
     subject: { min: 1, targets: ['PatientRDA'] },
     encounter: encounterRule,
-    supportingInformation: { list: true, max: 0 },
-    authoredOn: { min: 1 },
+    supportingInformation: ABSENT,
+    authoredOn: REQUIRED,
     requester: { targets: ['PractitionerRDA'] },
     performer: { targets: ['CareDeliveryOrganizationRDA'] },
-    performerType: { max: 0 },
-    recorder: { max: 0 },
+    performerType: ABSENT,
+    recorder: ABSENT,
     reasonCode: reasonCodeRule,
-    reasonReference: { list: true, max: 0 },
-    instantiatesCanonical: { list: true, max: 0 },
-    instantiatesUri: { list: true, max: 0 },
-    basedOn: { list: true, max: 0 },
-    groupIdentifier: { max: 0 },
-    courseOfTherapyType: { max: 0 },
-    insurance: { list: true, max: 0 },
-    note: { list: true, max: 0 },
+    reasonReference: ABSENT,
+    instantiatesCanonical: ABSENT,
+    instantiatesUri: ABSENT,
+    basedOn: ABSENT,
+    groupIdentifier: ABSENT,
+    courseOfTherapyType: ABSENT,
+    insurance: ABSENT,
+    note: ABSENT,
     dosageInstruction: {
       list: true,
       min: 1,
       max: 1,
       parts: {
-        sequence: { max: 0 },
-        text: { max: 0 },
-        additionalInstruction: { list: true, max: 0 },
-        patientInstruction: { max: 0 },
+        sequence: ABSENT,
+        text: ABSENT,
+        additionalInstruction: ABSENT,
+        patientInstruction: ABSENT,
         timing: {
           min: 1,
           parts: {
-            event: { list: true, max: 0 },
+            event: ABSENT,
             repeat: {
               min: 1,
               parts: {
-                duration: { min: 1 },
-                durationMax: { max: 0 },
-                durationUnit: { min: 1 },
-                frequency: { max: 0 },
-                frequencyMax: { max: 0 },
-                period: { max: 0 },
-                periodMax: { max: 0 },
-                periodUnit: { max: 0 },
+                duration: REQUIRED,
+                durationMax: ABSENT,
+                durationUnit: REQUIRED,
+                frequency: ABSENT,
+                frequencyMax: ABSENT,
+                period: ABSENT,
+                periodMax: ABSENT,
+                periodUnit: ABSENT,
               },
             },
             code: codeRule8,
           },
         },
-        'asNeeded[x]': { max: 0 },
-        site: { max: 0 },
-        route: { max: 0 },
-        method: { max: 0 },
-        doseAndRate: { list: true, max: 0 },
-        maxDosePerPeriod: { max: 0 },
-        maxDosePerAdministration: { max: 0 },
-        maxDosePerLifetime: { max: 0 },
+        'asNeeded[x]': ABSENT,
+        site: ABSENT,
+        route: ABSENT,
+        method: ABSENT,
+        doseAndRate: ABSENT,
+        maxDosePerPeriod: ABSENT,
+        maxDosePerAdministration: ABSENT,
+        maxDosePerLifetime: ABSENT,
       },
     },
-    dispenseRequest: { max: 0 },
-    substitution: { max: 0, parts: { 'allowed[x]': { min: 1 } } },
-    priorPrescription: { max: 0 },
-    detectedIssue: { list: true, max: 0 },
-    eventHistory: { list: true, max: 0 },
+    dispenseRequest: ABSENT,
+    substitution: ABSENT,
+    priorPrescription: ABSENT,
+    detectedIssue: ABSENT,
+    eventHistory: ABSENT,
   },
 });
 /** `Procedure` as `ProcedureRDA` asks for it: https://fhir.minsalud.gov.co/rda/StructureDefinition/ProcedureRDA. */
@@ -3338,31 +2958,31 @@ export const ProcedureRDA: FhirSchema<ProcedureRDA> = defineProfile(Procedure, {
   url: 'https://fhir.minsalud.gov.co/rda/StructureDefinition/ProcedureRDA',
   renames,
   parts: {
-    contained: { list: true, max: 0 },
+    contained: ABSENT,
     extension: { list: true, slices: { ExtensionSurgicalMethod: { from: extensionSurgicalMethodRule, max: 1 } } },
-    modifierExtension: { list: true, max: 0, modifies: true },
+    modifierExtension: { max: 0, modifies: true },
     status: { min: 1, modifies: true },
     category: {
       codes: codesColombianHealthTechnologyCategoryCodes,
-      parts: { coding: { list: true, parts: { system: systemRule9, code: { min: 1, only: '01' }, display: { min: 1, only: 'Procedimiento en salud' } } } },
+      parts: { coding: { list: true, parts: { system: systemRule7, code: fixed('01'), display: fixed('Procedimiento en salud') } } },
     },
     code: codeRule9,
     subject: { min: 1, targets: ['PatientRDA'] },
     encounter: encounterRule,
     'performed[x]': { min: 1, types: ['DateTime'] },
-    performer: { list: true, min: 1, parts: { function: { max: 0 }, actor: { min: 1, targets: ['PractitionerRDA'] } } },
+    performer: { list: true, min: 1, parts: { function: ABSENT, actor: { min: 1, targets: ['PractitionerRDA'] } } },
     reasonCode: reasonCodeRule,
     reasonReference: {
       list: true,
       min: 2,
       closed: true,
       slices: {
-        MainDiagnosis: { min: 1, max: 1, targets: ['ConditionRDA'], parts: { id: { min: 1, only: 'MainDiagnosis' } } },
-        Comobility: { min: 1, max: 1, targets: ['ConditionRDA'], parts: { id: { min: 1, only: 'Comobility-1' } } },
+        MainDiagnosis: { min: 1, max: 1, targets: ['ConditionRDA'], parts: { id: fixed('MainDiagnosis') } },
+        Comobility: { min: 1, max: 1, targets: ['ConditionRDA'], parts: { id: fixed('Comobility-1') } },
       },
     },
-    complication: { list: true, parts: { coding: { list: true, parts: { system: { min: 1, only: 'http://hl7.org/fhir/sid/icd-10' }, code: { min: 1 }, display: { min: 1 } } } } },
-    focalDevice: { list: true, parts: { manipulated: { min: 1 } } },
+    complication: { list: true, parts: { coding: { list: true, parts: { system: fixed('http://hl7.org/fhir/sid/icd-10'), code: REQUIRED, display: REQUIRED } } } },
+    focalDevice: { list: true, parts: { manipulated: REQUIRED } },
   },
 });
 /** `Observation` as `ProcedureResultRDA` asks for it: https://fhir.minsalud.gov.co/rda/StructureDefinition/ProcedureResultRDA. */
@@ -3372,38 +2992,38 @@ export const ProcedureResultRDA: FhirSchema<ProcedureResultRDA> = defineProfile(
   url: 'https://fhir.minsalud.gov.co/rda/StructureDefinition/ProcedureResultRDA',
   renames,
   parts: {
-    identifier: { list: true, max: 0 },
-    basedOn: { list: true, max: 0 },
+    identifier: ABSENT,
+    basedOn: ABSENT,
     partOf: { list: true, min: 1, max: 1, targets: ['ProcedureRDA'] },
     status: { min: 1, only: 'final', modifies: true },
     code: codeRule9,
     subject: { min: 1, targets: ['PatientRDA'] },
-    focus: { list: true, max: 0 },
+    focus: ABSENT,
     encounter: encounterRule,
-    'effective[x]': { min: 1 },
-    effectiveDateTime: { min: 1 },
-    issued: { max: 0 },
+    'effective[x]': REQUIRED,
+    effectiveDateTime: REQUIRED,
+    issued: ABSENT,
     performer: performerRule,
-    'value[x]': { max: 0 },
-    dataAbsentReason: { max: 0 },
-    interpretation: { list: true, max: 0 },
-    note: { list: true, max: 0 },
-    bodySite: { max: 0 },
-    method: { max: 0 },
-    specimen: { max: 0 },
-    device: { parts: { identifier: { parts: { value: { min: 1 } } } } },
-    referenceRange: { list: true, max: 0 },
-    hasMember: { list: true, max: 0 },
-    derivedFrom: { list: true, max: 0 },
+    'value[x]': ABSENT,
+    dataAbsentReason: ABSENT,
+    interpretation: ABSENT,
+    note: ABSENT,
+    bodySite: ABSENT,
+    method: ABSENT,
+    specimen: ABSENT,
+    device: { parts: { identifier: { parts: { value: REQUIRED } } } },
+    referenceRange: ABSENT,
+    hasMember: ABSENT,
+    derivedFrom: ABSENT,
     component: {
       list: true,
       min: 1,
       parts: {
-        code: { min: 1, parts: { text: { min: 1 } } },
+        code: { min: 1, parts: { text: REQUIRED } },
         'value[x]': { types: ['Quantity', 'CodeableConcept', 'String'] },
-        dataAbsentReason: { max: 0 },
-        interpretation: { list: true, max: 0 },
-        referenceRange: { list: true, max: 0 },
+        dataAbsentReason: ABSENT,
+        interpretation: ABSENT,
+        referenceRange: ABSENT,
       },
     },
   },
@@ -3418,14 +3038,9 @@ const participantRule: ElementRule = {
       min: 1,
       max: 1,
       parts: {
-        id: { min: 1, only: 'DischargePhysician' },
-        type: {
-          list: true,
-          min: 1,
-          max: 1,
-          parts: { coding: { list: true, min: 1, max: 1, parts: { system: systemRule16, code: { min: 1, only: 'DIS' }, display: { min: 1, only: 'discharger' } } } },
-        },
-        period: { max: 0 },
+        id: fixed('DischargePhysician'),
+        type: { list: true, min: 1, max: 1, parts: { coding: { list: true, min: 1, max: 1, parts: { system: systemRule14, code: fixed('DIS'), display: fixed('discharger') } } } },
+        period: ABSENT,
         individual: { min: 1, targets: ['PractitionerRDA'] },
       },
     },
@@ -3436,14 +3051,14 @@ const AdmissionDiagnosisRule: ElementRule = {
   max: 1,
   parts: {
     condition: { min: 1, targets: ['ConditionRDA'] },
-    id: { min: 1, only: 'AdmissionDiagnosis' },
+    id: fixed('AdmissionDiagnosis'),
     extension: extensionRule,
     use: {
       min: 1,
       codes: codesColombianDiagnosisRoleCodes,
-      parts: { coding: { list: true, parts: { system: systemRule17, code: { min: 1, only: '52870002' }, display: { min: 1, only: 'diagnóstico de ingreso' } } } },
+      parts: { coding: { list: true, parts: { system: systemRule15, code: fixed('52870002'), display: fixed('diagnóstico de ingreso') } } },
     },
-    rank: { min: 1, only: 1 },
+    rank: fixed(1),
   },
 };
 const DischargeDiagnosisRule: ElementRule = {
@@ -3451,52 +3066,52 @@ const DischargeDiagnosisRule: ElementRule = {
   max: 1,
   parts: {
     condition: { min: 1, targets: ['ConditionRDA'] },
-    id: { min: 1, only: 'DischargeDiagnosis' },
+    id: fixed('DischargeDiagnosis'),
     extension: extensionRule,
     use: {
       min: 1,
       codes: codesColombianDiagnosisRoleCodes,
-      parts: { coding: { list: true, parts: { system: systemRule17, code: { min: 1, only: '89100005' }, display: { min: 1, only: 'diagnóstico final (alta)' } } } },
+      parts: { coding: { list: true, parts: { system: systemRule15, code: fixed('89100005'), display: fixed('diagnóstico final (alta)') } } },
     },
-    rank: { min: 1, only: 2 },
+    rank: fixed(2),
   },
 };
 const DischargeComorbidity1Rule: ElementRule = {
   max: 1,
-  parts: { condition: { min: 1, targets: ['ConditionRDA'] }, id: { min: 1, only: 'DischargeComorbidity-1' }, use: useRule, rank: { min: 1, only: 3 } },
+  parts: { condition: { min: 1, targets: ['ConditionRDA'] }, id: fixed('DischargeComorbidity-1'), use: useRule, rank: fixed(3) },
 };
 const DischargeComorbidity2Rule: ElementRule = {
   max: 1,
-  parts: { condition: { min: 1, targets: ['ConditionRDA'] }, id: { min: 1, only: 'DischargeComorbidity-2' }, use: useRule, rank: { min: 1, only: 4 } },
+  parts: { condition: { min: 1, targets: ['ConditionRDA'] }, id: fixed('DischargeComorbidity-2'), use: useRule, rank: fixed(4) },
 };
 const DischargeComorbidity3Rule: ElementRule = {
   max: 1,
-  parts: { condition: { min: 1, targets: ['ConditionRDA'] }, id: { min: 1, only: 'DischargeComorbidity-3' }, use: useRule, rank: { min: 1, only: 5 } },
+  parts: { condition: { min: 1, targets: ['ConditionRDA'] }, id: fixed('DischargeComorbidity-3'), use: useRule, rank: fixed(5) },
 };
 const ComplicationDiagnosisRule: ElementRule = {
   max: 1,
   parts: {
     condition: { min: 1, targets: ['ConditionRDA'] },
-    id: { min: 1, only: 'ComplicationDiagnosis' },
+    id: fixed('ComplicationDiagnosis'),
     use: {
       min: 1,
       codes: codesColombianDiagnosisRoleCodes,
-      parts: { coding: { list: true, parts: { system: systemRule17, code: { min: 1, only: '263718001' }, display: { min: 1, only: 'complicación' } } } },
+      parts: { coding: { list: true, parts: { system: systemRule15, code: fixed('263718001'), display: fixed('complicación') } } },
     },
-    rank: { min: 1, only: 7 },
+    rank: fixed(7),
   },
 };
 const CauseOfDeathRule: ElementRule = {
   max: 1,
   parts: {
     condition: { min: 1, targets: ['ConditionRDA'] },
-    id: { min: 1, only: 'CauseOfDeath' },
+    id: fixed('CauseOfDeath'),
     use: {
       min: 1,
       codes: codesColombianDiagnosisRoleCodes,
-      parts: { coding: { list: true, parts: { system: systemRule17, code: { min: 1, only: '16100001' }, display: { min: 1, only: 'diagnóstico de la causa de muerte' } } } },
+      parts: { coding: { list: true, parts: { system: systemRule15, code: fixed('16100001'), display: fixed('diagnóstico de la causa de muerte') } } },
     },
-    rank: { min: 1, only: 6 },
+    rank: fixed(6),
   },
 };
 const hospitalizationRule: ElementRule = {
@@ -3504,12 +3119,12 @@ const hospitalizationRule: ElementRule = {
     extension: { list: true, slices: { ExtensionDischargeDeceasedStatus: { from: extensionDischargeDeceasedStatusRule, max: 1 } } },
     admitSource: {
       codes: codesViaIngresoCodigos,
-      parts: { coding: { list: true, parts: { system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ViaIngreso' }, code: { min: 1 }, display: { min: 1 } } } },
+      parts: { coding: { list: true, parts: { system: fixed('https://fhir.minsalud.gov.co/rda/CodeSystem/ViaIngreso'), code: REQUIRED, display: REQUIRED } } },
     },
     destination: { targets: ['CareDeliveryOrganizationRDA'] },
     dischargeDisposition: {
       codes: codesCondicionyDestinoUsuarioEgresoCodigos,
-      parts: { coding: { list: true, parts: { system: systemRule2, code: { min: 1 }, display: { min: 1 } } } },
+      parts: { coding: { list: true, parts: { system: systemRule2, code: REQUIRED, display: REQUIRED } } },
     },
   },
 };
@@ -3523,7 +3138,7 @@ export const EncounterEmergencyRDA: FhirSchema<EncounterEmergencyRDA> = definePr
     identifier: identifierRule,
     status: { min: 1, only: 'finished', modifies: true },
     statusHistory: statusHistoryRule,
-    class: { min: 1, parts: { system: systemRule12, code: { min: 1, only: 'EMER' }, display: { min: 1, only: 'emergency' } } },
+    class: { min: 1, parts: { system: systemRule10, code: fixed('EMER'), display: fixed('emergency') } },
     classHistory: classHistoryRule,
     type: {
       list: true,
@@ -3536,27 +3151,27 @@ export const EncounterEmergencyRDA: FhirSchema<EncounterEmergencyRDA> = definePr
           min: 1,
           max: 1,
           codes: codesGrupoServiciosCodigos,
-          parts: { coding: { list: true, min: 1, max: 1, parts: { system: systemRule14, code: { min: 1, only: '05' }, display: { min: 1, only: 'Atención inmediata' } } } },
+          parts: { coding: { list: true, min: 1, max: 1, parts: { system: systemRule12, code: fixed('05'), display: fixed('Atención inmediata') } } },
         },
         encounterEnvironment: {
           min: 1,
           max: 1,
           codes: codesEntornoAtencionCodigos,
-          parts: { coding: { list: true, min: 1, max: 1, parts: { system: systemRule15, code: { min: 1, only: '05' }, display: { min: 1, only: 'Institucional' } } } },
+          parts: { coding: { list: true, min: 1, max: 1, parts: { system: systemRule13, code: fixed('05'), display: fixed('Institucional') } } },
         },
         encounterAmbitosAtencionMipres: { max: 1, codes: codesMipresAmbitosAtencionUrgencias, parts: { coding: codingRule3 } },
       },
     },
     subject: { min: 1, targets: ['PatientRDA'] },
     participant: participantRule,
-    period: valuePeriodRule,
+    period: { min: 1, parts: { start: REQUIRED, end: REQUIRED } },
     reasonCode: reasonCodeRule2,
     diagnosis: {
       list: true,
       min: 2,
       max: 5,
       closed: true,
-      parts: { condition: { min: 1 } },
+      parts: { condition: REQUIRED },
       slices: {
         AdmissionDiagnosis: AdmissionDiagnosisRule,
         DischargeDiagnosis: DischargeDiagnosisRule,
@@ -3650,17 +3265,12 @@ export const CompositionHospitalizationRDA: FhirSchema<CompositionHospitalizatio
   renames,
   parts: {
     status: { min: 1, modifies: true },
-    type: {
-      min: 1,
-      parts: {
-        coding: { list: true, parts: { system: { min: 1, only: 'http://loinc.org' }, code: { min: 1, only: '34105-7' }, display: { only: 'Hospital Discharge summary' } } },
-      },
-    },
+    type: { min: 1, parts: { coding: { list: true, parts: { system: fixed('http://loinc.org'), code: fixed('34105-7'), display: { only: 'Hospital Discharge summary' } } } } },
     subject: subjectRule,
-    encounter: { min: 1, targets: ['EncounterHospitalizationRDA'], parts: { reference: { min: 1 } } },
-    date: { min: 1 },
+    encounter: { min: 1, targets: ['EncounterHospitalizationRDA'], parts: { reference: REQUIRED } },
+    date: REQUIRED,
     author: { list: true, min: 1, max: 1, targets: ['CareDeliveryOrganizationRDA'] },
-    title: { min: 1 },
+    title: REQUIRED,
     confidentiality: { only: 'N' },
     attester: attesterRule,
     custodian: { min: 1, targets: ['CareDeliveryOrganizationRDA'] },
@@ -3677,7 +3287,7 @@ export const CompositionHospitalizationRDA: FhirSchema<CompositionHospitalizatio
           max: 1,
           parts: {
             author: authorRule2,
-            title: { min: 1, only: 'Entidad(es) responsable(s) por el plan de beneficios en salud (Hospitalización / Internación)' },
+            title: fixed('Entidad(es) responsable(s) por el plan de beneficios en salud (Hospitalización / Internación)'),
             code: codeRule,
             entry: entryRule,
           },
@@ -3689,7 +3299,13 @@ export const CompositionHospitalizationRDA: FhirSchema<CompositionHospitalizatio
         sectionProblems: {
           min: 1,
           max: 1,
-          parts: { author: authorRule2, title: titleRule3, code: codeRule4, entry: { list: true, targets: ['ConditionRDA'] }, emptyReason: emptyReasonRule },
+          parts: {
+            author: authorRule2,
+            title: fixed('Historial de diagnósticos de problemas de salud'),
+            code: codeRule4,
+            entry: { list: true, targets: ['ConditionRDA'] },
+            emptyReason: emptyReasonRule,
+          },
         },
         sectionRiskFactors: sectionRiskFactorsRule,
         sectionProceduresHx: sectionProceduresHxRule,
@@ -3701,7 +3317,7 @@ export const CompositionHospitalizationRDA: FhirSchema<CompositionHospitalizatio
           max: 1,
           parts: {
             author: authorRule2,
-            title: { min: 1, only: 'Documentos de soporte' },
+            title: fixed('Documentos de soporte'),
             code: codeRule5,
             entry: { list: true, max: 1, targets: ['DocumentReferenceEPIRDA'] },
             emptyReason: emptyReasonRule,
@@ -3722,7 +3338,7 @@ export const EncounterHospitalizationRDA: FhirSchema<EncounterHospitalizationRDA
     identifier: identifierRule,
     status: { min: 1, only: 'finished', modifies: true },
     statusHistory: statusHistoryRule,
-    class: { min: 1, parts: { system: systemRule12, code: { min: 1, only: 'IMP' }, display: { min: 1, only: 'inpatient encounter' } } },
+    class: { min: 1, parts: { system: systemRule10, code: fixed('IMP'), display: fixed('inpatient encounter') } },
     classHistory: classHistoryRule,
     type: {
       list: true,
@@ -3735,7 +3351,7 @@ export const EncounterHospitalizationRDA: FhirSchema<EncounterHospitalizationRDA
           min: 1,
           max: 1,
           codes: codesGrupoServiciosCodigos,
-          parts: { coding: { list: true, min: 1, max: 1, parts: { system: systemRule14, code: { min: 1, only: '03' }, display: { min: 1, only: 'Internación' } } } },
+          parts: { coding: { list: true, min: 1, max: 1, parts: { system: systemRule12, code: fixed('03'), display: fixed('Internación') } } },
         },
         encounterEnvironment: encounterEnvironmentRule,
         encounterAmbitosAtencionMipres: { max: 1, codes: codesMipresAmbitosAtencionHospitalario, parts: { coding: codingRule3 } },
@@ -3743,14 +3359,14 @@ export const EncounterHospitalizationRDA: FhirSchema<EncounterHospitalizationRDA
     },
     subject: { min: 1, targets: ['PatientRDA'] },
     participant: participantRule,
-    period: valuePeriodRule,
+    period: { min: 1, parts: { start: REQUIRED, end: REQUIRED } },
     reasonCode: reasonCodeRule2,
     diagnosis: {
       list: true,
       min: 2,
       max: 7,
       closed: true,
-      parts: { condition: { min: 1 } },
+      parts: { condition: REQUIRED },
       slices: {
         AdmissionDiagnosis: AdmissionDiagnosisRule,
         DischargeDiagnosis: DischargeDiagnosisRule,
@@ -3840,27 +3456,22 @@ export const CompositionPatientStatementRDA: FhirSchema<CompositionPatientStatem
   url: 'https://fhir.minsalud.gov.co/rda/StructureDefinition/CompositionPatientStatementRDA',
   renames,
   parts: {
-    identifier: { parts: { system: { min: 1, only: 'https://fhir.minsalud.gov.co/rda/NamingSystem/identifier-RDA' }, value: { min: 1 }, assigner: { targets: ['Organization'] } } },
+    identifier: { parts: { system: fixed('https://fhir.minsalud.gov.co/rda/NamingSystem/identifier-RDA'), value: REQUIRED, assigner: { targets: ['Organization'] } } },
     status: { min: 1, only: 'final', modifies: true },
     type: {
       min: 1,
       codes: codesDocumentTypeCodesRDA,
-      parts: {
-        coding: {
-          list: true,
-          parts: { system: { min: 1, only: 'http://loinc.org' }, code: { min: 1, only: '102089-0' }, display: { only: 'FHIR resource patient medical record' } },
-        },
-      },
+      parts: { coding: { list: true, parts: { system: fixed('http://loinc.org'), code: fixed('102089-0'), display: { only: 'FHIR resource patient medical record' } } } },
     },
     subject: { min: 1, targets: ['PatientRDA'] },
-    encounter: { max: 0, targets: ['Encounter'] },
-    date: { min: 1 },
+    encounter: ABSENT,
+    date: REQUIRED,
     author: performerRule,
-    title: { min: 1, only: 'Resumen Digital de Atención en Salud - RDA de antecedentes manifestados por el paciente' },
+    title: fixed('Resumen Digital de Atención en Salud - RDA de antecedentes manifestados por el paciente'),
     confidentiality: { only: 'N' },
-    attester: { list: true, max: 1, parts: { mode: { min: 1, only: 'legal' }, party: { targets: ['PatientRDA'], parts: { reference: { min: 1 } } } } },
+    attester: { list: true, max: 1, parts: { mode: fixed('legal'), party: { targets: ['PatientRDA'], parts: { reference: REQUIRED } } } },
     custodian: { min: 1, targets: ['CareDeliveryOrganizationRDA'] },
-    relatesTo: { list: true, max: 0, parts: { code: { min: 1 }, 'target[x]': { min: 1, targets: ['Composition'] } } },
+    relatesTo: ABSENT,
     event: {
       list: true,
       min: 1,
@@ -3876,21 +3487,21 @@ export const CompositionPatientStatementRDA: FhirSchema<CompositionPatientStatem
               min: 1,
               max: 1,
               parts: {
-                coding: { list: true, min: 1, max: 1, codes: codesColombianTechModalityCodes, parts: { system: systemRule13, code: { min: 1 }, display: { min: 1 } } },
-                text: { max: 0 },
+                coding: { list: true, min: 1, max: 1, codes: codesColombianTechModalityCodes, parts: { system: systemRule11, code: REQUIRED, display: REQUIRED } },
+                text: ABSENT,
               },
             },
             eventCodeServiceGroup: {
               min: 1,
               max: 1,
               parts: {
-                coding: { list: true, min: 1, max: 1, codes: codesGrupoServiciosCodigos, parts: { system: systemRule14, code: { min: 1 }, display: { min: 1 } } },
-                text: { max: 0 },
+                coding: { list: true, min: 1, max: 1, codes: codesGrupoServiciosCodigos, parts: { system: systemRule12, code: REQUIRED, display: REQUIRED } },
+                text: ABSENT,
               },
             },
           },
         },
-        period: valuePeriodRule,
+        period: { min: 1, parts: { start: REQUIRED, end: REQUIRED } },
         detail: { list: true, max: 1, targets: ['CareDeliveryLocationRDA'] },
       },
     },
@@ -3906,7 +3517,7 @@ export const CompositionPatientStatementRDA: FhirSchema<CompositionPatientStatem
           max: 1,
           parts: {
             author: authorRule2,
-            title: { min: 1, only: 'Historial de medicamentos' },
+            title: fixed('Historial de medicamentos'),
             code: codeRule2,
             entry: { list: true, targets: ['MedicationStatementRDA'] },
             emptyReason: emptyReasonRule,
@@ -3920,15 +3531,21 @@ export const CompositionPatientStatementRDA: FhirSchema<CompositionPatientStatem
         sectionProblems: {
           min: 1,
           max: 1,
-          parts: { author: authorRule2, title: titleRule3, code: codeRule4, entry: { list: true, targets: ['ConditionStatementRDA'] }, emptyReason: emptyReasonRule },
+          parts: {
+            author: authorRule2,
+            title: fixed('Historial de diagnósticos de problemas de salud'),
+            code: codeRule4,
+            entry: { list: true, targets: ['ConditionStatementRDA'] },
+            emptyReason: emptyReasonRule,
+          },
         },
         sectionFamilyMemberHistory: {
           min: 1,
           max: 1,
           parts: {
             author: authorRule2,
-            title: { min: 1, only: 'Historial de antecedentes familiares' },
-            code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '10157-6', display: 'History of family member diseases Narrative' }] } },
+            title: fixed('Historial de antecedentes familiares'),
+            code: fixed({ coding: [{ system: 'http://loinc.org', code: '10157-6', display: 'History of family member diseases Narrative' }] }),
             entry: { list: true, targets: ['FamilyMemberHistoryRDA'] },
             emptyReason: emptyReasonRule,
           },
@@ -3938,7 +3555,7 @@ export const CompositionPatientStatementRDA: FhirSchema<CompositionPatientStatem
   },
   periods: { 'event.period': { past: true, timeZone: 'America/Bogota', years: 1, days: true } },
 });
-const ICD10Rule: ElementRule = { max: 1, parts: { system: { min: 1, only: 'http://hl7.org/fhir/sid/icd-10' }, code: { min: 1 }, display: { min: 1 } } };
+const ICD10Rule: ElementRule = { max: 1, parts: { system: fixed('http://hl7.org/fhir/sid/icd-10'), code: REQUIRED, display: REQUIRED } };
 /** `Condition` as `ConditionStatementRDA` asks for it: https://fhir.minsalud.gov.co/rda/StructureDefinition/ConditionStatementRDA. */
 export type ConditionStatementRDA = Condition;
 export const ConditionStatementRDA: FhirSchema<ConditionStatementRDA> = defineProfile(Condition, {
@@ -3947,20 +3564,17 @@ export const ConditionStatementRDA: FhirSchema<ConditionStatementRDA> = definePr
   renames,
   parts: {
     clinicalStatus: clinicalStatusRule,
-    verificationStatus: {
-      modifies: true,
-      parts: { coding: { list: true, parts: { system: systemRule7, code: { min: 1, only: 'unconfirmed' }, display: { min: 1, only: 'Unconfirmed' } } } },
-    },
-    severity: { max: 0 },
+    verificationStatus: { modifies: true, parts: { coding: { list: true, parts: { system: systemRule5, code: fixed('unconfirmed'), display: fixed('Unconfirmed') } } } },
+    severity: ABSENT,
     code: { min: 1, parts: { coding: { list: true, closed: true, slices: { ICD10: ICD10Rule, ICD11: ICD11Rule } } } },
-    bodySite: { list: true, max: 0 },
+    bodySite: ABSENT,
     subject: { min: 1, targets: ['PatientRDA'] },
-    encounter: { max: 0 },
-    'onset[x]': { max: 0 },
-    'abatement[x]': { max: 0 },
-    recordedDate: { max: 0 },
-    recorder: { max: 0 },
-    asserter: { max: 0 },
+    encounter: ABSENT,
+    'onset[x]': ABSENT,
+    'abatement[x]': ABSENT,
+    recordedDate: ABSENT,
+    recorder: ABSENT,
+    asserter: ABSENT,
   },
 });
 /** `AllergyIntolerance` as `AllergyIntoleranceStatementRDA` asks for it: https://fhir.minsalud.gov.co/rda/StructureDefinition/AllergyIntoleranceStatementRDA. */
@@ -3970,23 +3584,20 @@ export const AllergyIntoleranceStatementRDA: FhirSchema<AllergyIntoleranceStatem
   url: 'https://fhir.minsalud.gov.co/rda/StructureDefinition/AllergyIntoleranceStatementRDA',
   renames,
   parts: {
-    identifier: { list: true, max: 0 },
+    identifier: ABSENT,
     clinicalStatus: clinicalStatusRule2,
-    verificationStatus: {
-      modifies: true,
-      parts: { coding: { list: true, parts: { system: systemRule8, code: { min: 1, only: 'unconfirmed' }, display: { min: 1, only: 'Unconfirmed' } } } },
-    },
-    category: { list: true, max: 0 },
-    criticality: { max: 0 },
+    verificationStatus: { modifies: true, parts: { coding: { list: true, parts: { system: systemRule6, code: fixed('unconfirmed'), display: fixed('Unconfirmed') } } } },
+    category: ABSENT,
+    criticality: ABSENT,
     code: codeRule7,
     patient: { min: 1, targets: ['PatientRDA'] },
-    encounter: { max: 0 },
-    recordedDate: { max: 0 },
-    recorder: { max: 0 },
-    asserter: { max: 0 },
-    lastOccurrence: { max: 0 },
-    note: { list: true, max: 0 },
-    reaction: reactionRule,
+    encounter: ABSENT,
+    recordedDate: ABSENT,
+    recorder: ABSENT,
+    asserter: ABSENT,
+    lastOccurrence: ABSENT,
+    note: ABSENT,
+    reaction: ABSENT,
   },
 });
 /** `MedicationStatement` as `MedicationStatementRDA` asks for it: https://fhir.minsalud.gov.co/rda/StructureDefinition/MedicationStatementRDA. */
@@ -3996,37 +3607,37 @@ export const MedicationStatementRDA: FhirSchema<MedicationStatementRDA> = define
   url: 'https://fhir.minsalud.gov.co/rda/StructureDefinition/MedicationStatementRDA',
   renames,
   parts: {
-    identifier: { list: true, max: 0 },
-    basedOn: { list: true, max: 0 },
-    partOf: { list: true, max: 0 },
+    identifier: ABSENT,
+    basedOn: ABSENT,
+    partOf: ABSENT,
     status: { min: 1, modifies: true },
-    statusReason: { list: true, max: 0 },
-    category: { max: 0 },
+    statusReason: ABSENT,
+    category: ABSENT,
     'medication[x]': { min: 1, types: ['CodeableConcept'] },
-    medicationCodeableConcept: { parts: { coding: { list: true, closed: true, slices: { DCI: { parts: { system: systemRule10, code: { min: 1 }, display: { min: 1 } } } } } } },
+    medicationCodeableConcept: { parts: { coding: { list: true, closed: true, slices: { DCI: { parts: { system: systemRule8, code: REQUIRED, display: REQUIRED } } } } } },
     subject: { min: 1, targets: ['PatientRDA'] },
-    context: { max: 0 },
-    'effective[x]': { max: 0 },
-    dateAsserted: { max: 0 },
+    context: ABSENT,
+    'effective[x]': ABSENT,
+    dateAsserted: ABSENT,
     informationSource: { targets: ['PatientRDA'] },
-    derivedFrom: { list: true, max: 0 },
-    reasonCode: { list: true, max: 0 },
-    reasonReference: { list: true, max: 0 },
+    derivedFrom: ABSENT,
+    reasonCode: ABSENT,
+    reasonReference: ABSENT,
     dosage: {
       list: true,
       parts: {
-        sequence: { max: 0 },
-        additionalInstruction: { list: true, max: 0 },
-        patientInstruction: { max: 0 },
-        timing: { max: 0 },
-        'asNeeded[x]': { max: 0 },
-        site: { max: 0 },
-        route: { max: 0 },
-        method: { max: 0 },
-        doseAndRate: { list: true, max: 0 },
-        maxDosePerPeriod: { max: 0 },
-        maxDosePerAdministration: { max: 0 },
-        maxDosePerLifetime: { max: 0 },
+        sequence: ABSENT,
+        additionalInstruction: ABSENT,
+        patientInstruction: ABSENT,
+        timing: ABSENT,
+        'asNeeded[x]': ABSENT,
+        site: ABSENT,
+        route: ABSENT,
+        method: ABSENT,
+        doseAndRate: ABSENT,
+        maxDosePerPeriod: ABSENT,
+        maxDosePerAdministration: ABSENT,
+        maxDosePerLifetime: ABSENT,
       },
     },
   },
@@ -4038,29 +3649,29 @@ export const FamilyMemberHistoryRDA: FhirSchema<FamilyMemberHistoryRDA> = define
   url: 'https://fhir.minsalud.gov.co/rda/StructureDefinition/FamilyMemberHistoryRDA',
   renames,
   parts: {
-    identifier: { list: true, max: 0 },
-    instantiatesCanonical: { list: true, max: 0 },
-    instantiatesUri: { list: true, max: 0 },
+    identifier: ABSENT,
+    instantiatesCanonical: ABSENT,
+    instantiatesUri: ABSENT,
     status: { min: 1, modifies: true },
-    dataAbsentReason: { max: 0 },
+    dataAbsentReason: ABSENT,
     patient: { min: 1, targets: ['PatientRDA'] },
-    date: { max: 0 },
-    name: { max: 0 },
+    date: ABSENT,
+    name: ABSENT,
     relationship: {
       min: 1,
       codes: codesParentescoAntecedenteCodigos,
       parts: {
-        coding: { list: true, parts: { system: { only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ParentescoAntecedente' }, code: { min: 1 }, display: { min: 1 } } },
-        text: { max: 0 },
+        coding: { list: true, parts: { system: { only: 'https://fhir.minsalud.gov.co/rda/CodeSystem/ParentescoAntecedente' }, code: REQUIRED, display: REQUIRED } },
+        text: ABSENT,
       },
     },
-    sex: { max: 0 },
-    'born[x]': { max: 0 },
-    'age[x]': { max: 0 },
-    'deceased[x]': { max: 0 },
-    reasonCode: { list: true, max: 0 },
-    reasonReference: { list: true, max: 0 },
-    note: { list: true, max: 0 },
+    sex: ABSENT,
+    'born[x]': ABSENT,
+    'age[x]': ABSENT,
+    'deceased[x]': ABSENT,
+    reasonCode: ABSENT,
+    reasonReference: ABSENT,
+    note: ABSENT,
     condition: {
       list: true,
       parts: {
@@ -4070,14 +3681,14 @@ export const FamilyMemberHistoryRDA: FhirSchema<FamilyMemberHistoryRDA> = define
             coding: {
               list: true,
               closed: true,
-              slices: { ICD10: ICD10Rule, ICD11: { parts: { system: { min: 1, only: 'http://hl7.org/fhir/sid/icd-11' }, code: { min: 1 }, display: { min: 1 } } } },
+              slices: { ICD10: ICD10Rule, ICD11: { parts: { system: fixed('http://hl7.org/fhir/sid/icd-11'), code: REQUIRED, display: REQUIRED } } },
             },
           },
         },
-        outcome: { max: 0 },
-        contributedToDeath: { max: 0 },
-        'onset[x]': { max: 0 },
-        note: { list: true, max: 0 },
+        outcome: ABSENT,
+        contributedToDeath: ABSENT,
+        'onset[x]': ABSENT,
+        note: ABSENT,
       },
     },
   },

@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { canonical, choice, id, many, one, oneOf, required, string, uri, url } from '../fields';
+import { canonical, choice, id, listedCode, many, one, required, string, uri, url } from '../fields';
 import { domainResource } from '../resource';
 import { CodeableConcept, Coding, ContactPoint, Reference } from './datatypes';
 
@@ -31,7 +31,7 @@ export const MessageHeaderSource: FhirSchema<MessageHeaderSource> = backbone("Me
 export type MessageHeaderResponse = R4.MessageHeaderResponse;
 export const MessageHeaderResponse: FhirSchema<MessageHeaderResponse> = backbone("MessageHeaderResponse", "If this is a reply to prior message.", () => ({
   identifier: required(one(id, "Id of original message.")),
-  code: required(one(oneOf("ok", "transient-error", "fatal-error"), "Code that identifies the type of response to the message - whether it was successful or not, and whether it should be resent or not.")),
+  code: required(one(listedCode("ok", "transient-error", "fatal-error"), "Code that identifies the type of response to the message - whether it was successful or not, and whether it should be resent or not.")),
   details: one(Reference, "Specific list of hints/warnings/errors. Refers to: OperationOutcome."),
 }));
 

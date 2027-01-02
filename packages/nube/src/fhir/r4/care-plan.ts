@@ -4,21 +4,21 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { boolean, canonical, choice, dateTime, many, one, oneOf, required, string, uri } from '../fields';
+import { boolean, canonical, choice, dateTime, listedCode, many, one, required, string, uri } from '../fields';
 import { domainResource } from '../resource';
 import { Annotation, CodeableConcept, Identifier, Period, Quantity, Reference, Timing } from './datatypes';
 
 /** In-line definition of activity. */
 export type CarePlanActivityDetail = R4.CarePlanActivityDetail;
 export const CarePlanActivityDetail: FhirSchema<CarePlanActivityDetail> = backbone("CarePlanActivityDetail", "In-line definition of activity.", () => ({
-  kind: one(oneOf("Appointment", "CommunicationRequest", "DeviceRequest", "MedicationRequest", "NutritionOrder", "Task", "ServiceRequest", "VisionPrescription"), "A description of the kind of resource the in-line definition of a care plan activity is representing."),
+  kind: one(listedCode("Appointment", "CommunicationRequest", "DeviceRequest", "MedicationRequest", "NutritionOrder", "Task", "ServiceRequest", "VisionPrescription"), "A description of the kind of resource the in-line definition of a care plan activity is representing."),
   instantiatesCanonical: many(canonical, "Instantiates FHIR protocol or definition. Refers to: PlanDefinition, ActivityDefinition, Questionnaire, Measure, OperationDefinition."),
   instantiatesUri: many(uri, "Instantiates external protocol or definition."),
   code: one(CodeableConcept, "Detail type of activity."),
   reasonCode: many(CodeableConcept, "Why activity should be done or why activity was prohibited."),
   reasonReference: many(Reference, "Why activity is needed. Refers to: Condition, Observation, DiagnosticReport, DocumentReference."),
   goal: many(Reference, "Goals this activity relates to. Refers to: Goal."),
-  status: required(one(oneOf("not-started", "scheduled", "in-progress", "on-hold", "completed", "cancelled", "stopped", "unknown", "entered-in-error"), "Identifies what progress is being made for the specific activity.")),
+  status: required(one(listedCode("not-started", "scheduled", "in-progress", "on-hold", "completed", "cancelled", "stopped", "unknown", "entered-in-error"), "Identifies what progress is being made for the specific activity.")),
   statusReason: one(CodeableConcept, "Reason for current status."),
   doNotPerform: one(boolean, "If true, activity is prohibiting action."),
   scheduled: choice({ Timing, Period, string }, "When activity is to occur."),
@@ -49,8 +49,8 @@ export const CarePlan: FhirSchema<CarePlan> = domainResource("CarePlan", "Descri
   basedOn: many(Reference, "Fulfills CarePlan. Refers to: CarePlan."),
   replaces: many(Reference, "CarePlan replaced by this CarePlan. Refers to: CarePlan."),
   partOf: many(Reference, "Part of referenced CarePlan. Refers to: CarePlan."),
-  status: required(one(oneOf("draft", "active", "on-hold", "revoked", "completed", "entered-in-error", "unknown"), "Indicates whether the plan is currently being acted upon, represents future intentions or is now a historical record.")),
-  intent: required(one(oneOf("proposal", "plan", "order", "option"), "Indicates the level of authority/intentionality associated with the care plan and where the care plan fits into the workflow chain.")),
+  status: required(one(listedCode("draft", "active", "on-hold", "revoked", "completed", "entered-in-error", "unknown"), "Indicates whether the plan is currently being acted upon, represents future intentions or is now a historical record.")),
+  intent: required(one(listedCode("proposal", "plan", "order", "option"), "Indicates the level of authority/intentionality associated with the care plan and where the care plan fits into the workflow chain.")),
   category: many(CodeableConcept, "Type of plan."),
   title: one(string, "Human-friendly name for the care plan."),
   description: one(string, "Summary of nature of plan."),

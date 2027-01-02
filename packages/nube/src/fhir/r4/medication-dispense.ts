@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { boolean, choice, dateTime, many, one, oneOf, required } from '../fields';
+import { boolean, choice, dateTime, listedCode, many, one, required } from '../fields';
 import { domainResource } from '../resource';
 import { Annotation, CodeableConcept, Dosage, Identifier, Quantity, Reference } from './datatypes';
 
@@ -29,7 +29,7 @@ export type MedicationDispense = R4.MedicationDispense;
 export const MedicationDispense: FhirSchema<MedicationDispense> = domainResource("MedicationDispense", "Indicates that a medication product is to be or has been dispensed for a named person/patient.", () => ({
   identifier: many(Identifier, "External identifier."),
   partOf: many(Reference, "Event that dispense is part of. Refers to: Procedure."),
-  status: required(one(oneOf("preparation", "in-progress", "cancelled", "on-hold", "completed", "entered-in-error", "stopped", "declined", "unknown"), "A code specifying the state of the set of dispense events.")),
+  status: required(one(listedCode("preparation", "in-progress", "cancelled", "on-hold", "completed", "entered-in-error", "stopped", "declined", "unknown"), "A code specifying the state of the set of dispense events.")),
   statusReason: choice({ CodeableConcept, Reference }, "Why a dispense was not performed. Refers to: DetectedIssue."),
   category: one(CodeableConcept, "Type of medication dispense."),
   medication: required(choice({ CodeableConcept, Reference }, "What medication was supplied. Refers to: Medication.")),

@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { boolean, choice, many, one, oneOf, positiveInt, required, string } from '../fields';
+import { boolean, choice, listedCode, many, one, positiveInt, required, string } from '../fields';
 import { domainResource } from '../resource';
 import { CodeableConcept, Identifier, Money, Period, Quantity, Reference } from './datatypes';
 
@@ -35,7 +35,7 @@ export const CoverageCostToBeneficiary: FhirSchema<CoverageCostToBeneficiary> = 
 export type Coverage = R4.Coverage;
 export const Coverage: FhirSchema<Coverage> = domainResource("Coverage", "Financial instrument which may be used to reimburse or pay for health care products and services.", () => ({
   identifier: many(Identifier, "Business Identifier for the coverage."),
-  status: required(one(oneOf("active", "cancelled", "draft", "entered-in-error"), "The status of the resource instance.")),
+  status: required(one(listedCode("active", "cancelled", "draft", "entered-in-error"), "The status of the resource instance.")),
   type: one(CodeableConcept, "Coverage category such as medical or accident."),
   policyHolder: one(Reference, "Owner of the policy. Refers to: Patient, RelatedPerson, Organization."),
   subscriber: one(Reference, "Subscriber to the policy. Refers to: Patient, RelatedPerson."),

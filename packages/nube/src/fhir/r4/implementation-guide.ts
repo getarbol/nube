@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { boolean, canonical, choice, code, dateTime, id, itself, many, markdown, one, oneOf, required, string, uri, url } from '../fields';
+import { boolean, canonical, choice, code, dateTime, id, itself, listedCode, many, markdown, one, required, string, uri, url } from '../fields';
 import { domainResource } from '../resource';
 import { CodeableConcept, ContactDetail, Reference, UsageContext } from './datatypes';
 
@@ -19,7 +19,7 @@ export const ImplementationGuideDependsOn: FhirSchema<ImplementationGuideDepends
 /** Profiles that apply globally. */
 export type ImplementationGuideGlobal = R4.ImplementationGuideGlobal;
 export const ImplementationGuideGlobal: FhirSchema<ImplementationGuideGlobal> = backbone("ImplementationGuideGlobal", "Profiles that apply globally.", () => ({
-  type: required(one(oneOf("Account", "ActivityDefinition", "AdverseEvent", "AllergyIntolerance", "Appointment", "AppointmentResponse", "AuditEvent", "Basic", "Binary", "BiologicallyDerivedProduct", "BodyStructure", "Bundle", "CapabilityStatement", "CarePlan", "CareTeam", "CatalogEntry", "ChargeItem", "ChargeItemDefinition", "Claim", "ClaimResponse", "ClinicalImpression", "CodeSystem", "Communication", "CommunicationRequest", "CompartmentDefinition", "Composition", "ConceptMap", "Condition", "Consent", "Contract", "Coverage", "CoverageEligibilityRequest", "CoverageEligibilityResponse", "DetectedIssue", "Device", "DeviceDefinition", "DeviceMetric", "DeviceRequest", "DeviceUseStatement", "DiagnosticReport", "DocumentManifest", "DocumentReference", "DomainResource", "EffectEvidenceSynthesis", "Encounter", "Endpoint", "EnrollmentRequest", "EnrollmentResponse", "EpisodeOfCare", "EventDefinition", "Evidence", "EvidenceVariable", "ExampleScenario", "ExplanationOfBenefit", "FamilyMemberHistory", "Flag", "Goal", "GraphDefinition", "Group", "GuidanceResponse", "HealthcareService", "ImagingStudy", "Immunization", "ImmunizationEvaluation", "ImmunizationRecommendation", "ImplementationGuide", "InsurancePlan", "Invoice", "Library", "Linkage", "List", "Location", "Measure", "MeasureReport", "Media", "Medication", "MedicationAdministration", "MedicationDispense", "MedicationKnowledge", "MedicationRequest", "MedicationStatement", "MedicinalProduct", "MedicinalProductAuthorization", "MedicinalProductContraindication", "MedicinalProductIndication", "MedicinalProductIngredient", "MedicinalProductInteraction", "MedicinalProductManufactured", "MedicinalProductPackaged", "MedicinalProductPharmaceutical", "MedicinalProductUndesirableEffect", "MessageDefinition", "MessageHeader", "MolecularSequence", "NamingSystem", "NutritionOrder", "Observation", "ObservationDefinition", "OperationDefinition", "OperationOutcome", "Organization", "OrganizationAffiliation", "Parameters", "Patient", "PaymentNotice", "PaymentReconciliation", "Person", "PlanDefinition", "Practitioner", "PractitionerRole", "Procedure", "Provenance", "Questionnaire", "QuestionnaireResponse", "RelatedPerson", "RequestGroup", "ResearchDefinition", "ResearchElementDefinition", "ResearchStudy", "ResearchSubject", "Resource", "RiskAssessment", "RiskEvidenceSynthesis", "Schedule", "SearchParameter", "ServiceRequest", "Slot", "Specimen", "SpecimenDefinition", "StructureDefinition", "StructureMap", "Subscription", "Substance", "SubstanceNucleicAcid", "SubstancePolymer", "SubstanceProtein", "SubstanceReferenceInformation", "SubstanceSourceMaterial", "SubstanceSpecification", "SupplyDelivery", "SupplyRequest", "Task", "TerminologyCapabilities", "TestReport", "TestScript", "ValueSet", "VerificationResult", "VisionPrescription"), "Type this profile applies to.")),
+  type: required(one(listedCode("Account", "ActivityDefinition", "AdverseEvent", "AllergyIntolerance", "Appointment", "AppointmentResponse", "AuditEvent", "Basic", "Binary", "BiologicallyDerivedProduct", "BodyStructure", "Bundle", "CapabilityStatement", "CarePlan", "CareTeam", "CatalogEntry", "ChargeItem", "ChargeItemDefinition", "Claim", "ClaimResponse", "ClinicalImpression", "CodeSystem", "Communication", "CommunicationRequest", "CompartmentDefinition", "Composition", "ConceptMap", "Condition", "Consent", "Contract", "Coverage", "CoverageEligibilityRequest", "CoverageEligibilityResponse", "DetectedIssue", "Device", "DeviceDefinition", "DeviceMetric", "DeviceRequest", "DeviceUseStatement", "DiagnosticReport", "DocumentManifest", "DocumentReference", "DomainResource", "EffectEvidenceSynthesis", "Encounter", "Endpoint", "EnrollmentRequest", "EnrollmentResponse", "EpisodeOfCare", "EventDefinition", "Evidence", "EvidenceVariable", "ExampleScenario", "ExplanationOfBenefit", "FamilyMemberHistory", "Flag", "Goal", "GraphDefinition", "Group", "GuidanceResponse", "HealthcareService", "ImagingStudy", "Immunization", "ImmunizationEvaluation", "ImmunizationRecommendation", "ImplementationGuide", "InsurancePlan", "Invoice", "Library", "Linkage", "List", "Location", "Measure", "MeasureReport", "Media", "Medication", "MedicationAdministration", "MedicationDispense", "MedicationKnowledge", "MedicationRequest", "MedicationStatement", "MedicinalProduct", "MedicinalProductAuthorization", "MedicinalProductContraindication", "MedicinalProductIndication", "MedicinalProductIngredient", "MedicinalProductInteraction", "MedicinalProductManufactured", "MedicinalProductPackaged", "MedicinalProductPharmaceutical", "MedicinalProductUndesirableEffect", "MessageDefinition", "MessageHeader", "MolecularSequence", "NamingSystem", "NutritionOrder", "Observation", "ObservationDefinition", "OperationDefinition", "OperationOutcome", "Organization", "OrganizationAffiliation", "Parameters", "Patient", "PaymentNotice", "PaymentReconciliation", "Person", "PlanDefinition", "Practitioner", "PractitionerRole", "Procedure", "Provenance", "Questionnaire", "QuestionnaireResponse", "RelatedPerson", "RequestGroup", "ResearchDefinition", "ResearchElementDefinition", "ResearchStudy", "ResearchSubject", "Resource", "RiskAssessment", "RiskEvidenceSynthesis", "Schedule", "SearchParameter", "ServiceRequest", "Slot", "Specimen", "SpecimenDefinition", "StructureDefinition", "StructureMap", "Subscription", "Substance", "SubstanceNucleicAcid", "SubstancePolymer", "SubstanceProtein", "SubstanceReferenceInformation", "SubstanceSourceMaterial", "SubstanceSpecification", "SupplyDelivery", "SupplyRequest", "Task", "TerminologyCapabilities", "TestReport", "TestScript", "ValueSet", "VerificationResult", "VisionPrescription"), "Type this profile applies to.")),
   profile: required(one(canonical, "Profile that all resources must conform to. Refers to: StructureDefinition.")),
 }));
 
@@ -34,7 +34,7 @@ export const ImplementationGuideDefinitionGrouping: FhirSchema<ImplementationGui
 export type ImplementationGuideDefinitionResource = R4.ImplementationGuideDefinitionResource;
 export const ImplementationGuideDefinitionResource: FhirSchema<ImplementationGuideDefinitionResource> = backbone("ImplementationGuideDefinitionResource", "Resource in the implementation guide.", () => ({
   reference: required(one(Reference, "Location of the resource.")),
-  fhirVersion: many(oneOf("0.01", "0.05", "0.06", "0.11", "0.0.80", "0.0.81", "0.0.82", "0.4.0", "0.5.0", "1.0.0", "1.0.1", "1.0.2", "1.1.0", "1.4.0", "1.6.0", "1.8.0", "3.0.0", "3.0.1", "3.3.0", "3.5.0", "4.0.0", "4.0.1"), "Versions this applies to (if different to IG)."),
+  fhirVersion: many(listedCode("0.01", "0.05", "0.06", "0.11", "0.0.80", "0.0.81", "0.0.82", "0.4.0", "0.5.0", "1.0.0", "1.0.1", "1.0.2", "1.1.0", "1.4.0", "1.6.0", "1.8.0", "3.0.0", "3.0.1", "3.3.0", "3.5.0", "4.0.0", "4.0.1"), "Versions this applies to (if different to IG)."),
   name: one(string, "Human Name for the resource."),
   description: one(string, "Reason why included in guide."),
   example: choice({ boolean, canonical }, "Is an example/What is this an example of? Refers to: StructureDefinition."),
@@ -46,14 +46,14 @@ export type ImplementationGuideDefinitionPage = R4.ImplementationGuideDefinition
 export const ImplementationGuideDefinitionPage: FhirSchema<ImplementationGuideDefinitionPage> = backbone("ImplementationGuideDefinitionPage", "Page/Section in the Guide.", () => ({
   name: required(choice({ url, Reference }, "Where to find that page. Refers to: Binary.")),
   title: required(one(string, "Short title shown for navigational assistance.")),
-  generation: required(one(oneOf("html", "markdown", "xml", "generated"), "A code that indicates how the page is generated.")),
+  generation: required(one(listedCode("html", "markdown", "xml", "generated"), "A code that indicates how the page is generated.")),
   page: many(itself("ImplementationGuideDefinitionPage"), "Nested Pages / Sections."),
 }));
 
 /** Defines how IG is built by tools. */
 export type ImplementationGuideDefinitionParameter = R4.ImplementationGuideDefinitionParameter;
 export const ImplementationGuideDefinitionParameter: FhirSchema<ImplementationGuideDefinitionParameter> = backbone("ImplementationGuideDefinitionParameter", "Defines how IG is built by tools.", () => ({
-  code: required(one(oneOf("apply", "path-resource", "path-pages", "path-tx-cache", "expansion-parameter", "rule-broken-links", "generate-xml", "generate-json", "generate-turtle", "html-template"), "apply | path-resource | path-pages | path-tx-cache | expansion-parameter | rule-broken-links | generate-xml | generate-json | generate-turtle | html-template.")),
+  code: required(one(listedCode("apply", "path-resource", "path-pages", "path-tx-cache", "expansion-parameter", "rule-broken-links", "generate-xml", "generate-json", "generate-turtle", "html-template"), "apply | path-resource | path-pages | path-tx-cache | expansion-parameter | rule-broken-links | generate-xml | generate-json | generate-turtle | html-template.")),
   value: required(one(string, "Value for named type.")),
 }));
 
@@ -108,7 +108,7 @@ export const ImplementationGuide: FhirSchema<ImplementationGuide> = domainResour
   version: one(string, "Business version of the implementation guide."),
   name: required(one(string, "Name for this implementation guide (computer friendly).")),
   title: one(string, "Name for this implementation guide (human friendly)."),
-  status: required(one(oneOf("draft", "active", "retired", "unknown"), "The status of this implementation guide.")),
+  status: required(one(listedCode("draft", "active", "retired", "unknown"), "The status of this implementation guide.")),
   experimental: one(boolean, "For testing purposes, not real usage."),
   date: one(dateTime, "Date last changed."),
   publisher: one(string, "Name of the publisher (organization or individual)."),
@@ -119,7 +119,7 @@ export const ImplementationGuide: FhirSchema<ImplementationGuide> = domainResour
   copyright: one(markdown, "Use and/or publishing restrictions."),
   packageId: required(one(id, "NPM Package name for IG.")),
   license: one(code, "SPDX license code for this IG (or not-open-source)."),
-  fhirVersion: required(many(oneOf("0.01", "0.05", "0.06", "0.11", "0.0.80", "0.0.81", "0.0.82", "0.4.0", "0.5.0", "1.0.0", "1.0.1", "1.0.2", "1.1.0", "1.4.0", "1.6.0", "1.8.0", "3.0.0", "3.0.1", "3.3.0", "3.5.0", "4.0.0", "4.0.1"), "FHIR Version(s) this Implementation Guide targets.")),
+  fhirVersion: required(many(listedCode("0.01", "0.05", "0.06", "0.11", "0.0.80", "0.0.81", "0.0.82", "0.4.0", "0.5.0", "1.0.0", "1.0.1", "1.0.2", "1.1.0", "1.4.0", "1.6.0", "1.8.0", "3.0.0", "3.0.1", "3.3.0", "3.5.0", "4.0.0", "4.0.1"), "FHIR Version(s) this Implementation Guide targets.")),
   dependsOn: many(ImplementationGuideDependsOn),
   global: many(ImplementationGuideGlobal),
   definition: one(ImplementationGuideDefinition),

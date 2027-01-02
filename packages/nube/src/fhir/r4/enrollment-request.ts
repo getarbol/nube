@@ -3,7 +3,7 @@
 import type * as R4 from 'fhir/r4';
 
 import type { FhirSchema } from '../fhir-object';
-import { dateTime, many, one, oneOf } from '../fields';
+import { dateTime, listedCode, many, one } from '../fields';
 import { domainResource } from '../resource';
 import { Identifier, Reference } from './datatypes';
 
@@ -11,7 +11,7 @@ import { Identifier, Reference } from './datatypes';
 export type EnrollmentRequest = R4.EnrollmentRequest;
 export const EnrollmentRequest: FhirSchema<EnrollmentRequest> = domainResource("EnrollmentRequest", "This resource provides the insurance enrollment details to the insurer regarding a specified coverage.", () => ({
   identifier: many(Identifier, "Business Identifier."),
-  status: one(oneOf("active", "cancelled", "draft", "entered-in-error"), "The status of the resource instance."),
+  status: one(listedCode("active", "cancelled", "draft", "entered-in-error"), "The status of the resource instance."),
   created: one(dateTime, "Creation date."),
   insurer: one(Reference, "Target. Refers to: Organization."),
   provider: one(Reference, "Responsible practitioner. Refers to: Practitioner, PractitionerRole, Organization."),

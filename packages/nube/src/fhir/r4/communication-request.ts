@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { boolean, choice, dateTime, many, one, oneOf, required, string } from '../fields';
+import { boolean, choice, dateTime, listedCode, many, one, required, string } from '../fields';
 import { domainResource } from '../resource';
 import { Annotation, Attachment, CodeableConcept, Identifier, Period, Reference } from './datatypes';
 
@@ -21,10 +21,10 @@ export const CommunicationRequest: FhirSchema<CommunicationRequest> = domainReso
   basedOn: many(Reference, "Fulfills plan or proposal."),
   replaces: many(Reference, "Request(s) replaced by this request. Refers to: CommunicationRequest."),
   groupIdentifier: one(Identifier, "Composite request this is part of."),
-  status: required(one(oneOf("draft", "active", "on-hold", "revoked", "completed", "entered-in-error", "unknown"), "The status of the proposal or order.")),
+  status: required(one(listedCode("draft", "active", "on-hold", "revoked", "completed", "entered-in-error", "unknown"), "The status of the proposal or order.")),
   statusReason: one(CodeableConcept, "Reason for current status."),
   category: many(CodeableConcept, "Message category."),
-  priority: one(oneOf("routine", "urgent", "asap", "stat"), "Characterizes how quickly the proposed act must be initiated."),
+  priority: one(listedCode("routine", "urgent", "asap", "stat"), "Characterizes how quickly the proposed act must be initiated."),
   doNotPerform: one(boolean, "True if request is prohibiting action."),
   medium: many(CodeableConcept, "A channel of communication."),
   subject: one(Reference, "Focus of message. Refers to: Patient, Group."),

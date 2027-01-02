@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { bound, dateTime, many, one, oneOf, required, string } from '../fields';
+import { bound, dateTime, listedCode, many, one, required, string } from '../fields';
 import { domainResource } from '../resource';
 import { CodeableConcept, Identifier, Reference } from './datatypes';
 
@@ -28,7 +28,7 @@ export const AdverseEventSuspectEntity: FhirSchema<AdverseEventSuspectEntity> = 
 export type AdverseEvent = R4.AdverseEvent;
 export const AdverseEvent: FhirSchema<AdverseEvent> = domainResource("AdverseEvent", "Actual or potential/avoided event causing unintended physical injury resulting from or contributed to by medical care, a research study or other healthcare setting factors that requires additional monitoring, treatment, or hospitalization, or that results in death.", () => ({
   identifier: one(Identifier, "Business identifier for the event."),
-  actuality: required(one(oneOf("actual", "potential"), "Whether the event actually happened, or just had the potential to. Note that this is independent of whether anyone was affected or harmed or how severely.")),
+  actuality: required(one(listedCode("actual", "potential"), "Whether the event actually happened, or just had the potential to. Note that this is independent of whether anyone was affected or harmed or how severely.")),
   category: many(CodeableConcept, "The overall type of event, intended for search and filtering purposes."),
   event: one(CodeableConcept, "Type of the event itself in relation to the subject."),
   subject: required(one(Reference, "Subject impacted by event. Refers to: Patient, Group, Practitioner, RelatedPerson.")),

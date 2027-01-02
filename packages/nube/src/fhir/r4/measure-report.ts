@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { bound, canonical, dateTime, integer, many, one, oneOf, required } from '../fields';
+import { bound, canonical, dateTime, integer, listedCode, many, one, required } from '../fields';
 import { domainResource } from '../resource';
 import { CodeableConcept, Identifier, Period, Quantity, Reference } from './datatypes';
 
@@ -60,8 +60,8 @@ export const MeasureReportGroup: FhirSchema<MeasureReportGroup> = backbone("Meas
 export type MeasureReport = R4.MeasureReport;
 export const MeasureReport: FhirSchema<MeasureReport> = domainResource("MeasureReport", "The MeasureReport resource contains the results of the calculation of a measure; and optionally a reference to the resources involved in that calculation.", () => ({
   identifier: many(Identifier, "Additional identifier for the MeasureReport."),
-  status: required(one(oneOf("complete", "pending", "error"), "The MeasureReport status.")),
-  type: required(one(oneOf("individual", "subject-list", "summary", "data-collection"), "The type of measure report.")),
+  status: required(one(listedCode("complete", "pending", "error"), "The MeasureReport status.")),
+  type: required(one(listedCode("individual", "subject-list", "summary", "data-collection"), "The type of measure report.")),
   measure: required(one(canonical, "What measure was calculated. Refers to: Measure.")),
   subject: one(Reference, "What individual(s) the report is for. Refers to: Patient, Practitioner, PractitionerRole, Location, Device, RelatedPerson, Group."),
   date: one(dateTime, "When the report was generated."),

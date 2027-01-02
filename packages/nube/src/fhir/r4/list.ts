@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { boolean, collection, dateTime, many, one, oneOf, required, string } from '../fields';
+import { boolean, collection, dateTime, listedCode, many, one, required, string } from '../fields';
 import { domainResource } from '../resource';
 import { Annotation, CodeableConcept, Identifier, Reference } from './datatypes';
 
@@ -21,8 +21,8 @@ export const ListEntry: FhirSchema<ListEntry> = backbone("ListEntry", "Entries i
 export type List = R4.List;
 export const List: FhirSchema<List> = domainResource("List", "A list is a curated collection of resources.", () => ({
   identifier: many(Identifier, "Business identifier."),
-  status: required(one(oneOf("current", "retired", "entered-in-error"), "Indicates the current state of this list.")),
-  mode: required(one(oneOf("working", "snapshot", "changes"), "How this list was prepared - whether it is a working list that is suitable for being maintained on an ongoing basis, or if it represents a snapshot of a list of items from another source, or whether it is a prepared list where items may be marked as added, modified or deleted.")),
+  status: required(one(listedCode("current", "retired", "entered-in-error"), "Indicates the current state of this list.")),
+  mode: required(one(listedCode("working", "snapshot", "changes"), "How this list was prepared - whether it is a working list that is suitable for being maintained on an ongoing basis, or if it represents a snapshot of a list of items from another source, or whether it is a prepared list where items may be marked as added, modified or deleted.")),
   title: one(string, "Descriptive name for the list."),
   code: one(CodeableConcept, "What the purpose of this list is."),
   subject: one(Reference, "If all resources have the same subject. Refers to: Patient, Group, Device, Location."),

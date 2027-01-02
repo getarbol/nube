@@ -3,7 +3,7 @@
 import type * as R4 from 'fhir/r4';
 
 import type { FhirSchema } from '../fhir-object';
-import { choice, dateTime, many, one, oneOf, required } from '../fields';
+import { choice, dateTime, listedCode, many, one, required } from '../fields';
 import { domainResource } from '../resource';
 import { Annotation, CodeableConcept, Dosage, Identifier, Period, Reference } from './datatypes';
 
@@ -13,7 +13,7 @@ export const MedicationStatement: FhirSchema<MedicationStatement> = domainResour
   identifier: many(Identifier, "External identifier."),
   basedOn: many(Reference, "Fulfils plan, proposal or order. Refers to: MedicationRequest, CarePlan, ServiceRequest."),
   partOf: many(Reference, "Part of referenced event. Refers to: MedicationAdministration, MedicationDispense, MedicationStatement, Procedure, Observation."),
-  status: required(one(oneOf("active", "completed", "entered-in-error", "intended", "stopped", "on-hold", "unknown", "not-taken"), "A code representing the patient or other source's judgment about the state of the medication used that this statement is about.")),
+  status: required(one(listedCode("active", "completed", "entered-in-error", "intended", "stopped", "on-hold", "unknown", "not-taken"), "A code representing the patient or other source's judgment about the state of the medication used that this statement is about.")),
   statusReason: many(CodeableConcept, "Reason for current status."),
   category: one(CodeableConcept, "Type of medication usage."),
   medication: required(choice({ CodeableConcept, Reference }, "What medication was taken. Refers to: Medication.")),

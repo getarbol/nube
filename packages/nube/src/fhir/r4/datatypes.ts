@@ -5,7 +5,7 @@ import type * as R4 from 'fhir/r4';
 import { assigner } from '../assigner';
 import { backbone, element } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { base64Binary, boolean, canonical, choice, code, date, dateTime, decimal, id, instant, integer, many, markdown, oid, one, oneOf, positiveInt, required, string, time, unsignedInt, uri, url, uuid, xhtml } from '../fields';
+import { base64Binary, boolean, canonical, choice, code, date, dateTime, decimal, id, instant, integer, listedCode, many, markdown, oid, one, positiveInt, required, string, time, unsignedInt, uri, url, uuid, xhtml } from '../fields';
 
 /** A time period defined by a start and end date and optionally time. */
 export type Period = R4.Period;
@@ -17,8 +17,8 @@ export const Period: FhirSchema<Period> = element("Period", "A time period defin
 /** An address expressed using postal conventions (as opposed to GPS or other location definition formats). */
 export type Address = R4.Address;
 export const Address: FhirSchema<Address> = element("Address", "An address expressed using postal conventions (as opposed to GPS or other location definition formats).", () => ({
-  use: one(oneOf("home", "work", "temp", "old", "billing"), "The purpose of this address."),
-  type: one(oneOf("postal", "physical", "both"), "Distinguishes between physical addresses (those you can visit) and mailing addresses (e.g. PO Boxes and care-of addresses)."),
+  use: one(listedCode("home", "work", "temp", "old", "billing"), "The purpose of this address."),
+  type: one(listedCode("postal", "physical", "both"), "Distinguishes between physical addresses (those you can visit) and mailing addresses (e.g. PO Boxes and care-of addresses)."),
   text: one(string, "Text representation of the address."),
   line: many(string, "Street name, number, direction & P.O. Box etc."),
   city: one(string, "Name of city, town etc."),
@@ -49,7 +49,7 @@ export const CodeableConcept: FhirSchema<CodeableConcept> = element("CodeableCon
 /** An identifier - identifies some entity uniquely and unambiguously. */
 export type Identifier = R4.Identifier;
 export const Identifier: FhirSchema<Identifier> = element("Identifier", "An identifier - identifies some entity uniquely and unambiguously.", () => ({
-  use: one(oneOf("usual", "official", "temp", "secondary", "old"), "The purpose of this identifier."),
+  use: one(listedCode("usual", "official", "temp", "secondary", "old"), "The purpose of this identifier."),
   type: one(CodeableConcept, "Description of identifier."),
   system: one(uri, "The namespace for the identifier value."),
   value: one(string, "The value that is unique."),
@@ -90,9 +90,9 @@ export const Attachment: FhirSchema<Attachment> = element("Attachment", "For ref
 /** Details for all kinds of technology mediated contact points for a person or organization, including telephone, email, etc. */
 export type ContactPoint = R4.ContactPoint;
 export const ContactPoint: FhirSchema<ContactPoint> = element("ContactPoint", "Details for all kinds of technology mediated contact points for a person or organization, including telephone, email, etc.", () => ({
-  system: one(oneOf("phone", "fax", "email", "pager", "url", "sms", "other"), "Telecommunications form for contact point - what communications system is required to make use of the contact."),
+  system: one(listedCode("phone", "fax", "email", "pager", "url", "sms", "other"), "Telecommunications form for contact point - what communications system is required to make use of the contact."),
   value: one(string, "The actual contact point details."),
-  use: one(oneOf("home", "work", "temp", "old", "mobile"), "Identifies the purpose for the contact point."),
+  use: one(listedCode("home", "work", "temp", "old", "mobile"), "Identifies the purpose for the contact point."),
   rank: one(positiveInt, "Specify preferred order of use (1 = highest)."),
   period: one(Period, "Time period when the contact point was/is in use."),
 }));
@@ -107,7 +107,7 @@ export const ContactDetail: FhirSchema<ContactDetail> = element("ContactDetail",
 /** A contributor to the content of a knowledge asset, including authors, editors, reviewers, and endorsers. */
 export type Contributor = R4.Contributor;
 export const Contributor: FhirSchema<Contributor> = element("Contributor", "A contributor to the content of a knowledge asset, including authors, editors, reviewers, and endorsers.", () => ({
-  type: required(one(oneOf("author", "editor", "reviewer", "endorser"), "The type of contributor.")),
+  type: required(one(listedCode("author", "editor", "reviewer", "endorser"), "The type of contributor.")),
   name: required(one(string, "Who contributed the content.")),
   contact: many(ContactDetail, "Contact details of the contributor."),
 }));
@@ -116,7 +116,7 @@ export const Contributor: FhirSchema<Contributor> = element("Contributor", "A co
 export type Quantity = R4.Quantity;
 export const Quantity: FhirSchema<Quantity> = element("Quantity", "A measured amount (or an amount that can potentially be measured).", () => ({
   value: one(decimal, "Numerical value (with implicit precision)."),
-  comparator: one(oneOf("<", "<=", ">=", ">"), "How the value should be understood and represented - whether the actual value is greater or less than the stated value due to measurement issues; e.g. if the comparator is \"<\" , then the real value is < stated value."),
+  comparator: one(listedCode("<", "<=", ">=", ">"), "How the value should be understood and represented - whether the actual value is greater or less than the stated value due to measurement issues; e.g. if the comparator is \"<\" , then the real value is < stated value."),
   unit: one(string, "Unit representation."),
   system: one(uri, "System that defines coded unit form."),
   code: one(code, "Coded form of the unit."),
@@ -143,13 +143,13 @@ export const DataRequirementDateFilter: FhirSchema<DataRequirementDateFilter> = 
 export type DataRequirementSort = R4.DataRequirementSort;
 export const DataRequirementSort: FhirSchema<DataRequirementSort> = element("DataRequirementSort", "Order of the results.", () => ({
   path: required(one(string, "The name of the attribute to perform the sort.")),
-  direction: required(one(oneOf("ascending", "descending"), "The direction of the sort, ascending or descending.")),
+  direction: required(one(listedCode("ascending", "descending"), "The direction of the sort, ascending or descending.")),
 }));
 
 /** Describes a required data item for evaluation in terms of the type of data, and optional code or date-based filters of the data. */
 export type DataRequirement = R4.DataRequirement;
 export const DataRequirement: FhirSchema<DataRequirement> = element("DataRequirement", "Describes a required data item for evaluation in terms of the type of data, and optional code or date-based filters of the data.", () => ({
-  type: required(one(oneOf("Address", "Age", "Annotation", "Attachment", "BackboneElement", "CodeableConcept", "Coding", "ContactDetail", "ContactPoint", "Contributor", "Count", "DataRequirement", "Distance", "Dosage", "Duration", "Element", "ElementDefinition", "Expression", "Extension", "HumanName", "Identifier", "MarketingStatus", "Meta", "Money", "MoneyQuantity", "Narrative", "ParameterDefinition", "Period", "Population", "ProdCharacteristic", "ProductShelfLife", "Quantity", "Range", "Ratio", "Reference", "RelatedArtifact", "SampledData", "Signature", "SimpleQuantity", "SubstanceAmount", "Timing", "TriggerDefinition", "UsageContext", "base64Binary", "boolean", "canonical", "code", "date", "dateTime", "decimal", "id", "instant", "integer", "markdown", "oid", "positiveInt", "string", "time", "unsignedInt", "uri", "url", "uuid", "xhtml", "Account", "ActivityDefinition", "AdverseEvent", "AllergyIntolerance", "Appointment", "AppointmentResponse", "AuditEvent", "Basic", "Binary", "BiologicallyDerivedProduct", "BodyStructure", "Bundle", "CapabilityStatement", "CarePlan", "CareTeam", "CatalogEntry", "ChargeItem", "ChargeItemDefinition", "Claim", "ClaimResponse", "ClinicalImpression", "CodeSystem", "Communication", "CommunicationRequest", "CompartmentDefinition", "Composition", "ConceptMap", "Condition", "Consent", "Contract", "Coverage", "CoverageEligibilityRequest", "CoverageEligibilityResponse", "DetectedIssue", "Device", "DeviceDefinition", "DeviceMetric", "DeviceRequest", "DeviceUseStatement", "DiagnosticReport", "DocumentManifest", "DocumentReference", "DomainResource", "EffectEvidenceSynthesis", "Encounter", "Endpoint", "EnrollmentRequest", "EnrollmentResponse", "EpisodeOfCare", "EventDefinition", "Evidence", "EvidenceVariable", "ExampleScenario", "ExplanationOfBenefit", "FamilyMemberHistory", "Flag", "Goal", "GraphDefinition", "Group", "GuidanceResponse", "HealthcareService", "ImagingStudy", "Immunization", "ImmunizationEvaluation", "ImmunizationRecommendation", "ImplementationGuide", "InsurancePlan", "Invoice", "Library", "Linkage", "List", "Location", "Measure", "MeasureReport", "Media", "Medication", "MedicationAdministration", "MedicationDispense", "MedicationKnowledge", "MedicationRequest", "MedicationStatement", "MedicinalProduct", "MedicinalProductAuthorization", "MedicinalProductContraindication", "MedicinalProductIndication", "MedicinalProductIngredient", "MedicinalProductInteraction", "MedicinalProductManufactured", "MedicinalProductPackaged", "MedicinalProductPharmaceutical", "MedicinalProductUndesirableEffect", "MessageDefinition", "MessageHeader", "MolecularSequence", "NamingSystem", "NutritionOrder", "Observation", "ObservationDefinition", "OperationDefinition", "OperationOutcome", "Organization", "OrganizationAffiliation", "Parameters", "Patient", "PaymentNotice", "PaymentReconciliation", "Person", "PlanDefinition", "Practitioner", "PractitionerRole", "Procedure", "Provenance", "Questionnaire", "QuestionnaireResponse", "RelatedPerson", "RequestGroup", "ResearchDefinition", "ResearchElementDefinition", "ResearchStudy", "ResearchSubject", "Resource", "RiskAssessment", "RiskEvidenceSynthesis", "Schedule", "SearchParameter", "ServiceRequest", "Slot", "Specimen", "SpecimenDefinition", "StructureDefinition", "StructureMap", "Subscription", "Substance", "SubstanceNucleicAcid", "SubstancePolymer", "SubstanceProtein", "SubstanceReferenceInformation", "SubstanceSourceMaterial", "SubstanceSpecification", "SupplyDelivery", "SupplyRequest", "Task", "TerminologyCapabilities", "TestReport", "TestScript", "ValueSet", "VerificationResult", "VisionPrescription", "Type", "Any"), "The type of the required data.")),
+  type: required(one(listedCode("Address", "Age", "Annotation", "Attachment", "BackboneElement", "CodeableConcept", "Coding", "ContactDetail", "ContactPoint", "Contributor", "Count", "DataRequirement", "Distance", "Dosage", "Duration", "Element", "ElementDefinition", "Expression", "Extension", "HumanName", "Identifier", "MarketingStatus", "Meta", "Money", "MoneyQuantity", "Narrative", "ParameterDefinition", "Period", "Population", "ProdCharacteristic", "ProductShelfLife", "Quantity", "Range", "Ratio", "Reference", "RelatedArtifact", "SampledData", "Signature", "SimpleQuantity", "SubstanceAmount", "Timing", "TriggerDefinition", "UsageContext", "base64Binary", "boolean", "canonical", "code", "date", "dateTime", "decimal", "id", "instant", "integer", "markdown", "oid", "positiveInt", "string", "time", "unsignedInt", "uri", "url", "uuid", "xhtml", "Account", "ActivityDefinition", "AdverseEvent", "AllergyIntolerance", "Appointment", "AppointmentResponse", "AuditEvent", "Basic", "Binary", "BiologicallyDerivedProduct", "BodyStructure", "Bundle", "CapabilityStatement", "CarePlan", "CareTeam", "CatalogEntry", "ChargeItem", "ChargeItemDefinition", "Claim", "ClaimResponse", "ClinicalImpression", "CodeSystem", "Communication", "CommunicationRequest", "CompartmentDefinition", "Composition", "ConceptMap", "Condition", "Consent", "Contract", "Coverage", "CoverageEligibilityRequest", "CoverageEligibilityResponse", "DetectedIssue", "Device", "DeviceDefinition", "DeviceMetric", "DeviceRequest", "DeviceUseStatement", "DiagnosticReport", "DocumentManifest", "DocumentReference", "DomainResource", "EffectEvidenceSynthesis", "Encounter", "Endpoint", "EnrollmentRequest", "EnrollmentResponse", "EpisodeOfCare", "EventDefinition", "Evidence", "EvidenceVariable", "ExampleScenario", "ExplanationOfBenefit", "FamilyMemberHistory", "Flag", "Goal", "GraphDefinition", "Group", "GuidanceResponse", "HealthcareService", "ImagingStudy", "Immunization", "ImmunizationEvaluation", "ImmunizationRecommendation", "ImplementationGuide", "InsurancePlan", "Invoice", "Library", "Linkage", "List", "Location", "Measure", "MeasureReport", "Media", "Medication", "MedicationAdministration", "MedicationDispense", "MedicationKnowledge", "MedicationRequest", "MedicationStatement", "MedicinalProduct", "MedicinalProductAuthorization", "MedicinalProductContraindication", "MedicinalProductIndication", "MedicinalProductIngredient", "MedicinalProductInteraction", "MedicinalProductManufactured", "MedicinalProductPackaged", "MedicinalProductPharmaceutical", "MedicinalProductUndesirableEffect", "MessageDefinition", "MessageHeader", "MolecularSequence", "NamingSystem", "NutritionOrder", "Observation", "ObservationDefinition", "OperationDefinition", "OperationOutcome", "Organization", "OrganizationAffiliation", "Parameters", "Patient", "PaymentNotice", "PaymentReconciliation", "Person", "PlanDefinition", "Practitioner", "PractitionerRole", "Procedure", "Provenance", "Questionnaire", "QuestionnaireResponse", "RelatedPerson", "RequestGroup", "ResearchDefinition", "ResearchElementDefinition", "ResearchStudy", "ResearchSubject", "Resource", "RiskAssessment", "RiskEvidenceSynthesis", "Schedule", "SearchParameter", "ServiceRequest", "Slot", "Specimen", "SpecimenDefinition", "StructureDefinition", "StructureMap", "Subscription", "Substance", "SubstanceNucleicAcid", "SubstancePolymer", "SubstanceProtein", "SubstanceReferenceInformation", "SubstanceSourceMaterial", "SubstanceSpecification", "SupplyDelivery", "SupplyRequest", "Task", "TerminologyCapabilities", "TestReport", "TestScript", "ValueSet", "VerificationResult", "VisionPrescription", "Type", "Any"), "The type of the required data.")),
   profile: many(canonical, "The profile of the required data. Refers to: StructureDefinition."),
   subject: choice({ CodeableConcept, Reference }, "E.g. Patient, Practitioner, RelatedPerson, Organization, Location, Device. Refers to: Group."),
   mustSupport: many(string, "Indicates specific structure elements that are referenced by the knowledge module."),
@@ -174,15 +174,15 @@ export const TimingRepeat: FhirSchema<TimingRepeat> = element("TimingRepeat", "W
   countMax: one(positiveInt, "Maximum number of times to repeat."),
   duration: one(decimal, "How long when it happens."),
   durationMax: one(decimal, "How long when it happens (Max)."),
-  durationUnit: one(oneOf("s", "min", "h", "d", "wk", "mo", "a"), "The units of time for the duration, in UCUM units."),
+  durationUnit: one(listedCode("s", "min", "h", "d", "wk", "mo", "a"), "The units of time for the duration, in UCUM units."),
   frequency: one(positiveInt, "Event occurs frequency times per period."),
   frequencyMax: one(positiveInt, "Event occurs up to frequencyMax times per period."),
   period: one(decimal, "Event occurs frequency times per period."),
   periodMax: one(decimal, "Upper limit of period (3-4 hours)."),
-  periodUnit: one(oneOf("s", "min", "h", "d", "wk", "mo", "a"), "The units of time for the period in UCUM units."),
-  dayOfWeek: many(oneOf("mon", "tue", "wed", "thu", "fri", "sat", "sun"), "If one or more days of week is provided, then the action happens only on the specified day(s)."),
+  periodUnit: one(listedCode("s", "min", "h", "d", "wk", "mo", "a"), "The units of time for the period in UCUM units."),
+  dayOfWeek: many(listedCode("mon", "tue", "wed", "thu", "fri", "sat", "sun"), "If one or more days of week is provided, then the action happens only on the specified day(s)."),
   timeOfDay: many(time, "Time of day for action."),
-  when: many(oneOf("MORN", "MORN.early", "MORN.late", "NOON", "AFT", "AFT.early", "AFT.late", "EVE", "EVE.early", "EVE.late", "NIGHT", "PHS", "HS", "WAKE", "C", "CM", "CD", "CV", "AC", "ACM", "ACD", "ACV", "PC", "PCM", "PCD", "PCV"), "Code for time period of occurrence."),
+  when: many(listedCode("MORN", "MORN.early", "MORN.late", "NOON", "AFT", "AFT.early", "AFT.late", "EVE", "EVE.early", "EVE.late", "NIGHT", "PHS", "HS", "WAKE", "C", "CM", "CD", "CV", "AC", "ACM", "ACD", "ACV", "PC", "PCM", "PCD", "PCV"), "Code for time period of occurrence."),
   offset: one(unsignedInt, "Minutes from event (before or after)."),
 }));
 
@@ -230,7 +230,7 @@ export const Dosage: FhirSchema<Dosage> = backbone("Dosage", "Indicates how the 
 /** A human's name with the ability to identify parts and usage. */
 export type HumanName = R4.HumanName;
 export const HumanName: FhirSchema<HumanName> = element("HumanName", "A human's name with the ability to identify parts and usage.", () => ({
-  use: one(oneOf("usual", "official", "temp", "nickname", "anonymous", "old", "maiden"), "Identifies the purpose for this name."),
+  use: one(listedCode("usual", "official", "temp", "nickname", "anonymous", "old", "maiden"), "Identifies the purpose for this name."),
   text: one(string, "Text representation of the full name."),
   family: one(string, "Family name (often called 'Surname')."),
   given: many(string, "Given names (not always 'first')."),
@@ -284,18 +284,18 @@ export const Expression: FhirSchema<Expression> = element("Expression", "A expre
 export type ParameterDefinition = R4.ParameterDefinition;
 export const ParameterDefinition: FhirSchema<ParameterDefinition> = element("ParameterDefinition", "The parameters to the module.", () => ({
   name: one(code, "Name used to access the parameter value."),
-  use: required(one(oneOf("in", "out"), "Whether the parameter is input or output for the module.")),
+  use: required(one(listedCode("in", "out"), "Whether the parameter is input or output for the module.")),
   min: one(integer, "Minimum cardinality."),
   max: one(string, "Maximum cardinality (a number of *)."),
   documentation: one(string, "A brief description of the parameter."),
-  type: required(one(oneOf("Address", "Age", "Annotation", "Attachment", "BackboneElement", "CodeableConcept", "Coding", "ContactDetail", "ContactPoint", "Contributor", "Count", "DataRequirement", "Distance", "Dosage", "Duration", "Element", "ElementDefinition", "Expression", "Extension", "HumanName", "Identifier", "MarketingStatus", "Meta", "Money", "MoneyQuantity", "Narrative", "ParameterDefinition", "Period", "Population", "ProdCharacteristic", "ProductShelfLife", "Quantity", "Range", "Ratio", "Reference", "RelatedArtifact", "SampledData", "Signature", "SimpleQuantity", "SubstanceAmount", "Timing", "TriggerDefinition", "UsageContext", "base64Binary", "boolean", "canonical", "code", "date", "dateTime", "decimal", "id", "instant", "integer", "markdown", "oid", "positiveInt", "string", "time", "unsignedInt", "uri", "url", "uuid", "xhtml", "Account", "ActivityDefinition", "AdverseEvent", "AllergyIntolerance", "Appointment", "AppointmentResponse", "AuditEvent", "Basic", "Binary", "BiologicallyDerivedProduct", "BodyStructure", "Bundle", "CapabilityStatement", "CarePlan", "CareTeam", "CatalogEntry", "ChargeItem", "ChargeItemDefinition", "Claim", "ClaimResponse", "ClinicalImpression", "CodeSystem", "Communication", "CommunicationRequest", "CompartmentDefinition", "Composition", "ConceptMap", "Condition", "Consent", "Contract", "Coverage", "CoverageEligibilityRequest", "CoverageEligibilityResponse", "DetectedIssue", "Device", "DeviceDefinition", "DeviceMetric", "DeviceRequest", "DeviceUseStatement", "DiagnosticReport", "DocumentManifest", "DocumentReference", "DomainResource", "EffectEvidenceSynthesis", "Encounter", "Endpoint", "EnrollmentRequest", "EnrollmentResponse", "EpisodeOfCare", "EventDefinition", "Evidence", "EvidenceVariable", "ExampleScenario", "ExplanationOfBenefit", "FamilyMemberHistory", "Flag", "Goal", "GraphDefinition", "Group", "GuidanceResponse", "HealthcareService", "ImagingStudy", "Immunization", "ImmunizationEvaluation", "ImmunizationRecommendation", "ImplementationGuide", "InsurancePlan", "Invoice", "Library", "Linkage", "List", "Location", "Measure", "MeasureReport", "Media", "Medication", "MedicationAdministration", "MedicationDispense", "MedicationKnowledge", "MedicationRequest", "MedicationStatement", "MedicinalProduct", "MedicinalProductAuthorization", "MedicinalProductContraindication", "MedicinalProductIndication", "MedicinalProductIngredient", "MedicinalProductInteraction", "MedicinalProductManufactured", "MedicinalProductPackaged", "MedicinalProductPharmaceutical", "MedicinalProductUndesirableEffect", "MessageDefinition", "MessageHeader", "MolecularSequence", "NamingSystem", "NutritionOrder", "Observation", "ObservationDefinition", "OperationDefinition", "OperationOutcome", "Organization", "OrganizationAffiliation", "Parameters", "Patient", "PaymentNotice", "PaymentReconciliation", "Person", "PlanDefinition", "Practitioner", "PractitionerRole", "Procedure", "Provenance", "Questionnaire", "QuestionnaireResponse", "RelatedPerson", "RequestGroup", "ResearchDefinition", "ResearchElementDefinition", "ResearchStudy", "ResearchSubject", "Resource", "RiskAssessment", "RiskEvidenceSynthesis", "Schedule", "SearchParameter", "ServiceRequest", "Slot", "Specimen", "SpecimenDefinition", "StructureDefinition", "StructureMap", "Subscription", "Substance", "SubstanceNucleicAcid", "SubstancePolymer", "SubstanceProtein", "SubstanceReferenceInformation", "SubstanceSourceMaterial", "SubstanceSpecification", "SupplyDelivery", "SupplyRequest", "Task", "TerminologyCapabilities", "TestReport", "TestScript", "ValueSet", "VerificationResult", "VisionPrescription", "Type", "Any"), "What type of value.")),
+  type: required(one(listedCode("Address", "Age", "Annotation", "Attachment", "BackboneElement", "CodeableConcept", "Coding", "ContactDetail", "ContactPoint", "Contributor", "Count", "DataRequirement", "Distance", "Dosage", "Duration", "Element", "ElementDefinition", "Expression", "Extension", "HumanName", "Identifier", "MarketingStatus", "Meta", "Money", "MoneyQuantity", "Narrative", "ParameterDefinition", "Period", "Population", "ProdCharacteristic", "ProductShelfLife", "Quantity", "Range", "Ratio", "Reference", "RelatedArtifact", "SampledData", "Signature", "SimpleQuantity", "SubstanceAmount", "Timing", "TriggerDefinition", "UsageContext", "base64Binary", "boolean", "canonical", "code", "date", "dateTime", "decimal", "id", "instant", "integer", "markdown", "oid", "positiveInt", "string", "time", "unsignedInt", "uri", "url", "uuid", "xhtml", "Account", "ActivityDefinition", "AdverseEvent", "AllergyIntolerance", "Appointment", "AppointmentResponse", "AuditEvent", "Basic", "Binary", "BiologicallyDerivedProduct", "BodyStructure", "Bundle", "CapabilityStatement", "CarePlan", "CareTeam", "CatalogEntry", "ChargeItem", "ChargeItemDefinition", "Claim", "ClaimResponse", "ClinicalImpression", "CodeSystem", "Communication", "CommunicationRequest", "CompartmentDefinition", "Composition", "ConceptMap", "Condition", "Consent", "Contract", "Coverage", "CoverageEligibilityRequest", "CoverageEligibilityResponse", "DetectedIssue", "Device", "DeviceDefinition", "DeviceMetric", "DeviceRequest", "DeviceUseStatement", "DiagnosticReport", "DocumentManifest", "DocumentReference", "DomainResource", "EffectEvidenceSynthesis", "Encounter", "Endpoint", "EnrollmentRequest", "EnrollmentResponse", "EpisodeOfCare", "EventDefinition", "Evidence", "EvidenceVariable", "ExampleScenario", "ExplanationOfBenefit", "FamilyMemberHistory", "Flag", "Goal", "GraphDefinition", "Group", "GuidanceResponse", "HealthcareService", "ImagingStudy", "Immunization", "ImmunizationEvaluation", "ImmunizationRecommendation", "ImplementationGuide", "InsurancePlan", "Invoice", "Library", "Linkage", "List", "Location", "Measure", "MeasureReport", "Media", "Medication", "MedicationAdministration", "MedicationDispense", "MedicationKnowledge", "MedicationRequest", "MedicationStatement", "MedicinalProduct", "MedicinalProductAuthorization", "MedicinalProductContraindication", "MedicinalProductIndication", "MedicinalProductIngredient", "MedicinalProductInteraction", "MedicinalProductManufactured", "MedicinalProductPackaged", "MedicinalProductPharmaceutical", "MedicinalProductUndesirableEffect", "MessageDefinition", "MessageHeader", "MolecularSequence", "NamingSystem", "NutritionOrder", "Observation", "ObservationDefinition", "OperationDefinition", "OperationOutcome", "Organization", "OrganizationAffiliation", "Parameters", "Patient", "PaymentNotice", "PaymentReconciliation", "Person", "PlanDefinition", "Practitioner", "PractitionerRole", "Procedure", "Provenance", "Questionnaire", "QuestionnaireResponse", "RelatedPerson", "RequestGroup", "ResearchDefinition", "ResearchElementDefinition", "ResearchStudy", "ResearchSubject", "Resource", "RiskAssessment", "RiskEvidenceSynthesis", "Schedule", "SearchParameter", "ServiceRequest", "Slot", "Specimen", "SpecimenDefinition", "StructureDefinition", "StructureMap", "Subscription", "Substance", "SubstanceNucleicAcid", "SubstancePolymer", "SubstanceProtein", "SubstanceReferenceInformation", "SubstanceSourceMaterial", "SubstanceSpecification", "SupplyDelivery", "SupplyRequest", "Task", "TerminologyCapabilities", "TestReport", "TestScript", "ValueSet", "VerificationResult", "VisionPrescription", "Type", "Any"), "What type of value.")),
   profile: one(canonical, "What profile the value is expected to be. Refers to: StructureDefinition."),
 }));
 
 /** Related artifacts such as additional documentation, justification, or bibliographic references. */
 export type RelatedArtifact = R4.RelatedArtifact;
 export const RelatedArtifact: FhirSchema<RelatedArtifact> = element("RelatedArtifact", "Related artifacts such as additional documentation, justification, or bibliographic references.", () => ({
-  type: required(one(oneOf("documentation", "justification", "citation", "predecessor", "successor", "derived-from", "depends-on", "composed-of"), "The type of relationship to the related artifact.")),
+  type: required(one(listedCode("documentation", "justification", "citation", "predecessor", "successor", "derived-from", "depends-on", "composed-of"), "The type of relationship to the related artifact.")),
   label: one(string, "Short label."),
   display: one(string, "Brief description of the related artifact."),
   citation: one(markdown, "Bibliographic citation for the artifact."),
@@ -307,7 +307,7 @@ export const RelatedArtifact: FhirSchema<RelatedArtifact> = element("RelatedArti
 /** A description of a triggering event. */
 export type TriggerDefinition = R4.TriggerDefinition;
 export const TriggerDefinition: FhirSchema<TriggerDefinition> = element("TriggerDefinition", "A description of a triggering event.", () => ({
-  type: required(one(oneOf("named-event", "periodic", "data-changed", "data-added", "data-modified", "data-removed", "data-accessed", "data-access-ended"), "The type of triggering event.")),
+  type: required(one(listedCode("named-event", "periodic", "data-changed", "data-added", "data-modified", "data-removed", "data-accessed", "data-access-ended"), "The type of triggering event.")),
   name: one(string, "Name or URI that identifies the event."),
   timing: choice({ Timing, Reference, date, dateTime }, "Timing of the event. Refers to: Schedule."),
   data: many(DataRequirement, "Triggering data of the event (multiple = 'and')."),
@@ -335,7 +335,7 @@ export const Meta: FhirSchema<Meta> = element("Meta", "The metadata about a reso
 /** Element values that are used to distinguish the slices. */
 export type ElementDefinitionSlicingDiscriminator = R4.ElementDefinitionSlicingDiscriminator;
 export const ElementDefinitionSlicingDiscriminator: FhirSchema<ElementDefinitionSlicingDiscriminator> = element("ElementDefinitionSlicingDiscriminator", "Element values that are used to distinguish the slices.", () => ({
-  type: required(one(oneOf("value", "exists", "pattern", "type", "profile"), "How the element value is interpreted when discrimination is evaluated.")),
+  type: required(one(listedCode("value", "exists", "pattern", "type", "profile"), "How the element value is interpreted when discrimination is evaluated.")),
   path: required(one(string, "Path to element value.")),
 }));
 
@@ -345,7 +345,7 @@ export const ElementDefinitionSlicing: FhirSchema<ElementDefinitionSlicing> = el
   discriminator: many(ElementDefinitionSlicingDiscriminator),
   description: one(string, "Text description of how slicing works (or not)."),
   ordered: one(boolean, "If elements must be in same order as slices."),
-  rules: required(one(oneOf("closed", "open", "openAtEnd"), "Whether additional slices are allowed or not.")),
+  rules: required(one(listedCode("closed", "open", "openAtEnd"), "Whether additional slices are allowed or not.")),
 }));
 
 /** Base definition information for tools. */
@@ -362,8 +362,8 @@ export const ElementDefinitionType: FhirSchema<ElementDefinitionType> = element(
   code: required(one(uri, "Data type or Resource (reference to definition).")),
   profile: many(canonical, "Profiles (StructureDefinition or IG) - one must apply. Refers to: StructureDefinition, ImplementationGuide."),
   targetProfile: many(canonical, "Profile (StructureDefinition or IG) on the Reference/canonical target - one must apply. Refers to: StructureDefinition, ImplementationGuide."),
-  aggregation: many(oneOf("contained", "referenced", "bundled"), "If the type is a reference to another resource, how the resource is or can be aggregated - is it a contained resource, or a reference, and if the context is a bundle, is it included in the bundle."),
-  versioning: one(oneOf("either", "independent", "specific"), "Whether this reference needs to be version specific or version independent, or whether either can be used."),
+  aggregation: many(listedCode("contained", "referenced", "bundled"), "If the type is a reference to another resource, how the resource is or can be aggregated - is it a contained resource, or a reference, and if the context is a bundle, is it included in the bundle."),
+  versioning: one(listedCode("either", "independent", "specific"), "Whether this reference needs to be version specific or version independent, or whether either can be used."),
 }));
 
 /** Example value (as defined for type). */
@@ -378,7 +378,7 @@ export type ElementDefinitionConstraint = R4.ElementDefinitionConstraint;
 export const ElementDefinitionConstraint: FhirSchema<ElementDefinitionConstraint> = element("ElementDefinitionConstraint", "Condition that must evaluate to true.", () => ({
   key: required(one(id, "Target of 'condition' reference above.")),
   requirements: one(string, "Why this constraint is necessary or appropriate."),
-  severity: required(one(oneOf("error", "warning"), "Identifies the impact constraint violation has on the conformance of the instance.")),
+  severity: required(one(listedCode("error", "warning"), "Identifies the impact constraint violation has on the conformance of the instance.")),
   human: required(one(string, "Human description of constraint.")),
   expression: one(string, "FHIRPath expression of constraint."),
   xpath: one(string, "XPath expression of constraint."),
@@ -388,7 +388,7 @@ export const ElementDefinitionConstraint: FhirSchema<ElementDefinitionConstraint
 /** ValueSet details if this is coded. */
 export type ElementDefinitionBinding = R4.ElementDefinitionBinding;
 export const ElementDefinitionBinding: FhirSchema<ElementDefinitionBinding> = element("ElementDefinitionBinding", "ValueSet details if this is coded.", () => ({
-  strength: required(one(oneOf("required", "extensible", "preferred", "example"), "Indicates the degree of conformance expectations associated with this binding - that is, the degree to which the provided value set must be adhered to in the instances.")),
+  strength: required(one(listedCode("required", "extensible", "preferred", "example"), "Indicates the degree of conformance expectations associated with this binding - that is, the degree to which the provided value set must be adhered to in the instances.")),
   description: one(string, "Human explanation of the value set."),
   valueSet: one(canonical, "Source of value set. Refers to: ValueSet."),
 }));
@@ -406,7 +406,7 @@ export const ElementDefinitionMapping: FhirSchema<ElementDefinitionMapping> = el
 export type ElementDefinition = R4.ElementDefinition;
 export const ElementDefinition: FhirSchema<ElementDefinition> = backbone("ElementDefinition", "Captures constraints on each element within the resource, profile, or extension.", () => ({
   path: required(one(string, "Path of the element in the hierarchy of elements.")),
-  representation: many(oneOf("xmlAttr", "xmlText", "typeAttr", "cdaText", "xhtml"), "Codes that define how this element is represented in instances, when the deviation varies from the normal case."),
+  representation: many(listedCode("xmlAttr", "xmlText", "typeAttr", "cdaText", "xhtml"), "Codes that define how this element is represented in instances, when the deviation varies from the normal case."),
   sliceName: one(string, "Name for this particular element (in a set of slices)."),
   sliceIsConstraining: one(boolean, "If this slice definition constrains an inherited slice definition (or not)."),
   label: one(string, "Name for element to display with or prompt for element."),
@@ -454,7 +454,7 @@ export const MarketingStatus: FhirSchema<MarketingStatus> = backbone("MarketingS
 /** A human-readable summary of the resource conveying the essential clinical and business information for the resource. */
 export type Narrative = R4.Narrative;
 export const Narrative: FhirSchema<Narrative> = element("Narrative", "A human-readable summary of the resource conveying the essential clinical and business information for the resource.", () => ({
-  status: required(one(oneOf("generated", "extensions", "additional", "empty"), "The status of the narrative - whether it's entirely generated (from just the defined data or the extensions too), or whether a human authored it and it may contain additional data.")),
+  status: required(one(listedCode("generated", "extensions", "additional", "empty"), "The status of the narrative - whether it's entirely generated (from just the defined data or the extensions too), or whether a human authored it and it may contain additional data.")),
   div: required(one(xhtml, "Limited xhtml content.")),
 }));
 

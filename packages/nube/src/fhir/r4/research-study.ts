@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { many, markdown, one, oneOf, required, string } from '../fields';
+import { listedCode, many, markdown, one, required, string } from '../fields';
 import { domainResource } from '../resource';
 import { Annotation, CodeableConcept, ContactDetail, Identifier, Period, Reference, RelatedArtifact } from './datatypes';
 
@@ -30,7 +30,7 @@ export const ResearchStudy: FhirSchema<ResearchStudy> = domainResource("Research
   title: one(string, "Name for this study."),
   protocol: many(Reference, "Steps followed in executing study. Refers to: PlanDefinition."),
   partOf: many(Reference, "Part of larger study. Refers to: ResearchStudy."),
-  status: required(one(oneOf("active", "administratively-completed", "approved", "closed-to-accrual", "closed-to-accrual-and-intervention", "completed", "disapproved", "in-review", "temporarily-closed-to-accrual", "temporarily-closed-to-accrual-and-intervention", "withdrawn"), "The current state of the study.")),
+  status: required(one(listedCode("active", "administratively-completed", "approved", "closed-to-accrual", "closed-to-accrual-and-intervention", "completed", "disapproved", "in-review", "temporarily-closed-to-accrual", "temporarily-closed-to-accrual-and-intervention", "withdrawn"), "The current state of the study.")),
   primaryPurposeType: one(CodeableConcept, "The type of study based upon the intent of the study's activities."),
   phase: one(CodeableConcept, "The stage in the progression of a therapy from initial experimental use in humans in clinical trials to post-market evaluation."),
   category: many(CodeableConcept, "Classifications for the study."),

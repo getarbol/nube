@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { boolean, choice, date, dateTime, many, one, oneOf, positiveInt, required, string } from '../fields';
+import { boolean, choice, date, dateTime, listedCode, many, one, positiveInt, required, string } from '../fields';
 import { domainResource } from '../resource';
 import { CodeableConcept, Identifier, Money, Period, Quantity, Reference } from './datatypes';
 
@@ -49,9 +49,9 @@ export const CoverageEligibilityRequestItem: FhirSchema<CoverageEligibilityReque
 export type CoverageEligibilityRequest = R4.CoverageEligibilityRequest;
 export const CoverageEligibilityRequest: FhirSchema<CoverageEligibilityRequest> = domainResource("CoverageEligibilityRequest", "The CoverageEligibilityRequest provides patient and insurance coverage information to an insurer for them to respond, in the form of an CoverageEligibilityResponse, with information regarding whether the stated coverage is valid and in-force and optionally to provide the insurance details of the policy.", () => ({
   identifier: many(Identifier, "Business Identifier for coverage eligiblity request."),
-  status: required(one(oneOf("active", "cancelled", "draft", "entered-in-error"), "The status of the resource instance.")),
+  status: required(one(listedCode("active", "cancelled", "draft", "entered-in-error"), "The status of the resource instance.")),
   priority: one(CodeableConcept, "Desired processing priority."),
-  purpose: required(many(oneOf("auth-requirements", "benefits", "discovery", "validation"), "Code to specify whether requesting: prior authorization requirements for some service categories or billing codes; benefits for coverages specified or discovered; discovery and return of coverages for the patient; and/or validation that the specified coverage is in-force at the date/period specified or 'now' if not specified.")),
+  purpose: required(many(listedCode("auth-requirements", "benefits", "discovery", "validation"), "Code to specify whether requesting: prior authorization requirements for some service categories or billing codes; benefits for coverages specified or discovered; discovery and return of coverages for the patient; and/or validation that the specified coverage is in-force at the date/period specified or 'now' if not specified.")),
   patient: required(one(Reference, "Intended recipient of products and services. Refers to: Patient.")),
   serviced: choice({ date, Period }, "Estimated date or dates of service."),
   created: required(one(dateTime, "Creation date.")),

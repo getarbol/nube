@@ -4,14 +4,14 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { instant, many, one, oneOf, required, string } from '../fields';
+import { instant, listedCode, many, one, required, string } from '../fields';
 import { domainResource } from '../resource';
 import { Attachment, CodeableConcept, Coding, Identifier, Period, Reference } from './datatypes';
 
 /** Relationships to other documents. */
 export type DocumentReferenceRelatesTo = R4.DocumentReferenceRelatesTo;
 export const DocumentReferenceRelatesTo: FhirSchema<DocumentReferenceRelatesTo> = backbone("DocumentReferenceRelatesTo", "Relationships to other documents.", () => ({
-  code: required(one(oneOf("replaces", "transforms", "signs", "appends"), "The type of relationship that this document has with anther document.")),
+  code: required(one(listedCode("replaces", "transforms", "signs", "appends"), "The type of relationship that this document has with anther document.")),
   target: required(one(Reference, "Target of the relationship. Refers to: DocumentReference.")),
 }));
 
@@ -39,8 +39,8 @@ export type DocumentReference = R4.DocumentReference;
 export const DocumentReference: FhirSchema<DocumentReference> = domainResource("DocumentReference", "A reference to a document of any kind for any purpose.", () => ({
   masterIdentifier: one(Identifier, "Master Version Specific Identifier."),
   identifier: many(Identifier, "Other identifiers for the document."),
-  status: required(one(oneOf("current", "superseded", "entered-in-error"), "The status of this document reference.")),
-  docStatus: one(oneOf("preliminary", "final", "amended", "entered-in-error"), "The status of the underlying document."),
+  status: required(one(listedCode("current", "superseded", "entered-in-error"), "The status of this document reference.")),
+  docStatus: one(listedCode("preliminary", "final", "amended", "entered-in-error"), "The status of the underlying document."),
   type: one(CodeableConcept, "Kind of document (LOINC if possible)."),
   category: many(CodeableConcept, "Categorization of document."),
   subject: one(Reference, "Who/what is the subject of the document. Refers to: Patient, Practitioner, Group, Device."),

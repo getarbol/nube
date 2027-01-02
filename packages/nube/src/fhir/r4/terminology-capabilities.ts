@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { boolean, canonical, code, dateTime, many, markdown, one, oneOf, required, string, uri, url } from '../fields';
+import { boolean, canonical, code, dateTime, listedCode, many, markdown, one, required, string, uri, url } from '../fields';
 import { domainResource } from '../resource';
 import { CodeableConcept, ContactDetail, UsageContext } from './datatypes';
 
@@ -90,7 +90,7 @@ export const TerminologyCapabilities: FhirSchema<TerminologyCapabilities> = doma
   version: one(string, "Business version of the terminology capabilities."),
   name: one(string, "Name for this terminology capabilities (computer friendly)."),
   title: one(string, "Name for this terminology capabilities (human friendly)."),
-  status: required(one(oneOf("draft", "active", "retired", "unknown"), "The status of this terminology capabilities.")),
+  status: required(one(listedCode("draft", "active", "retired", "unknown"), "The status of this terminology capabilities.")),
   experimental: one(boolean, "For testing purposes, not real usage."),
   date: required(one(dateTime, "Date last changed.")),
   publisher: one(string, "Name of the publisher (organization or individual)."),
@@ -100,13 +100,13 @@ export const TerminologyCapabilities: FhirSchema<TerminologyCapabilities> = doma
   jurisdiction: many(CodeableConcept, "Intended jurisdiction for terminology capabilities (if applicable)."),
   purpose: one(markdown, "Why this terminology capabilities is defined."),
   copyright: one(markdown, "Use and/or publishing restrictions."),
-  kind: required(one(oneOf("instance", "capability", "requirements"), "The way that this statement is intended to be used, to describe an actual running instance of software, a particular product (kind, not instance of software) or a class of implementation (e.g. a desired purchase).")),
+  kind: required(one(listedCode("instance", "capability", "requirements"), "The way that this statement is intended to be used, to describe an actual running instance of software, a particular product (kind, not instance of software) or a class of implementation (e.g. a desired purchase).")),
   software: one(TerminologyCapabilitiesSoftware),
   implementation: one(TerminologyCapabilitiesImplementation),
   lockedDate: one(boolean, "Whether lockedDate is supported."),
   codeSystem: many(TerminologyCapabilitiesCodeSystem),
   expansion: one(TerminologyCapabilitiesExpansion),
-  codeSearch: one(oneOf("explicit", "all"), "The degree to which the server supports the code search parameter on ValueSet, if it is supported."),
+  codeSearch: one(listedCode("explicit", "all"), "The degree to which the server supports the code search parameter on ValueSet, if it is supported."),
   validateCode: one(TerminologyCapabilitiesValidateCode),
   translation: one(TerminologyCapabilitiesTranslation),
   closure: one(TerminologyCapabilitiesClosure),

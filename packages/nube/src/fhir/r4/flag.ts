@@ -3,7 +3,7 @@
 import type * as R4 from 'fhir/r4';
 
 import type { FhirSchema } from '../fhir-object';
-import { many, one, oneOf, required } from '../fields';
+import { listedCode, many, one, required } from '../fields';
 import { domainResource } from '../resource';
 import { CodeableConcept, Identifier, Period, Reference } from './datatypes';
 
@@ -11,7 +11,7 @@ import { CodeableConcept, Identifier, Period, Reference } from './datatypes';
 export type Flag = R4.Flag;
 export const Flag: FhirSchema<Flag> = domainResource("Flag", "Prospective warnings of potential issues when providing care to the patient.", () => ({
   identifier: many(Identifier, "Business identifier."),
-  status: required(one(oneOf("active", "inactive", "entered-in-error"), "Supports basic workflow.")),
+  status: required(one(listedCode("active", "inactive", "entered-in-error"), "Supports basic workflow.")),
   category: many(CodeableConcept, "Clinical, administrative, etc."),
   code: required(one(CodeableConcept, "Coded or textual message to display to user.")),
   subject: required(one(Reference, "Who/What is flag about? Refers to: Patient, Location, Group, Organization, Practitioner, PlanDefinition, Medication, Procedure.")),

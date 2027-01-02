@@ -206,7 +206,7 @@ interface Answer {
   hasMore: boolean;
   url: string;
 }
-const askFor = async (path: string) => {
+const askPage = async (path: string) => {
   const headers = { authorization: 'Bearer token' };
   const response = await dispatch(
     new Request(`https://billing.example.test/api/v1/${path}`, { headers }),
@@ -214,7 +214,7 @@ const askFor = async (path: string) => {
   );
   return { status: response.status, body: (await response.json()) as Answer };
 };
-const readIds = async (path: string) => (await askFor(path)).body.data.map(({ id }) => id);
+const readIds = async (path: string) => (await askPage(path)).body.data.map(({ id }) => id);
 
 beforeAll(async () => {
   await db.execute(sql`CREATE TABLE patients (id text PRIMARY KEY, full_name text NOT NULL)`);
@@ -230,7 +230,7 @@ afterEach(() => void vi.restoreAllMocks());
 
 describe('the rows of a query', () => {
   it('go out as a page: with the object of each thing, its dates as text and where it was read', async () => {
-    const { status, body } = await askFor('payments?limit=2');
+    const { status, body } = await askPage('payments?limit=2');
     expect(status).toBe(200);
     const patient = { id: ana.id, object: 'patient', fullName: 'Ana Prueba' };
     expect(body).toStrictEqual<unknown>({
@@ -261,12 +261,12 @@ describe('the rows of a query', () => {
 
   it('go on after an item and back before one, of one organization', async () => {
     const walk = async (after = ''): Promise<string[]> => {
-      const { body } = await askFor(`payments?limit=3${after && `&startingAfter=${after}`}`);
+      const { body } = await askPage(`payments?limit=3${after && `&startingAfter=${after}`}`);
       const ids = body.data.map(({ id }) => id);
       return body.hasMore ? [...ids, ...(await walk(ids.at(-1)))] : ids;
     };
     expect(await walk()).toEqual(newestFirst);
-    const { body } = await askFor(`payments?limit=3&endingBefore=${newestFirst[4]}`);
+    const { body } = await askPage(`payments?limit=3&endingBefore=${newestFirst[4]}`);
     expect(body.data.map(({ id }) => id)).toEqual(newestFirst.slice(1, 4));
     expect(body.hasMore).toBe(true);
     expect(await readIds(`payments?limit=3&endingBefore=${newestFirst[2]}`)).toEqual(newestFirst.slice(0, 2));
@@ -312,7 +312,7 @@ describe('the rows of a query', () => {
   });
 
   it('may be none, which need no query', async () => {
-    expect((await askFor('none')).body).toMatchObject({ data: [], hasMore: false });
+    expect((await askPage('none')).body).toMatchObject({ data: [], hasMore: false });
   });
 });
 
@@ -320,7 +320,7 @@ describe('a query that leaves out a part of the page', () => {
   const mistake = async (path: string) => {
     const said: string[] = [];
     vi.spyOn(console, 'error').mockImplementation((line: string) => void said.push(String(line)));
-    const { status } = await askFor(path);
+    const { status } = await askPage(path);
     expect(status).toBe(500);
     return said.join('\n');
   };

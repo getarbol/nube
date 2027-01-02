@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { bound, choice, dateTime, many, one, oneOf } from '../fields';
+import { bound, choice, dateTime, listedCode, many, one } from '../fields';
 import { domainResource } from '../resource';
 import { CodeableConcept, Identifier, Period, Quantity, Reference, Timing } from './datatypes';
 
@@ -21,7 +21,7 @@ export const SupplyDelivery: FhirSchema<SupplyDelivery> = domainResource("Supply
   identifier: many(Identifier, "External identifier."),
   basedOn: many(Reference, "Fulfills plan, proposal or order. Refers to: SupplyRequest."),
   partOf: many(Reference, "Part of referenced event. Refers to: SupplyDelivery, Contract."),
-  status: one(oneOf("in-progress", "completed", "abandoned", "entered-in-error"), "A code specifying the state of the dispense event."),
+  status: one(listedCode("in-progress", "completed", "abandoned", "entered-in-error"), "A code specifying the state of the dispense event."),
   patient: one(Reference, "Patient for whom the item is supplied. Refers to: Patient."),
   type: one(bound(CodeableConcept, { "http://terminology.hl7.org/CodeSystem/supply-item-type": ["medication", "device"] }), "Category of dispense event."),
   suppliedItem: one(SupplyDeliverySuppliedItem),

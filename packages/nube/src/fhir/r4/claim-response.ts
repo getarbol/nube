@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { boolean, choice, date, dateTime, decimal, many, one, oneOf, positiveInt, required, string } from '../fields';
+import { boolean, choice, date, dateTime, decimal, listedCode, many, one, positiveInt, required, string } from '../fields';
 import { domainResource } from '../resource';
 import { Address, Attachment, CodeableConcept, Identifier, Money, Period, Quantity, Reference } from './datatypes';
 
@@ -115,7 +115,7 @@ export const ClaimResponsePayment: FhirSchema<ClaimResponsePayment> = backbone("
 export type ClaimResponseProcessNote = R4.ClaimResponseProcessNote;
 export const ClaimResponseProcessNote: FhirSchema<ClaimResponseProcessNote> = backbone("ClaimResponseProcessNote", "Note concerning adjudication.", () => ({
   number: one(positiveInt, "Note instance identifier."),
-  type: one(oneOf("display", "print", "printoper"), "The business purpose of the note text."),
+  type: one(listedCode("display", "print", "printoper"), "The business purpose of the note text."),
   text: required(one(string, "Note explanatory text.")),
   language: one(CodeableConcept, "Language of the text."),
 }));
@@ -143,16 +143,16 @@ export const ClaimResponseError: FhirSchema<ClaimResponseError> = backbone("Clai
 export type ClaimResponse = R4.ClaimResponse;
 export const ClaimResponse: FhirSchema<ClaimResponse> = domainResource("ClaimResponse", "This resource provides the adjudication details from the processing of a Claim resource.", () => ({
   identifier: many(Identifier, "Business Identifier for a claim response."),
-  status: required(one(oneOf("active", "cancelled", "draft", "entered-in-error"), "The status of the resource instance.")),
+  status: required(one(listedCode("active", "cancelled", "draft", "entered-in-error"), "The status of the resource instance.")),
   type: required(one(CodeableConcept, "More granular claim type.")),
   subType: one(CodeableConcept, "More granular claim type."),
-  use: required(one(oneOf("claim", "preauthorization", "predetermination"), "A code to indicate whether the nature of the request is: to request adjudication of products and services previously rendered; or requesting authorization and adjudication for provision in the future; or requesting the non-binding adjudication of the listed products and services which could be provided in the future.")),
+  use: required(one(listedCode("claim", "preauthorization", "predetermination"), "A code to indicate whether the nature of the request is: to request adjudication of products and services previously rendered; or requesting authorization and adjudication for provision in the future; or requesting the non-binding adjudication of the listed products and services which could be provided in the future.")),
   patient: required(one(Reference, "The recipient of the products and services. Refers to: Patient.")),
   created: required(one(dateTime, "Response creation date.")),
   insurer: required(one(Reference, "Party responsible for reimbursement. Refers to: Organization.")),
   requestor: one(Reference, "Party responsible for the claim. Refers to: Practitioner, PractitionerRole, Organization."),
   request: one(Reference, "Id of resource triggering adjudication. Refers to: Claim."),
-  outcome: required(one(oneOf("queued", "complete", "error", "partial"), "The outcome of the claim, predetermination, or preauthorization processing.")),
+  outcome: required(one(listedCode("queued", "complete", "error", "partial"), "The outcome of the claim, predetermination, or preauthorization processing.")),
   disposition: one(string, "Disposition Message."),
   preAuthRef: one(string, "Preauthorization reference."),
   preAuthPeriod: one(Period, "Preauthorization reference effective period."),

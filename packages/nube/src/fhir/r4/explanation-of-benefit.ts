@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { boolean, choice, date, dateTime, decimal, many, one, oneOf, positiveInt, required, string, unsignedInt } from '../fields';
+import { boolean, choice, date, dateTime, decimal, listedCode, many, one, positiveInt, required, string, unsignedInt } from '../fields';
 import { domainResource } from '../resource';
 import { Address, Attachment, CodeableConcept, Coding, Identifier, Money, Period, Quantity, Reference } from './datatypes';
 
@@ -226,7 +226,7 @@ export const ExplanationOfBenefitPayment: FhirSchema<ExplanationOfBenefitPayment
 export type ExplanationOfBenefitProcessNote = R4.ExplanationOfBenefitProcessNote;
 export const ExplanationOfBenefitProcessNote: FhirSchema<ExplanationOfBenefitProcessNote> = backbone("ExplanationOfBenefitProcessNote", "Note concerning adjudication.", () => ({
   number: one(positiveInt, "Note instance identifier."),
-  type: one(oneOf("display", "print", "printoper"), "The business purpose of the note text."),
+  type: one(listedCode("display", "print", "printoper"), "The business purpose of the note text."),
   text: one(string, "Note explanatory text."),
   language: one(CodeableConcept, "Language of the text."),
 }));
@@ -256,10 +256,10 @@ export const ExplanationOfBenefitBenefitBalance: FhirSchema<ExplanationOfBenefit
 export type ExplanationOfBenefit = R4.ExplanationOfBenefit;
 export const ExplanationOfBenefit: FhirSchema<ExplanationOfBenefit> = domainResource("ExplanationOfBenefit", "This resource provides: the claim details; adjudication details from the processing of a Claim; and optionally account balance information, for informing the subscriber of the benefits provided.", () => ({
   identifier: many(Identifier, "Business Identifier for the resource."),
-  status: required(one(oneOf("active", "cancelled", "draft", "entered-in-error"), "The status of the resource instance.")),
+  status: required(one(listedCode("active", "cancelled", "draft", "entered-in-error"), "The status of the resource instance.")),
   type: required(one(CodeableConcept, "Category or discipline.")),
   subType: one(CodeableConcept, "More granular claim type."),
-  use: required(one(oneOf("claim", "preauthorization", "predetermination"), "A code to indicate whether the nature of the request is: to request adjudication of products and services previously rendered; or requesting authorization and adjudication for provision in the future; or requesting the non-binding adjudication of the listed products and services which could be provided in the future.")),
+  use: required(one(listedCode("claim", "preauthorization", "predetermination"), "A code to indicate whether the nature of the request is: to request adjudication of products and services previously rendered; or requesting authorization and adjudication for provision in the future; or requesting the non-binding adjudication of the listed products and services which could be provided in the future.")),
   patient: required(one(Reference, "The recipient of the products and services. Refers to: Patient.")),
   billablePeriod: one(Period, "Relevant time frame for the claim."),
   created: required(one(dateTime, "Response creation date.")),
@@ -277,7 +277,7 @@ export const ExplanationOfBenefit: FhirSchema<ExplanationOfBenefit> = domainReso
   facility: one(Reference, "Servicing Facility. Refers to: Location."),
   claim: one(Reference, "Claim reference. Refers to: Claim."),
   claimResponse: one(Reference, "Claim response reference. Refers to: ClaimResponse."),
-  outcome: required(one(oneOf("queued", "complete", "error", "partial"), "The outcome of the claim, predetermination, or preauthorization processing.")),
+  outcome: required(one(listedCode("queued", "complete", "error", "partial"), "The outcome of the claim, predetermination, or preauthorization processing.")),
   disposition: one(string, "Disposition Message."),
   preAuthRef: many(string, "Preauthorization reference."),
   preAuthRefPeriod: many(Period, "Preauthorization in-effect period."),

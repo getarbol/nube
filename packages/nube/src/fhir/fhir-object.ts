@@ -127,13 +127,13 @@ export const fhirObject = <T>(
   description: string,
   { common = () => ({}), fields, element }: Declaration,
 ): FhirSchema<T> => {
-  const shared = Object.entries(common()).map(readField);
+  const inherited = Object.entries(common()).map(readField);
   const declared = Object.entries(fields()).map(readField);
   const required = new Set(
-    [...shared, ...declared].filter(({ isRequired }) => isRequired).map((one) => one.name),
+    [...inherited, ...declared].filter(({ isRequired }) => isRequired).map((field) => field.name),
   );
   const own = schemasByName(declared);
-  const all = { ...schemasByName(shared), ...own, ...(element ? besides(own, element) : {}) };
+  const all = { ...schemasByName(inherited), ...own, ...(element ? besides(own, element) : {}) };
   const schema: TSchema = Type.Object(
     Object.fromEntries(
       Object.entries(all).map(([field, held]) => [field, required.has(field) ? held : Type.Optional(held)]),

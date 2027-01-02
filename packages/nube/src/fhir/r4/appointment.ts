@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { dateTime, instant, many, one, oneOf, positiveInt, required, string, unsignedInt } from '../fields';
+import { dateTime, instant, listedCode, many, one, positiveInt, required, string, unsignedInt } from '../fields';
 import { domainResource } from '../resource';
 import { CodeableConcept, Identifier, Period, Reference } from './datatypes';
 
@@ -13,8 +13,8 @@ export type AppointmentParticipant = R4.AppointmentParticipant;
 export const AppointmentParticipant: FhirSchema<AppointmentParticipant> = backbone("AppointmentParticipant", "Participants involved in appointment.", () => ({
   type: many(CodeableConcept, "Role of participant in the appointment."),
   actor: one(Reference, "Person, Location/HealthcareService or Device. Refers to: Patient, Practitioner, PractitionerRole, RelatedPerson, Device, HealthcareService, Location."),
-  required: one(oneOf("required", "optional", "information-only"), "Whether this participant is required to be present at the meeting."),
-  status: required(one(oneOf("accepted", "declined", "tentative", "needs-action"), "Participation status of the actor.")),
+  required: one(listedCode("required", "optional", "information-only"), "Whether this participant is required to be present at the meeting."),
+  status: required(one(listedCode("accepted", "declined", "tentative", "needs-action"), "Participation status of the actor.")),
   period: one(Period, "Participation period of the actor."),
 }));
 
@@ -22,7 +22,7 @@ export const AppointmentParticipant: FhirSchema<AppointmentParticipant> = backbo
 export type Appointment = R4.Appointment;
 export const Appointment: FhirSchema<Appointment> = domainResource("Appointment", "A booking of a healthcare event among patient(s), practitioner(s), related person(s) and/or device(s) for a specific date/time.", () => ({
   identifier: many(Identifier, "External Ids for this item."),
-  status: required(one(oneOf("proposed", "pending", "booked", "arrived", "fulfilled", "cancelled", "noshow", "entered-in-error", "checked-in", "waitlist"), "The overall status of the Appointment.")),
+  status: required(one(listedCode("proposed", "pending", "booked", "arrived", "fulfilled", "cancelled", "noshow", "entered-in-error", "checked-in", "waitlist"), "The overall status of the Appointment.")),
   cancelationReason: one(CodeableConcept, "The coded reason for the appointment being cancelled."),
   serviceCategory: many(CodeableConcept, "A broad categorization of the service that is to be performed during this appointment."),
   serviceType: many(CodeableConcept, "The specific service that is to be performed during this appointment."),

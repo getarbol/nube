@@ -3,7 +3,7 @@
 import type * as R4 from 'fhir/r4';
 
 import type { FhirSchema } from '../fhir-object';
-import { boolean, canonical, choice, date, dateTime, many, markdown, one, oneOf, required, string, uri } from '../fields';
+import { boolean, canonical, choice, date, dateTime, listedCode, many, markdown, one, required, string, uri } from '../fields';
 import { domainResource } from '../resource';
 import { CodeableConcept, ContactDetail, Identifier, Period, Reference, RelatedArtifact, UsageContext } from './datatypes';
 
@@ -17,7 +17,7 @@ export const ResearchDefinition: FhirSchema<ResearchDefinition> = domainResource
   title: one(string, "Name for this research definition (human friendly)."),
   shortTitle: one(string, "Title for use in informal contexts."),
   subtitle: one(string, "Subordinate title of the ResearchDefinition."),
-  status: required(one(oneOf("draft", "active", "retired", "unknown"), "The status of this research definition.")),
+  status: required(one(listedCode("draft", "active", "retired", "unknown"), "The status of this research definition.")),
   experimental: one(boolean, "For testing purposes, not real usage."),
   subject: choice({ CodeableConcept, Reference }, "E.g. Patient, Practitioner, RelatedPerson, Organization, Location, Device. Refers to: Group."),
   date: one(dateTime, "Date last changed."),

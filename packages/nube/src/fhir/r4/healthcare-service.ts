@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { boolean, many, markdown, one, oneOf, required, string, time } from '../fields';
+import { boolean, listedCode, many, markdown, one, required, string, time } from '../fields';
 import { domainResource } from '../resource';
 import { Attachment, CodeableConcept, ContactPoint, Identifier, Period, Reference } from './datatypes';
 
@@ -18,7 +18,7 @@ export const HealthcareServiceEligibility: FhirSchema<HealthcareServiceEligibili
 /** Times the Service Site is available. */
 export type HealthcareServiceAvailableTime = R4.HealthcareServiceAvailableTime;
 export const HealthcareServiceAvailableTime: FhirSchema<HealthcareServiceAvailableTime> = backbone("HealthcareServiceAvailableTime", "Times the Service Site is available.", () => ({
-  daysOfWeek: many(oneOf("mon", "tue", "wed", "thu", "fri", "sat", "sun"), "Indicates which days of the week are available between the start and end Times."),
+  daysOfWeek: many(listedCode("mon", "tue", "wed", "thu", "fri", "sat", "sun"), "Indicates which days of the week are available between the start and end Times."),
   allDay: one(boolean, "Always available? e.g. 24 hour service."),
   availableStartTime: one(time, "Opening time of day (ignored if allDay = true)."),
   availableEndTime: one(time, "Closing time of day (ignored if allDay = true)."),
