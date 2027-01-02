@@ -22,13 +22,13 @@ export const named = <S extends TSchema>(schema: S): S => {
 export const ownWords = (schema: object): Words | undefined =>
   (Object.getOwnPropertyDescriptor(schema, OWN) as { value: Words } | undefined)?.value;
 
-/** Where a schema with no name says that Nube made it from its own, out of its JSON. TypeBox copies it too. */
-const DERIVED = '~derived';
+/** Where a schema says that Nube made it, out of its JSON. TypeBox copies it too. */
+const MADE = '~made';
 /**
- * A schema that Nube makes from its own for one project, such as the answer of one payer. It has no name, and
- * it is no copy that the project wrote.
+ * A schema that Nube makes for one project from its own, such as the answer of one payer or the documents
+ * that it takes. It is no copy that the project wrote.
  */
-export const derived = <S extends TSchema>(schema: S): S =>
-  Object.defineProperty(schema, DERIVED, { value: true });
-/** Whether Nube made a schema from its own, or a copy of one it made. */
-export const isDerived = (schema: object): boolean => DERIVED in schema;
+export const fromNube = <S extends TSchema>(schema: S): S =>
+  Object.defineProperty(schema, MADE, { value: true });
+/** Whether Nube made a schema, or what this one is a copy of. */
+export const isFromNube = (schema: object): boolean => MADE in schema || OWN in schema;

@@ -266,11 +266,11 @@ const withoutNames = (schema: unknown): unknown => {
   );
 };
 /** Every shape already read: several operations share a schema. */
-const shapes = new WeakMap<object, string>();
+const alreadyRead = new WeakMap<object, string>();
 /** What a schema admits, as text: two that differ in names, words or order alone have the same one. */
 export const readShape = (schema: unknown): string =>
   isRecord(schema)
-    ? shapes.getOrInsertComputed(schema, () => canonical(withoutNames(schema)))
+    ? alreadyRead.getOrInsertComputed(schema, () => canonical(withoutNames(schema)))
     : canonical(schema);
 
 /** What was already published of each object: as a schema, and as the schemas of several names. */

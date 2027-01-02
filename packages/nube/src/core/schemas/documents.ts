@@ -5,7 +5,7 @@
 import { Type } from 'typebox';
 import type { Static, TEnum, TObjectOptions } from 'typebox';
 
-import { named } from './named';
+import { fromNube, named } from './named';
 
 const COLOMBIAN = {
   CC: 'cédula de ciudadanía',
@@ -59,9 +59,11 @@ const documentTypes = <Code extends string>(
   description: string,
   ...lists: readonly Readonly<Partial<Record<Code, string>>>[]
 ): TEnum<Code[]> =>
-  Type.Enum(
-    lists.flatMap((names) => Object.keys(names) as Code[]),
-    { $id, description },
+  fromNube(
+    Type.Enum(
+      lists.flatMap((names) => Object.keys(names) as Code[]),
+      { $id, description },
+    ),
   );
 
 /**
@@ -171,20 +173,23 @@ export const ColombianDocument = createDocumentSchema(ColombianDocumentType, {
 /** A person's identity document in Colombia, as an operation takes it. */
 export type ColombianDocument = Static<typeof ColombianDocument>;
 
-const TAKEN = { ...COLOMBIAN, ...OF_PAYERS };
+/** Every type that a payer of Colombia can look for, by its code. */
+export const PAYER_DOCUMENTS = { ...COLOMBIAN, ...OF_PAYERS };
 /**
  * A person's identity document as one payer of Colombia takes it, with the types that its portal can look
  * for: `PayerDocument(['CC', 'TI', 'RC', 'NU'])`. Each is described, and its number is checked as
  * `ColombianDocument` does.
  */
-export const PayerDocument = <const Code extends keyof typeof TAKEN>(
+export const PayerDocument = <const Code extends keyof typeof PAYER_DOCUMENTS>(
   /** The types that the payer can look for, by their code here and not in its portal. */
   types: readonly Code[],
 ) =>
   createDocumentSchema(
-    Type.Enum([...types], {
-      description: `The type of the identity document. ${types.map((type) => `${type}: ${TAKEN[type]}.`).join(' ')}`,
-    }),
+    fromNube(
+      Type.Enum([...types], {
+        description: `The type of the identity document. ${types.map((type) => `${type}: ${PAYER_DOCUMENTS[type]}.`).join(' ')}`,
+      }),
+    ),
     { additionalProperties: false, description: "A person's identity document, as this payer takes it." },
   );
 

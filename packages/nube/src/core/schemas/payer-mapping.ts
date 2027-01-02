@@ -6,7 +6,7 @@ import { Type } from 'typebox';
 import type { TArray, TObject, TProperties, TSchema, TString, TUnsafe } from 'typebox';
 
 import type { StaticDecode } from './json-schema';
-import { derived, ownWords } from './named';
+import { fromNube, isFromNube } from './named';
 import { readName, readState } from './names';
 import { folded, sharedWords } from './payer-codes';
 import { admitsValue, inJson } from './typebox';
@@ -286,7 +286,7 @@ const createPayerSchema = (answer: TObject, fields: PayerTable['fields']): TSche
     { ...answer.properties, ...own },
     { additionalProperties: additionalProperties ?? false, description: description ?? '' },
   );
-  return ownWords(answer) ? derived(schema) : schema;
+  return isFromNube(answer) ? fromNube(schema) : schema;
 };
 
 /** Each title once, by how it is written or, failing that, by what it says. */

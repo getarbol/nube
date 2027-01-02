@@ -10,17 +10,24 @@ import * as root from '../../src';
 import {
   Affiliation,
   Authorization,
+  ColombianDocument,
+  ColombianDocumentType,
   defineHandler,
+  HealthRegime,
   List,
   nube,
   PatientSummary,
+  PayerDocument,
   payerMapping,
+  Sex,
   t,
+  UsDocument,
 } from '../../src';
 import { bindRoute } from '../../src/bind';
 import { defineErrors } from '../../src/core/errors/errors';
 import { sharedSchemas } from '../../src/core/schemas/data-standard';
 import * as fhir from '../../src/fhir';
+import { PatientRDA } from '../../src/fhir/guides/colombia';
 import * as schemas from '../../src/schemas';
 
 const ORIGIN = 'https://clinic.example.test';
@@ -47,6 +54,21 @@ const build = (
   });
   return service.mount(...(routes as Parameters<typeof service.mount>)).build();
 };
+
+/**
+ * Every two letters of `A` to `E` after these: more codes than there are types of document, as a list of
+ * countries has.
+ */
+const COUNTRIES = [
+  'CC',
+  'CN',
+  'PA',
+  'PE',
+  'PT',
+  'SC',
+  'TE',
+  ...[...'ABCDE'].flatMap((first) => [...'FGHIJK'].map((second) => `${first}${second}`)),
+];
 
 const text = (description: string) => t.String({ description });
 /** An object of the project, with its own name or none. */
@@ -92,12 +114,29 @@ describe.each([
   ['private', false],
   ['published in OpenAPI', true],
 ] as const)('a contract %s', (_, openapi) => {
-  it.failing('has no list of document types of its own', () => {
+  it('has no list of document types of its own', () => {
     const document = own({
       documentType: t.Enum(['CC', 'TI', 'CE'], { description: 'The type of the document.' }),
       documentNumber: text('Its number.'),
     });
-    expect(() => build({ getDocument: document }, openapi)).toThrow(/PayerDocument/v);
+    expect(() => build({ getDocument: document }, openapi)).toThrow(
+      refusal(
+        "getDocument.output.documentType: A list of document types is Nube's, and this one is typed by hand. Write PayerDocument(['CC', 'TI', 'CE']), of @arbol-ai/nube, or ColombianDocument or UsDocument for every type of a country. The type alone is PayerDocument(['CC', 'TI', 'CE']).properties.documentType.",
+      ),
+    );
+  });
+
+  it('has no list of its own in sex or regime', () => {
+    const person = own({
+      sex: t.Optional(t.Enum(['F', 'M'], { description: 'The sex.' })),
+      regime: t.Union([t.Literal('contributory'), t.Literal('subsidized')], { description: 'The regime.' }),
+    });
+    expect(() => build({ getPerson: person }, openapi)).toThrow(
+      refusal(
+        'getPerson.output.sex: The values of "sex" are the same in every service, and this one lists its own. Write Sex, of @arbol-ai/nube, and give each word of another system its value there.',
+        'getPerson.output.regime: The values of "regime" are the same in every service, and this one lists its own. Write HealthRegime, of @arbol-ai/nube, and give each word of another system its value there.',
+      ),
+    );
   });
 
   it('gives no other shape to a name that every service shares', () => {
@@ -252,5 +291,42 @@ describe('an object of the project', () => {
     const { object, status, payerName, timeZone, checkedAt } = Affiliation.properties;
     const unknown = own({ object, status, payerName, timeZone, checkedAt });
     expect(() => build({ getAffiliation: t.Object({ found: affiliation.schema, unknown }) })).not.toThrow();
+  });
+});
+
+describe('a list of codes', () => {
+  const builds = (properties: TProperties) =>
+    expect(() => build({ getCodes: own(properties) })).not.toThrow();
+
+  it('is of documents whether it is an enum, a choice of texts or what a list holds', () => {
+    const choice = t.Union([t.Literal('CC'), t.Literal('NIT'), t.Literal('CE')], { description: 'A type.' });
+    const many = t.Array(t.Enum(['NU', 'CC'], { description: 'A type.' }), { description: 'Some.' });
+    const none = t.Union([t.Enum(['CC', 'RC']), t.Null()], { description: 'A type, or none.' });
+    expect(() => build({ getCodes: own({ choice, many, none }) })).toThrow(
+      refusal(
+        "getCodes.output.choice: A list of document types is Nube's, and this one is typed by hand. Write PayerDocument(['CC', 'CE']), of @arbol-ai/nube, or ColombianDocument or UsDocument for every type of a country. The type alone is PayerDocument(['CC', 'CE']).properties.documentType. Nube has no NIT, which goes beside its list: t.Union([PayerDocument(['CC', 'CE']).properties.documentType, t.Enum(['NIT'])]).",
+        "getCodes.output.many: A list of document types is Nube's, and this one is typed by hand. Write PayerDocument(['NU', 'CC']), of @arbol-ai/nube, or ColombianDocument or UsDocument for every type of a country. The type alone is PayerDocument(['NU', 'CC']).properties.documentType.",
+        "getCodes.output.none: A list of document types is Nube's, and this one is typed by hand. Write PayerDocument(['CC', 'RC']), of @arbol-ai/nube, or ColombianDocument or UsDocument for every type of a country. The type alone is PayerDocument(['CC', 'RC']).properties.documentType.",
+      ),
+    );
+  });
+
+  it('is Nube’s when Nube made it, with what the project says of it or beside it', () => {
+    const { documentType } = PayerDocument(['CC', 'TI']).properties;
+    builds({ document: PayerDocument(['CC', 'TI']) });
+    builds({ document: ColombianDocument, other: UsDocument });
+    builds({ documentType: t.Optional(t.With(documentType, { title: 'Tipo', examples: ['CC'] })) });
+    builds({ documentType: ColombianDocumentType, types: t.Array(documentType, { description: 'Some.' }) });
+    builds({ login: t.Union([documentType, t.Enum(['NIT'])], { description: 'Who signs in.' }) });
+    builds({ sex: t.Optional(Sex), regime: t.With(HealthRegime, { description: 'The regime.' }) });
+    builds({ patient: PatientRDA });
+  });
+
+  it('is of the project when it is of something else', () => {
+    builds({ state: t.Enum(['PA', 'SC', 'MS', 'MA', 'DE', 'CA'], { description: 'The state.' }) });
+    builds({ country: t.Enum(COUNTRIES, { description: 'The country.' }) });
+    builds({ documentType: t.Literal('CC', { description: 'Only this one.' }) });
+    builds({ gender: t.Enum(['male', 'female', 'other', 'unknown'], { description: 'As FHIR has it.' }) });
+    builds({ sex: text('As the card has it.'), regimes: t.Enum(['a', 'b'], { description: 'Others.' }) });
   });
 });
