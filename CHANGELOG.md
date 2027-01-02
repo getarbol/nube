@@ -5,6 +5,8 @@ together at one version. Dates are the dates of the release commits.
 
 ## Unreleased
 
+## 4.5.0 - 2027-01-02
+
 - `bun run dev` starts a workspace's only app or lets you choose among several. Running `nube check --json`
   at the workspace root gives the commands to check each app.
 - The dev server prints a command to open MCP Inspector when the app serves MCP. The starter guide walks
@@ -19,8 +21,9 @@ together at one version. Dates are the dates of the release commits.
 
 - `observability.redactQueryString` is `false` by default: Cloudflare's logs and traces keep each URL with its query string, so a call can be followed whole. That string can name a person or carry a token;
   state `redactQueryString: true` to remove it. A service that states it keeps what it says.
-- An unexpected error is logged as it was thrown, with `console.error(error)`: Cloudflare keeps its name, message and stack. Before, its message was withheld, so **a message that quotes a record now shows
-  in the logs**. `describeError` and the type `ErrorDescription` are removed: write `console.error(error)`, or `reportUnexpected(error, surface, requestId)` to name the request.
+- Breaking: an unexpected error is logged by default, with `console.error(error)`: Cloudflare keeps its name, message and stack. Before, its message was withheld, so **a message that quotes a record now shows
+  in the logs**. Nube withholds recognizable credentials and omits attached fields. Its spans receive only the exception class.
+  `describeError` and the type `ErrorDescription` are removed: write `console.error(error)`, or `reportUnexpected(error, surface, requestId)` to name the request.
   The `nube.*` lines keep the request, and no longer `name`, `code`, `causes`, `issueCount` or `locations`.
 - A call that answers an error of `errors.ts`, an `INVALID_INPUT` or an `UpstreamError` writes a `nube.operation.failed` line: its code, its status and the declared fields to correct. A 5xx also logs the
   error that was thrown. It is a line more for each failed call, which Workers Logs counts. See [The `nube.*` lines](docs/guides/observability.md#the-nube-lines).
