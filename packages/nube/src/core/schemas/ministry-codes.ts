@@ -12,33 +12,33 @@ export type MinistryReport = 'rda' | 'rips';
 /** Where somebody lives, as both reports ask for it. */
 export type ResidenceZone = 'urban' | 'rural';
 
-type CodeOf<Code extends string> = Readonly<Record<MinistryReport, Code | undefined>>;
-const inBoth = <const Code extends string>(code: Code): CodeOf<Code> => ({ rda: code, rips: code });
-
 /**
- * The RDA: the lists `ColombianPersonIdentifier` and `ColombianResidenceZone` of its guide. RIPS: the tables
- * `TipoIdPISIS` and `ZonaVersion2` of SISPRO, which the technical document of July 15, 2026 refers to, as a
- * public copy of October 2026 has them.
+ * What each report writes for a type of document. One with no code has none there. The RDA: the lists
+ * `ColombianPersonIdentifier` and `ColombianResidenceZone` of its guide. RIPS: the tables `TipoIdPISIS` and
+ * `ZonaVersion2` of SISPRO, which the technical document of July 15, 2026 refers to, as a public copy of
+ * October 2026 has them.
  */
-const DOCUMENT_TYPES: Readonly<Partial<Record<DocumentType, CodeOf<string>>>> = {
-  CC: inBoth('CC'),
-  TI: inBoth('TI'),
-  RC: inBoth('RC'),
-  CN: inBoth('CN'),
-  CE: inBoth('CE'),
-  PA: inBoth('PA'),
-  PE: inBoth('PE'),
-  SC: inBoth('SC'),
-  CD: inBoth('CD'),
-  DE: inBoth('DE'),
-  PC: inBoth('PC'),
-  AS: inBoth('AS'),
-  MS: inBoth('MS'),
-  SI: inBoth('SI'),
+const DOCUMENT_TYPES: Readonly<
+  Partial<Record<DocumentType, Readonly<Partial<Record<MinistryReport, string>>>>>
+> = {
+  CC: { rda: 'CC', rips: 'CC' },
+  TI: { rda: 'TI', rips: 'TI' },
+  RC: { rda: 'RC', rips: 'RC' },
+  CN: { rda: 'CN', rips: 'CN' },
+  CE: { rda: 'CE', rips: 'CE' },
+  PA: { rda: 'PA', rips: 'PA' },
+  PE: { rda: 'PE', rips: 'PE' },
+  SC: { rda: 'SC', rips: 'SC' },
+  CD: { rda: 'CD', rips: 'CD' },
+  DE: { rda: 'DE', rips: 'DE' },
+  PC: { rda: 'PC', rips: 'PC' },
+  AS: { rda: 'AS', rips: 'AS' },
+  MS: { rda: 'MS', rips: 'MS' },
+  SI: { rda: 'SI', rips: 'SI' },
   // The temporary protection permit. PT is its code in RIPS, and another permit in the RDA.
   PPT: { rda: 'PPT', rips: 'PT' },
-  PT: { rda: 'PT', rips: undefined },
-  RUT: { rda: 'RUT', rips: undefined },
+  PT: { rda: 'PT' },
+  RUT: { rda: 'RUT' },
 };
 const RESIDENCE_ZONES: Readonly<Record<ResidenceZone, Readonly<Record<MinistryReport, '01' | '02'>>>> = {
   urban: { rda: '01', rips: '02' },
