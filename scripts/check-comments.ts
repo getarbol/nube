@@ -58,7 +58,8 @@ const toModule = (example: string, file: string): string => {
   const own = new Set([...text.matchAll(/\b(?:const|function) (\w+)/gv)].map(([, name]) => name));
   const imported = new Set(
     text
-      .match(/(?<![.\w'$])\w+(?![\w:'])/gv)
+      // A name after one dot is a field of another; after three it is spread.
+      .match(/(?<![\w'$]|(?<!\.\.)\.)\w+(?![\w:'])/gv)
       ?.filter((name) => declared.has(name) && !ambient.has(name) && !own.has(name)),
   );
   const imports = [...imported].map((name) => {
