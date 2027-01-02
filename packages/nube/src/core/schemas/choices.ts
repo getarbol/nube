@@ -4,6 +4,7 @@
  */
 import { isRecord, readList } from '../internal/checks';
 import type { JsonSchema } from './bundle';
+import { COMPONENTS, copyTree, readFields } from './json-schema';
 
 /** The JSON type every value of a list has, when they share one. */
 export const sharedType = (literals: readonly unknown[]): string | undefined => {
@@ -48,9 +49,6 @@ export const standardValues = (node: JsonSchema): JsonSchema => {
   return rest.length > 0 ? { ...own, anyOf: [listed, ...rest] } : { ...own, ...listed };
 };
 
-/** Where an OpenAPI document keeps its schemas. */
-const COMPONENTS = '#/components/schemas/';
-
 /** The one text a field takes, when it takes only one. */
 export const onlyText = (field: unknown): string | undefined => {
   const { const: literal, enum: listed } = isRecord(field) ? field : {};
@@ -60,10 +58,8 @@ export const onlyText = (field: unknown): string | undefined => {
 
 /** The text a component gives one of its fields, when it always has that field and that text. */
 const fixedText = (component: unknown, name: string): string | undefined => {
-  const { properties, required } = isRecord(component) ? component : {};
-  return isRecord(properties) && Array.isArray(required) && required.includes(name)
-    ? onlyText(properties[name])
-    : undefined;
+  const { required } = isRecord(component) ? component : {};
+  return readList(required).includes(name) ? onlyText(readFields(component, 'properties')[name]) : undefined;
 };
 
 /**
@@ -88,9 +84,7 @@ const findDiscriminator = (choices: readonly unknown[], components: Readonly<Rec
   const references = choices.map((choice) => (isRecord(choice) ? String(choice.$ref) : ''));
   const [first = ''] = references;
   const component = components[first.replace(COMPONENTS, '')];
-  const names =
-    isRecord(component) && isRecord(component.properties) ? Object.keys(component.properties) : [];
-  for (const propertyName of names) {
+  for (const propertyName of Object.keys(readFields(component, 'properties'))) {
     const mapping = mapChoices(propertyName, references, components);
     if (mapping) {
       return { propertyName, mapping };
@@ -100,20 +94,10 @@ const findDiscriminator = (choices: readonly unknown[], components: Readonly<Rec
 };
 
 /** A copy of a document where each choice of named objects is `oneOf` with its `discriminator`. */
-export const discriminated = (value: unknown, components: Readonly<Record<string, unknown>>): unknown => {
-  if (Array.isArray(value)) {
-    return value.map((element) => discriminated(element, components));
-  }
-  if (!isRecord(value)) {
-    return value;
-  }
-  const { anyOf: choices, ...own } = value;
-  const discriminator =
-    Array.isArray(choices) && choices.length > 1 ? findDiscriminator(choices, components) : undefined;
-  return Object.fromEntries(
-    Object.entries(discriminator ? { ...own, oneOf: choices, discriminator } : value).map(([name, held]) => [
-      name,
-      discriminated(held, components),
-    ]),
-  );
-};
+export const discriminated = (value: unknown, components: Readonly<Record<string, unknown>>): unknown =>
+  copyTree(value, (node) => {
+    const { anyOf: choices, ...own } = node;
+    const discriminator =
+      Array.isArray(choices) && choices.length > 1 ? findDiscriminator(choices, components) : undefined;
+    return discriminator ? { ...own, oneOf: choices, discriminator } : node;
+  });

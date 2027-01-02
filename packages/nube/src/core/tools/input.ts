@@ -7,10 +7,10 @@ import type { TSchema } from 'typebox';
 import { isRecord } from '../internal/checks';
 import {
   canonical,
+  changeSchemas,
   localDefinition,
   refersOutside,
   schemaPlaces,
-  schemasIn,
   standaloneSchema,
 } from '../schemas/bundle';
 import type { JsonSchema } from '../schemas/bundle';
@@ -52,7 +52,7 @@ const listedNode = (node: JsonSchema): JsonSchema => {
 
 /** A copy of a schema with every schema below it, and then itself, as hosts read it best. */
 const listed = (schema: unknown): unknown =>
-  isRecord(schema) ? listedNode(standardValues({ ...schema, ...schemasIn(schema, listed) })) : schema;
+  isRecord(schema) ? listedNode(standardValues({ ...schema, ...changeSchemas(schema, listed) })) : schema;
 
 /** One field of a listed union: the one schema every member that declares it gives it, or each as a choice. */
 const fieldChoices = (schemas: readonly JsonSchema[]): JsonSchema => {

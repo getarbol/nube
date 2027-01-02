@@ -2,8 +2,8 @@
 import type { TSchema } from 'typebox';
 import type { TLocalizedValidationError } from 'typebox/error';
 
-import { isRecord, ProjectError } from '../internal/checks';
-import { pointerSegments } from './json-schema';
+import { ProjectError } from '../internal/checks';
+import { pointerSegments, readFields } from './json-schema';
 import { admitsValue, AssertError, MAX_ISSUES, Value } from './typebox';
 import { tellUnions } from './unions';
 
@@ -95,14 +95,10 @@ export const decodeIssues = (error: unknown): SchemaIssue[] | null => {
 };
 
 /** The names of the fields a schema declares, at any depth. */
-const declaredFields = (schema: unknown): string[] => {
-  if (typeof schema !== 'object' || schema === null) {
-    return [];
-  }
-  const { properties } = schema as { properties?: unknown };
-  const declared = isRecord(properties) ? Object.keys(properties) : [];
-  return [...declared, ...Object.values(schema).flatMap(declaredFields)];
-};
+const declaredFields = (schema: unknown): string[] =>
+  typeof schema === 'object' && schema !== null
+    ? [...Object.keys(readFields(schema, 'properties')), ...Object.values(schema).flatMap(declaredFields)]
+    : [];
 
 /**
  * The pointers of issues for a log, each once: `*` stands for what the schema does not name, an index or a

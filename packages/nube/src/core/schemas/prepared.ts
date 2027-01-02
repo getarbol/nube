@@ -1,7 +1,7 @@
 import type { TSchema } from 'typebox';
 
 import { isRecord } from '../internal/checks';
-import { ANNOTATIONS, holdsData, schemasIn } from './bundle';
+import { ANNOTATIONS, changeSchemas, holdsData } from './bundle';
 import type { JsonSchema } from './bundle';
 /**
  * A schema in the form TypeBox checks fastest: names, `$id`s and `$ref`s are resolved once, not for every
@@ -116,7 +116,7 @@ const copySchema = (
   Object.assign(
     copy,
     rules,
-    schemasIn(rules, (below) => copySchema(below, named, copies)),
+    changeSchemas(rules, (below) => copySchema(below, named, copies)),
   );
   if (typeof reference === 'string') {
     const choices = (copy.allOf as unknown[] | undefined) ?? [];

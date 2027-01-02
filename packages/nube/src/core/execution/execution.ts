@@ -26,7 +26,7 @@ import { askedScopes } from '../schemas/expand';
 import { declaredPointers, refuseMismatch } from '../schemas/issues';
 import { pointerSegments } from '../schemas/json-schema';
 import { saysUrl } from '../schemas/pagination';
-import { writtenIn } from '../schemas/typebox';
+import { writeAnswer } from '../schemas/typebox';
 import { admitInput } from '../schemas/validation';
 import { awaitedAccess } from './access-answers';
 import { createAccess, hasAccess } from './access-check';
@@ -317,7 +317,7 @@ const runOperation = async <E, C, O extends Record<string, OperationShape>>(
     return err(declaredFailure(manifest.errors, called, answer.error));
   }
   refuseUnawaited();
-  const { json, issues } = writtenIn(operation.output, answer.value);
+  const { json, issues } = writeAnswer(operation.output, answer.value);
   if (issues.length > 0) {
     return err(standardErrors.RECORD_INCOMPLETE.create({ issues: issues.slice(0, MAX_FIELD_ISSUES) }));
   }

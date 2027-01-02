@@ -13,6 +13,7 @@ import type { TypeBoxType } from './contract';
 import * as dates from './dates';
 import * as documents from './documents';
 import * as fields from './fields';
+import { readFields } from './json-schema';
 import * as messages from './messages';
 import { isFromNube } from './named';
 import * as payerCodes from './payer-codes';
@@ -33,8 +34,7 @@ interface SharedSchema {
 const readStated = (schema: unknown): string => readShape(toContractSchema(schema as TypeBoxType));
 
 /** The names of the fields of an object, in order; none for anything else. */
-const fieldNames = (schema: unknown): string[] =>
-  isRecord(schema) && isRecord(schema.properties) ? Object.keys(schema.properties).toSorted() : [];
+const fieldNames = (schema: unknown): string[] => Object.keys(readFields(schema, 'properties')).toSorted();
 
 const isNamed = (exported: unknown): exported is TypeBoxType & { readonly $id: string } =>
   isRecord(exported) && typeof exported.$id === 'string';
@@ -160,7 +160,7 @@ const otherFields = (schema: unknown, nubes: unknown, path = ''): string[] => {
 };
 /** An answer that says it is an affiliation or an authorization is made from Nube's. */
 const answerRule: Rule = ({ node }) => {
-  const { object: kind } = isRecord(node) && isRecord(node.properties) ? node.properties : {};
+  const { object: kind } = readFields(node, 'properties');
   const answer = ANSWERS.find(({ properties }) => properties.object.const === onlyText(kind));
   const { $id: name } = { ...answer } as { $id?: string };
   // One of its name has its shape, by `nameRule`, and what `payerMapping` makes is made from it.
