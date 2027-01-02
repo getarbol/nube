@@ -3,6 +3,13 @@
 Notable changes to Nube, newest first. `@arbol-ai/nube` and `create-nube` are released
 together at one version. Dates are the dates of the release commits.
 
+## Unreleased
+
+### Observability
+
+- `observability.redactQueryString` is `false` by default: Cloudflare's logs and traces keep each URL with its query string, so a call can be followed whole. That string can name a person or carry a token;
+  state `redactQueryString: true` to remove it. A service that states it keeps what it says.
+
 ## 4.4.0 - 2027-01-01
 
 ### Guides are schemas

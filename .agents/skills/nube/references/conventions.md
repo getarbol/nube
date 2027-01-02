@@ -165,7 +165,7 @@ outlasts the wait. A route with no `output` answers `{}`.
   of the resource has its own schema: `status: t.Optional(Encounter.properties.status)`.
 - A route that reads one resource takes its id and, when it has related objects to bring, `expand`. Nothing else.
 - A lookup by sensitive data, such as a patient's document, is a GET too, with the field in the query and never in the path:
-  mark it `secret: true`. Nube keeps query strings out of the Worker's logs (`redactQueryString`), so leave that on. It is a POST with
+  mark it `secret: true`. The Worker's logs and traces keep the whole URL, unless `redactQueryString` is `true`. It is a POST with
   `effect: 'read'` only when its input does not fit in a URL, such as nested objects or a long list.
 
 ### Body

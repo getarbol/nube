@@ -175,8 +175,9 @@ input that cannot be read, such as a body that is no JSON. `reason` says [why a 
 learns. An input its schema refuses is the operation's own `INVALID_INPUT`, on its span. Under `vp dev` the request's own
 line says it all.
 
-No line, span or error holds a body, an input or output, a header, a URL, a query string, a token or a cookie. Hold your
-own to the same rule.
+No line, span or error of Nube holds a body, an input or output, a header, a URL, a query string, a token or a cookie.
+Hold your own to the same rule. Cloudflare's own record of each request has its whole URL, with the query string, unless
+[`redactQueryString`](#keep-less-or-send-it-elsewhere) is `true`.
 
 ## Request ids
 
@@ -206,7 +207,7 @@ export default defineConfig({
 | Setting                               | Default | Effect                                  |
 | ------------------------------------- | ------- | --------------------------------------- |
 | `enabled`                             | `true`  | Logs, traces and issues together        |
-| `redactQueryString`                   | `true`  | Query strings are removed from URLs     |
+| `redactQueryString`                   | `false` | `true` removes query strings from URLs  |
 | `logs.enabled`, `logs.invocationLogs` | `true`  | Your lines, and one for each invocation |
 | `traces.enabled`                      | `true`  | A trace for each invocation             |
 | `issues.enabled`                      | `true`  | Errors grouped into issues              |

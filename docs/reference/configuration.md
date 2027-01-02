@@ -115,7 +115,7 @@ its HTTP API; see [Bindings](../guides/bindings.md#other-workers). An environmen
 
 | Setting            | Default                                                                                                                                         |
 | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `observability`    | On, with invocation logs, traces and issues, query strings redacted                                                                             |
+| `observability`    | On, with invocation logs, traces and issues, query strings kept                                                                                 |
 | `exports`          | A Durable Object for each file of `durable-objects/`, over SQLite, and a Workflow for each of `workflows/`; an export you state wins            |
 | `triggers`         | A schedule for each file of `crons/`, a consumer for each of `queues/` and the addresses of `email/`; a trigger you state for the same one wins |
 | `previewUrls`      | `true` for the `preview` environment, and for production once `environments.preview` is declared; otherwise `false`                             |
