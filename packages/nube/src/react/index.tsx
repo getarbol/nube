@@ -216,9 +216,9 @@ const openSession = (connect: () => SessionProvider) => {
   };
 
   /** Ends the sign-in the browser comes back from, and answers the page it began at, where the app now is. */
-  const comeBack = async (from: SessionProvider) => {
+  const comeBack = async (auth: SessionProvider) => {
     try {
-      const page = await from.start();
+      const page = await auth.start();
       if (page !== undefined) {
         history.replaceState(null, '', localPath(page));
       }

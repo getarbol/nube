@@ -15,7 +15,7 @@ import type { TaskOperations } from '../core/execution/tasks';
 import { mediaType, readJsonResponse } from '../core/http/json';
 import { isInputHeaderName, isPathParameterValue, operationPathParameters } from '../core/http/paths';
 import { matchesScopes } from '../core/identity/scopes';
-import { isPlain, isRecord } from '../core/internal/checks';
+import { isPlain, isRecord, readList } from '../core/internal/checks';
 import { isRequestId } from '../core/internal/identifiers';
 import { untilAborted } from '../core/internal/wait';
 import { pointerSegments } from '../core/schemas/json-schema';
@@ -429,6 +429,13 @@ const pageAfter = ({ data: shown, hasMore, nextPage }: Page): string | undefined
 /** The items of the pages read. One function for every query, so Query runs it again only for other pages. */
 const flattenPages = <O>({ pages }: InfiniteData<O>): PageItem<O>[] =>
   (pages as Page[]).flatMap((page) => page.data) as PageItem<O>[];
+/** How a list goes on, and what it shows of its pages. */
+const paging = {
+  initialPageParam: undefined,
+  getNextPageParam: (page: unknown) => pageAfter(page as Page),
+  select: flattenPages,
+  retry: retryOnce,
+};
 /** The options of a list read a page at a time. */
 const pagesOptions = <O, E>(
   queryKey: QueryKey,
@@ -437,20 +444,14 @@ const pagesOptions = <O, E>(
   infiniteQueryOptions<O, E, PageItem<O>[], QueryKey, string | undefined>({
     queryKey,
     queryFn: ({ pageParam, signal }) => ask(pageParam, signal),
-    initialPageParam: undefined,
-    getNextPageParam: (page) => pageAfter(page as Page),
-    select: flattenPages,
-    retry: retryOnce,
+    ...paging,
   });
 /** The options of a list that waits for its input. */
 const waitingPages = <O, E>(queryKey: QueryKey) =>
   infiniteQueryOptions<O, E, PageItem<O>[], QueryKey, string | undefined>({
     queryKey,
     queryFn: skipToken,
-    initialPageParam: undefined,
-    getNextPageParam: (page) => pageAfter(page as Page),
-    select: flattenPages,
-    retry: retryOnce,
+    ...paging,
   });
 
 /** What a call sends. */
@@ -482,20 +483,19 @@ const readWhole = async (
   name: string,
   ask: (after: string | undefined) => Promise<Page>,
 ): Promise<Page['data']> => {
-  const readFrom = async (after: string | undefined, left: number): Promise<Page['data']> => {
+  const pages: Page[] = [];
+  let after: string | undefined;
+  do {
     const page = await ask(after);
+    pages.push(page);
     if (!page.hasMore) {
-      return page.data;
+      return pages.flatMap((shown) => shown.data);
     }
-    const next = pageAfter(page);
-    if (next === undefined || left === 1) {
-      throw new RangeError(
-        `${name}: a list of more than ${MOST_PAGES} pages is not read whole. Filter it, show it with infiniteQueryOptions, or read the pages you need with queryClient.infiniteQuery({ ...options, pages }).`,
-      );
-    }
-    return [...page.data, ...(await readFrom(next, left - 1))];
-  };
-  return await readFrom(undefined, MOST_PAGES);
+    after = pageAfter(page);
+  } while (after !== undefined && pages.length < MOST_PAGES);
+  throw new RangeError(
+    `${name}: a list of more than ${MOST_PAGES} pages is not read whole. Filter it, show it with infiniteQueryOptions, or read the pages you need with queryClient.infiniteQuery({ ...options, pages }).`,
+  );
 };
 
 /** What TanStack Query takes of a read: its query and, for a list, its pages and the whole of it. */
@@ -506,23 +506,23 @@ const queries = (group: string, route: Description, action: Action) => {
   const { maximum } = (fields.limit ?? {}) as { maximum?: number };
   const asked = withoutFalse(fields);
   /** The options of what a page asks, or of a query that waits for it. */
-  const from =
+  const choose =
     <Ready, Waiting>(asks: (input: Sent) => Ready, waits: () => Waiting) =>
     (input: Sent | SkipToken) =>
       typeof input === 'symbol' ? waits() : asks(asked(input));
   return {
-    queryOptions: from(
+    queryOptions: choose(
       (input) => readOptions([...key, input], (signal) => action(input, { signal })),
       () => waitingOptions(key),
     ),
-    infiniteQueryOptions: from(
+    infiniteQueryOptions: choose(
       (input) =>
         pagesOptions([...key, 'pages', input], (after, signal) =>
           action({ ...input, [paged]: after }, { signal }),
         ),
       () => waitingPages([...key, 'pages']),
     ),
-    allQueryOptions: from(
+    allQueryOptions: choose(
       ({ limit = maximum, ...input }) =>
         readOptions([...key, 'all', input], (signal) =>
           readWhole(
@@ -573,22 +573,10 @@ const TIMEOUT_MS = 30_000;
 const DEFAULT_MAX_RESPONSE_BYTES = 1024 * 1024;
 const MAX_FAILURE_BYTES = 16 * 1024;
 const MAX_ATTACHMENT_BYTES = 16 * 1024 * 1024;
-/** How one operation travels over HTTP. */
-interface Route {
-  method: string;
-  path: string;
-  parameters: string[];
-  /** Input field → request header, for a byte operation's metadata. */
-  headers: Record<string, string>;
-  bytes: boolean;
-  attachment: boolean;
-}
-/** A prepared request: its URL, headers and body, and the byte transfer's options when it sends bytes. */
+/** What a call sends besides its URL. */
 interface Prepared {
-  url: URL;
   headers: Headers;
-  body: BodyInit | undefined;
-  upload: BinaryCallOptions | undefined;
+  body?: BodyInit;
 }
 
 /** Whether a value travels as text by itself. */
@@ -610,27 +598,24 @@ const fieldText = (field: string, value: unknown): string => {
 };
 
 /**
- * Whether a value is a range, `{ gte: '2026-01-01' }`, and not an object of a class, such as a `Temporal`
- * date.
+ * Each field with a value, and a range, `{ gte: '2026-01-01' }`, as a field for each bound: `createdAt[gte]`.
+ * An object of a class, such as a `Temporal` date, is no range.
  */
-const isRange = (value: unknown): value is Record<string, unknown> => isRecord(value) && isPlain(value);
-
-/** Each field with a value, and a range as a field for each bound: `createdAt[gte]`. */
 const sentFields = (fields: [string, unknown][]): [string, unknown][] =>
   fields
-    .flatMap(([field, value]) =>
-      isRange(value)
-        ? Object.entries(value).map(([bound, edge]): [string, unknown] => [`${field}[${bound}]`, edge])
-        : [[field, value] satisfies [string, unknown]],
+    .flatMap(([field, value]): [string, unknown][] =>
+      isRecord(value) && isPlain(value)
+        ? Object.entries(value).map(([bound, edge]) => [`${field}[${bound}]`, edge])
+        : [[field, value]],
     )
     .filter(([, value]) => value !== undefined);
 
 /** Writes each field in the header the route names for it, or else in the URL's query string. */
-const writeFields = (route: Route, url: URL, rest: [string, unknown][]): Headers => {
+const writeFields = (route: Description, url: URL, rest: [string, unknown][]): Headers => {
   const headers = new Headers();
   for (const [field, value] of sentFields(rest)) {
     const text = fieldText(field, value);
-    const header = route.headers[field];
+    const header = route.headers?.[field];
     if (header) {
       headers.set(header, text);
     } else {
@@ -640,60 +625,46 @@ const writeFields = (route: Route, url: URL, rest: [string, unknown][]): Headers
   return headers;
 };
 
-/** A byte operation's request: the bytes as its body, and its other fields as headers or query. */
-const prepareBytes = (
-  route: Route,
-  url: URL,
-  rest: [string, unknown][],
-  options: CallOptions | undefined,
-): Prepared => {
-  const upload = options as BinaryCallOptions | undefined;
-  if (!(upload?.body instanceof Blob || upload?.body instanceof Uint8Array)) {
-    throw new TypeError(
-      'A byte operation takes the bytes in its second argument: { body }, a Blob or a Uint8Array.',
-    );
-  }
-  const headers = writeFields(route, url, rest);
-  if (!headers.has('content-type')) {
-    const type = upload.body instanceof Blob ? upload.body.type : '';
-    headers.set('content-type', type || 'application/octet-stream');
-  }
-  return { url, headers, body: upload.body, upload };
-};
-
-/** The service URL of one route, its path fields filled in and encoded. */
-const routeUrl = (route: Route, input: Record<string, unknown>, serviceUrl: (path: string) => URL): URL => {
-  let { path } = route;
-  for (const parameter of route.parameters) {
+/** A route's path, with its fields filled in and encoded. */
+const fillPath = (path: string, input: Sent): string =>
+  path.replaceAll(/\{(\w+)\}/gv, (_, parameter: string) => {
     const sent = input[parameter];
     if (!isPathParameterValue(sent)) {
       throw new TypeError(
         `${parameter}: a path value is text that is not empty, without slashes, dot segments or control characters.`,
       );
     }
-    path = path.replace(`{${parameter}}`, encodeURIComponent(sent));
-  }
-  return serviceUrl(path);
-};
+    return encodeURIComponent(sent);
+  });
 
-/** The call's URL, headers and body: path fields in the path, the rest in the query, headers or JSON body. */
+/**
+ * The call's headers and body. The fields its path leaves go in a JSON body, or in the query and the headers
+ * when it has none or sends bytes.
+ */
 const prepareRequest = (
-  route: Route,
-  input: Record<string, unknown>,
-  options: CallOptions | undefined,
-  serviceUrl: (path: string) => URL,
+  route: Description,
+  url: URL,
+  rest: [string, unknown][],
+  bytes: BinaryCallOptions['body'] | undefined,
 ): Prepared => {
-  const url = routeUrl(route, input, serviceUrl);
-  const rest = Object.entries(input).filter(([field]) => !route.parameters.includes(field));
-  if (route.bytes) {
-    return prepareBytes(route, url, rest, options);
+  if (route.body === 'bytes') {
+    if (!(bytes instanceof Blob || bytes instanceof Uint8Array)) {
+      throw new TypeError(
+        'A byte operation takes the bytes in its second argument: { body }, a Blob or a Uint8Array.',
+      );
+    }
+    const headers = writeFields(route, url, rest);
+    if (!headers.has('content-type')) {
+      const type = bytes instanceof Blob ? bytes.type : '';
+      headers.set('content-type', type || 'application/octet-stream');
+    }
+    return { headers, body: bytes };
   }
   if (route.method === 'GET' || route.method === 'DELETE') {
-    return { url, headers: writeFields(route, url, rest), body: undefined, upload: undefined };
+    return { headers: writeFields(route, url, rest) };
   }
   const headers = new Headers({ 'content-type': 'application/json' });
-  const body = JSON.stringify(Object.fromEntries(rest));
-  return { url, headers, body, upload: undefined };
+  return { headers, body: JSON.stringify(Object.fromEntries(rest)) };
 };
 
 /** An attachment's answer: the Response itself, once its declared length is within bounds. */
@@ -731,33 +702,26 @@ const decodeIssue = (issue: unknown): FieldIssue | null => {
 const refusal = (response: Response, body: unknown, problems: Contract['problems']) => {
   const id = response.headers.get('x-request-id');
   const requestId = isRequestId(id) ? id : '';
+  const isProblem = mediaType(response.headers.get('content-type')) === 'application/problem+json';
+  const { code, status, type, errors, data } = isProblem && isRecord(body) ? body : {};
+  const known = typeof code === 'string' ? problems[code] : undefined;
   if (
-    mediaType(response.headers.get('content-type')) === 'application/problem+json' &&
-    isRecord(body) &&
-    typeof body.code === 'string'
+    typeof code === 'string' &&
+    known?.status === response.status &&
+    known.status === status &&
+    known.type === type
   ) {
-    const known = problems[body.code];
-    if (
-      known &&
-      body.status === response.status &&
-      known.status === body.status &&
-      known.type === body.type
-    ) {
-      const issues = Array.isArray(body.errors)
-        ? body.errors
-            .slice(0, 100)
-            .map(decodeIssue)
-            .filter((part) => part !== null)
-        : [];
-      return new ClientError(body.code, known, { requestId, issues, data: body.data });
-    }
+    const issues = readList(errors)
+      .slice(0, 100)
+      .map(decodeIssue)
+      .filter((part) => part !== null);
+    return new ClientError(code, known, { requestId, issues, data });
   }
-  const unexpected = new ClientError(
+  return new ClientError(
     'INTERNAL_ERROR',
     { status: response.status, type: 'about:blank', retryable: false },
     { requestId },
   );
-  return unexpected;
 };
 
 /** Registered fields alone can receive a correction. Everything else remains in the form summary. */
@@ -834,51 +798,42 @@ interface Connection {
 }
 
 /** The method of one route: it sends a call and reads its answer, and carries what TanStack Query takes. */
-const operation = (group: string, description: Description, { contract, options, withToken }: Connection) => {
-  const origin = options.origin ?? globalThis.location.origin;
-  const route: Route = {
-    method: description.method,
-    path: description.path,
-    parameters: operationPathParameters(description.path),
-    bytes: description.body === 'bytes',
-    attachment: description.response === 'attachment',
-    headers: description.headers ?? {},
-  };
-  if (Object.values(route.headers).some((name) => !isInputHeaderName(name))) {
+const operation = (group: string, route: Description, { contract, options, withToken }: Connection) => {
+  const parameters = operationPathParameters(route.path);
+  if (Object.values(route.headers ?? {}).some((name) => !isInputHeaderName(name))) {
     throw new TypeError('Invalid input header');
   }
-  const asked = withoutFalse(inputFields(description.input));
-  const base = new URL(contract.base, origin);
+  const asked = withoutFalse(inputFields(route.input));
+  const base = new URL(contract.base, options.origin ?? globalThis.location.origin);
   const prefix = base.pathname.replace(/\/$/v, '');
-  const serviceUrl = (path: string) => new URL(`${prefix}${path}`, base.origin);
   const transport = options.fetch ?? fetch;
-  /** Sends one request after the hooks: they add headers, never the bearer, method, body or deadline. */
-  const send = async (url: URL, token: string, init: RequestInit & { signal: AbortSignal }) => {
-    const { signal } = init;
-    const request = new Request(url, { ...init, redirect: 'manual', credentials: 'omit', cache: 'no-store' });
+  /**
+   * Sends a call with this token and reads its answer, or throws what it was refused with. The hooks add
+   * headers, never the bearer, method, body or deadline.
+   */
+  const exchange = async (
+    url: URL,
+    token: string,
+    { signal, ...prepared }: Prepared & { signal: AbortSignal },
+  ) => {
+    const init: RequestInit = {
+      ...prepared,
+      method: route.method,
+      signal,
+      redirect: 'manual',
+      credentials: 'omit',
+      cache: 'no-store',
+    };
+    const request = new Request(url, init);
     await untilAborted(Promise.resolve(options.beforeRequest?.(request)), signal);
-    for (const [header, value] of new Headers(init.headers)) {
+    for (const [header, value] of prepared.headers) {
       request.headers.set(header, value);
     }
     request.headers.set('authorization', `Bearer ${token}`);
-    const response = await untilAborted(
-      transport(url, {
-        ...init,
-        headers: Object.fromEntries(request.headers),
-        redirect: 'manual',
-        credentials: 'omit',
-        cache: 'no-store',
-      }),
-      signal,
-    );
+    const sent = transport(url, { ...init, headers: Object.fromEntries(request.headers) });
+    const response = await untilAborted(sent, signal);
     await untilAborted(Promise.resolve(options.afterResponse?.(response, request)), signal);
-    return response;
-  };
-  /** Sends a prepared call with this token and reads its answer, or throws what it was refused with. */
-  const exchange = async ({ url, headers, body }: Prepared, token: string, signal: AbortSignal) => {
-    const init = { method: route.method, signal, headers, ...(body === undefined ? {} : { body }) };
-    const response = await send(url, token, init);
-    if (route.attachment && response.ok) {
+    if (route.response === 'attachment' && response.ok) {
       return attachmentAnswer(response);
     }
     const maxBytes = options.maxResponseBytes ?? DEFAULT_MAX_RESPONSE_BYTES;
@@ -898,25 +853,29 @@ const operation = (group: string, description: Description, { contract, options,
     const signals = [AbortSignal.timeout(timeout), options.signal?.(), callOptions?.signal];
     const signal = AbortSignal.any(signals.filter((entry): entry is AbortSignal => entry !== undefined));
     signal.throwIfAborted();
-    const prepared = prepareRequest(route, asked(input), callOptions, serviceUrl);
-    prepared.upload?.onUploadProgress?.(0);
-    const answer = await withToken((token) => exchange(prepared, token, signal), signal);
-    prepared.upload?.onUploadProgress?.(1);
+    const sent = asked(input);
+    const url = new URL(`${prefix}${fillPath(route.path, sent)}`, base.origin);
+    const rest = Object.entries(sent).filter(([field]) => !parameters.includes(field));
+    const upload = (route.body === 'bytes' ? callOptions : {}) as Partial<BinaryCallOptions> | undefined;
+    const prepared = prepareRequest(route, url, rest, upload?.body);
+    upload?.onUploadProgress?.(0);
+    const answer = await withToken((token) => exchange(url, token, { ...prepared, signal }), signal);
+    upload?.onUploadProgress?.(1);
     return answer;
   };
   const operationClient = Object.assign(call, {
-    input: description.input,
-    permissions: Object.freeze([...(description.permissions ?? [])]),
-    scopeMatch: description.scopeMatch ?? 'any',
+    input: route.input,
+    permissions: Object.freeze([...(route.permissions ?? [])]),
+    scopeMatch: route.scopeMatch ?? 'any',
   });
-  if (route.bytes) {
+  if (route.body === 'bytes') {
     return operationClient;
   }
   return Object.assign(
     operationClient,
-    description.effect === 'read'
-      ? queries(group, description, call)
-      : { mutationOptions: () => mutation(group, description, call) },
+    route.effect === 'read'
+      ? queries(group, route, call)
+      : { mutationOptions: () => mutation(group, route, call) },
   );
 };
 
@@ -996,12 +955,8 @@ export const submit = async <T>(action: Promise<T>): Promise<Outcome<T>> => {
  */
 export const whenAccepted =
   <T, V>(learn: (data: T, client: QueryClient, variables: V) => unknown) =>
-  (answer: Outcome<T>, variables: V, onMutateResult: unknown, context: MutationFunctionContext) => {
-    if (answer.problem) {
-      return undefined;
-    }
-    return learn(answer.data, context.client, variables);
-  };
+  (answer: Outcome<T>, variables: V, onMutateResult: unknown, context: MutationFunctionContext) =>
+    answer.problem ? undefined : learn(answer.data, context.client, variables);
 
 /** The queue of writes to one record. */
 export const oneAtATime = (
