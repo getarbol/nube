@@ -20,7 +20,7 @@ import { problemType } from '../core/http/problems';
 import { isRecord } from '../core/internal/checks';
 import { holdsData } from '../core/schemas/bundle';
 import { wireInput } from '../core/schemas/input';
-import { workersStandIn } from './create';
+import { workersStandInFile } from './create';
 import type { PreparedProject } from './prepare';
 import { relativeModule } from './prepare/discover';
 import { namesModule } from './prepare/modules';
@@ -177,7 +177,7 @@ const evaluation = (root: string): InlineConfig => ({
   configFile: false,
   logLevel: 'silent',
   resolve: {
-    alias: { 'cloudflare:workers': workersStandIn() },
+    alias: { 'cloudflare:workers': workersStandInFile() },
   },
 });
 

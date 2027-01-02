@@ -82,7 +82,7 @@ try {
   const readStatus = async (id: string) =>
     ((await (await call(`/api/v1/service-requests/${id}`)).json()) as { status: string }).status;
 
-  const requestFor = async (documentNumber: string) => {
+  const requestTest = async (documentNumber: string) => {
     const patientId = await create('/api/v1/patients', {
       document: { documentType: 'CC', documentNumber },
       given: ['Ana', 'María'],
@@ -91,13 +91,13 @@ try {
     });
     return await create('/api/v1/service-requests', { patientId, code: '2339-0', name: 'Glucose' });
   };
-  const id = await requestFor('1020304050');
+  const id = await requestTest('1020304050');
   // It prepares the project for production beside the server, which goes on as it was.
   execFileSync('bun', ['x', 'nube', 'check'], { cwd: CLINIC.directory, stdio: 'pipe' });
   assert.equal((await call(`/api/v1/service-requests/${id}/report`)).status, 409);
 
   // Somebody the payer does not know: it said so over HTTP, and the request ends there.
-  const uncovered = await requestFor('99999999');
+  const uncovered = await requestTest('99999999');
   await eventually(
     'the payer to refuse',
     async () => (await readStatus(uncovered)) === 'revoked' || undefined,
@@ -168,16 +168,16 @@ try {
     nextPage?: string | null;
     totalCount?: number;
   };
-  const requestsAt = async (path: string) =>
+  const readRequests = async (path: string) =>
     (await (await call(`/api/v1/service-requests${path}`)).json()) as Page;
   const query = encodeURIComponent("status:'completed,revoked' AND authoredOn>='2026-01-01'");
-  const first = await requestsAt(`/search?query=${query}&limit=1&expand[]=totalCount`);
+  const first = await readRequests(`/search?query=${query}&limit=1&expand[]=totalCount`);
   assert.equal(first.url, '/api/v1/service-requests/search');
   assert.ok((first.totalCount ?? 0) >= 2);
-  const second = await requestsAt(`/search?query=${query}&limit=1&page=${first.nextPage}`);
+  const second = await readRequests(`/search?query=${query}&limit=1&page=${first.nextPage}`);
   assert.notEqual(second.data[0]?.id, first.data[0]?.id);
-  assert.ok((await requestsAt('?authoredOn[gte]=2026-01-01')).data.some((request) => request.id === id));
-  assert.deepEqual((await requestsAt('?authoredOn[lt]=2026-01-01')).data, []);
+  assert.ok((await readRequests('?authoredOn[gte]=2026-01-01')).data.some((request) => request.id === id));
+  assert.deepEqual((await readRequests('?authoredOn[lt]=2026-01-01')).data, []);
   assert.match(await askAgent('search_lab_requests', { query: "status:'completed'" }), /search_result/v);
 
   // A skill put in the bucket while the Worker runs is served beside the one of the code.

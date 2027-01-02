@@ -12,7 +12,7 @@ import { checkDirectory, runDev, WorkspaceError } from './workspace';
 /** The help the command prints for `--help` or a usage mistake. */
 const USAGE = [
   'Usage: nube init <new-directory> [--name <name>] [--no-web] [--no-mcp] [--no-monorepo]',
-  '                                 [--package-manager bun|pnpm|npm]',
+  '                                 [--payer [--authorizations]] [--package-manager bun|pnpm|npm]',
   '       nube gen route <method> <path> [--mcp | --tool <mcp_tool_name>] [--root <directory>]',
   '       nube gen tool <name> [--root <directory>]',
   "       nube gen cron <name> ['0 8 * * *'] [--root <directory>]",
@@ -27,7 +27,8 @@ const USAGE = [
   '       nube crons [directory] [--push]',
   '',
   'init      creates a workspace with its first app in apps/, or adds an app to the workspace it runs in: an API',
-  '          whose greeting route is also an MCP tool, and a React app unless --no-web.',
+  '          whose greeting route is also an MCP tool, and a React app unless --no-web. --payer makes an integration',
+  '          with a payer instead: who it covers and, with --authorizations, what it authorized.',
   'gen       writes one file: a route, whose handler you write, or an MCP tool, a cron, a queue consumer, a Workflow, a',
   '          Durable Object or an email handler that runs as it is, bound to env with its trigger declared.',
   "skills    links the installed Nube skill into the project's .agents and .claude skill folders.",
@@ -78,6 +79,8 @@ const OPTIONS = {
   web: { type: 'boolean', default: true },
   mcp: { type: 'boolean' },
   monorepo: { type: 'boolean', default: true },
+  payer: { type: 'boolean', default: false },
+  authorizations: { type: 'boolean', default: false },
   'package-manager': { type: 'string', default: 'bun' },
   tool: { type: 'string' },
   root: { type: 'string', default: '.' },
@@ -135,9 +138,17 @@ const init = async ([target]: readonly string[], flags: Flags): Promise<Report> 
     throw new TypeError('Use --package-manager bun, pnpm or npm.');
   }
   const name = flags.name ?? basename(resolve(target));
-  const { mcp, web, monorepo } = flags;
-  const details = scaffold(target, name, { mcp: mcp !== false, web, monorepo, packageManager });
-  const serves = details.mcp ? 'an API and its MCP server' : 'an API';
+  const { mcp, web, monorepo, payer, authorizations } = flags;
+  const details = scaffold(target, name, {
+    mcp: mcp !== false,
+    web,
+    monorepo,
+    payer,
+    authorizations,
+    packageManager,
+  });
+  const api = details.payer ? 'an integration with a payer' : 'an API';
+  const serves = details.mcp ? `${api} and its MCP server` : api;
   const app = details.web ? ' with a web app' : '';
   return {
     details,

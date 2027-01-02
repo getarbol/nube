@@ -235,5 +235,13 @@ describe('what it reads', () => {
     asked = [];
     await session({ cookies: kept }).visit('/home');
     expect(sentCookies()).toEqual(['session=opened']);
+    // One that never visited has what it was given, and two first visits at once share one session.
+    expect(session({ cookies: kept }).cookies()).toEqual(kept);
+    expect(session().cookies()).toBeUndefined();
+    const shared = session();
+    await Promise.all([shared.visit('/login', { body: new URLSearchParams() }), shared.visit('/home')]);
+    asked = [];
+    await shared.visit('/home');
+    expect(sentCookies()).toEqual(['session=opened']);
   });
 });

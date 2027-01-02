@@ -12,6 +12,10 @@ dist/
 
 .turbo/
 packages/nube/skills/
+packages/nube/templates/payer/routes/
+packages/nube/templates/payer/tests/support/
+packages/nube/templates/payer/tests/integration.test.ts.template
+packages/nube/templates/authorizations/routes/
 packages/nube/LICENSE
 packages/create-nube/LICENSE
 

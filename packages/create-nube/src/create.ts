@@ -15,6 +15,10 @@ export interface ProjectChoice {
   web: boolean;
   /** Whether it starts a workspace with the app in `apps/`. Inside a workspace, the app joins it either way. */
   monorepo: boolean;
+  /** Whether it is an integration with a payer, which is an API and an MCP server. */
+  payer: boolean;
+  /** Whether that integration also lists what the payer authorized. */
+  authorizations: boolean;
 }
 
 /** Asks one question and answers what the person typed, or nothing for an empty answer. */
@@ -23,11 +27,15 @@ export type Ask = (question: string) => Promise<string>;
 /** The help `--help` prints. */
 export const USAGE = [
   'Usage: create-nube [directory] [--name <name>] [--no-web] [--no-mcp] [--no-monorepo] [--yes]',
+  '       create-nube [directory] --payer [--authorizations] [--name <name>] [--no-monorepo] [--yes]',
   '',
   'Creates a Nube project: an API on Cloudflare Workers whose greeting route is also an MCP tool,',
   'and a React app, in a Bun and Vite+ workspace that more apps can join. Inside a workspace it',
   'adds the app to it: create-nube apps/laboratory. In a terminal it asks for what the arguments',
   'leave out; --yes takes the defaults: nube-app, with MCP, a web app and a workspace.',
+  '',
+  '--payer makes an integration with a payer: whether it covers a person and, with --authorizations,',
+  'what it authorized. Its checks say what is left to write.',
 ].join('\n');
 
 /** A yes-or-no answer, or the default for an empty one. */
@@ -62,6 +70,8 @@ export const chooseProject = async (
       web: { type: 'boolean' },
       mcp: { type: 'boolean' },
       monorepo: { type: 'boolean' },
+      payer: { type: 'boolean', default: false },
+      authorizations: { type: 'boolean', default: false },
       yes: { type: 'boolean', short: 'y', default: false },
       help: { type: 'boolean', default: false },
     },
@@ -78,10 +88,15 @@ export const chooseProject = async (
   /** What an option says, else what the person answers, else yes. */
   const chosen = async (option: boolean | undefined, question: string): Promise<boolean> =>
     option ?? (interactive ? yes(await interactive(question), true) : true);
-  const mcp = await chosen(values.mcp, 'Serve its routes to agents over MCP? (Y/n) ');
-  const web = await chosen(values.web, 'Add a React web app? (Y/n) ');
+  const { payer, authorizations } = values;
+  const mcp = await chosen(
+    payer ? (values.mcp ?? true) : values.mcp,
+    'Serve its routes to agents over MCP? (Y/n) ',
+  );
+  const web = await chosen(payer ? false : values.web, 'Add a React web app? (Y/n) ');
   const monorepo = await chosen(values.monorepo, 'Start a workspace that more apps can join? (Y/n) ');
-  return { directory, name: values.name ?? basename(resolve(directory)), mcp, web, monorepo };
+  const name = values.name ?? basename(resolve(directory));
+  return { directory, name, mcp, web, monorepo, payer, authorizations };
 };
 
 /** A package manager a project is created for. */
@@ -98,7 +113,7 @@ export const packageManager = (userAgent = ''): PackageManager => {
 
 /** The arguments of `nube init` for a project installed with `manager`. */
 export const initArguments = (
-  { directory, name, mcp, web, monorepo }: ProjectChoice,
+  { directory, name, mcp, web, monorepo, payer, authorizations }: ProjectChoice,
   chosenManager: PackageManager,
 ): string[] => [
   'init',
@@ -108,6 +123,8 @@ export const initArguments = (
   ...(web ? ['--web'] : ['--no-web']),
   ...(mcp ? [] : ['--no-mcp']),
   ...(monorepo ? [] : ['--no-monorepo']),
+  ...(payer ? ['--payer'] : []),
+  ...(authorizations ? ['--authorizations'] : []),
   '--package-manager',
   chosenManager,
 ];
@@ -140,7 +157,8 @@ export const create = async (
   }
   const chosenManager = packageManager(io.userAgent);
   io.nube(initArguments(choice, chosenManager));
-  const serves = choice.mcp ? 'an API and its MCP server' : 'an API';
+  const api = choice.payer ? 'an integration with a payer' : 'an API';
+  const serves = choice.mcp ? `${api} and its MCP server` : api;
   io.print(
     [
       `Created ${choice.name}, ${serves}${choice.web ? ' with a web app' : ''}.`,
@@ -150,6 +168,7 @@ export const create = async (
       `  ${chosenManager} run verify`,
       `  ${chosenManager} run dev`,
       '',
+      ...(choice.payer ? ['verify says what is left to write, and AGENTS.md how to write it.'] : []),
       'Set origin and tokens.issuer in nube.config.ts before deploying.',
       'Deploy with Workers Builds: README.md lists its build and deploy commands.',
     ].join('\n'),

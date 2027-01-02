@@ -1,0 +1,35 @@
+import { PayerDocument } from '@arbol-ai/nube';
+import type { Context, Static } from '@arbol-ai/nube';
+import { UpstreamError } from '@arbol-ai/nube/fetch';
+import { portalSession } from '@arbol-ai/nube/portal';
+
+// TODO: how it enters the portal.
+
+/** The documents that the portal looks for, by their code here and not in its page. */
+export const Document = PayerDocument(['CC']);
+export type Document = Static<typeof Document>;
+
+/**
+ * How entering the portal can fail, besides a portal that does not answer: `CREDENTIALS_REJECTED`,
+ * `SESSION_EXPIRED`… Each route lists them.
+ */
+export const PORTAL_ERRORS = ['PROVIDER_PROTOCOL_CHANGED'] as const;
+/** What a function of the portal receives: who asks, with the bindings and those errors. */
+export type PortalContext = Context<(typeof PORTAL_ERRORS)[number]>;
+
+/** What the portal shows, title by title, as it writes it. */
+export type Sheet = Readonly<Record<string, string>>;
+
+/** What the portal says of a person, or undefined when it says that it knows nobody with that document. */
+export const readAffiliate = async (
+  { errors }: PortalContext,
+  { documentType, documentNumber }: Document,
+): Promise<Sheet | undefined> => {
+  const { visit } = portalSession({ origin: 'https://portal.example.com' });
+  const { status } = await visit(`/?${new URLSearchParams({ documentType, documentNumber })}`);
+  if (status !== 200) {
+    throw new UpstreamError('refused', { method: 'GET', status });
+  }
+  // Read the page here. One that says neither who it found nor that it found nobody has changed.
+  throw errors.PROVIDER_PROTOCOL_CHANGED();
+};

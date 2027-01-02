@@ -22,6 +22,7 @@ import { dirname, join, resolve } from 'node:path';
 
 import { checkApp, checkService } from './check-app';
 import { checkGrowth } from './check-growth';
+import { checkAuthorizations, checkInsurer } from './check-insurer';
 import { checkStarterGreetings } from './starter-greetings';
 
 const directory = mkdtempSync(join(tmpdir(), 'nube-build-'));
@@ -112,6 +113,16 @@ try {
     assert.match(refused.stdout + refused.stderr, diagnostic);
   }
   rmSync(memberProbe);
+  // An integration with a payer, on its own and as one more app of the workspace.
+  const insurer = join(directory, 'insurer');
+  create(insurer, [insurer], '--payer', '--no-monorepo');
+  execFileSync('bun', ['install', '--ignore-scripts'], { cwd: insurer, stdio: 'inherit' });
+  checkInsurer(insurer);
+  const coverage = join(workspace, 'apps/coverage');
+  create(coverage, [coverage], '--payer', '--authorizations');
+  execFileSync('bun', ['install', '--ignore-scripts'], { cwd: workspace, stdio: 'inherit' });
+  checkAuthorizations(coverage);
+  rmSync(coverage, { recursive: true });
   create(cwd, [cwd], '--no-monorepo');
   const sources = ['vite.config.ts', 'cloudflare.config.ts', 'package.json'];
   const configurations = () => sources.map((file) => readFileSync(join(cwd, file), 'utf-8'));

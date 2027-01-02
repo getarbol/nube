@@ -1,0 +1,32 @@
+# __PROJECT_NAME__: an integration with a payer
+
+It asks the portal of one payer whether it covers a person, and answers in the words that every payer shares. It stores nothing.
+
+## What is left to write
+
+`__RUN__ verify` refuses each `TODO` and says where it is. Write these files and no other, and take its `TODO` out of each:
+
+| File | What it says |
+| --- | --- |
+| `lib/portal.ts` | How it enters the portal: the documents it looks for, each way it can fail, and how its page is read |
+| `lib/answers.ts` | Which word of the portal goes in each field, and who the payer is |
+| `tests/examples.ts` | Its invented examples: what the portal shows in each case, or why a case does not apply |
+| `lib/authorizations.ts`, when it is here | The same, of what the payer authorized |
+
+Everything else is the same in every integration. A route, `tests/support/` or `tests/integration.test.ts` that has to change is a
+question for Nube, not for this project.
+
+## Rules of an integration
+
+- **A failure is never an absence.** `readAffiliate` answers `undefined` only when the portal says that it knows nobody. A portal that is
+  down, a page that changed or a login that was refused is an error.
+- **A word that nobody has confirmed is `custom`**, never the closest code. Add it to `words` once somebody at the payer says what it means.
+- **Every field that the portal shows has a place**, in the table or in its `details`. A test says which title has none.
+- **The types of document are `PayerDocument([...])`**, never a list of your own: the build refuses it.
+- **A password is sent once.** When its answer is lost, say `SIGN_IN_OUTCOME_UNKNOWN` and wait: a second try can lock the account.
+- **It reads and never writes.** It opens what the answer needs, and nothing that can create or change a record.
+- **Nothing real is written down.** People, numbers, logins and pages in code, tests, logs and commits are invented.
+- **An account of the portal is a secret**: one for the service, in `env` of `nube.config.ts`, or the one each organization connected.
+
+Read `docs/guides/payers.md` for the fields and the statuses, and `docs/guides/provider-integrations.md` for the portal, its accounts and
+the tests, both below `__ROOT__.agents/skills/nube/`.

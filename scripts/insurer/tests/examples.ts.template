@@ -1,0 +1,51 @@
+/** What the portal shows in each case. Every person, number and word of a person in it is invented. */
+import type { IntegrationCases } from '@arbol-ai/nube/testing';
+
+import type { Sheet } from '#lib/portal';
+
+import { createService } from './support/service';
+import type { Portal } from './support/service';
+
+const person = { documentType: 'TI', documentNumber: '1000000001' } as const;
+const { openService, openEveryOperation } = createService(person, {});
+
+/** The person, with every field that the portal has. */
+const leo: Sheet = {
+  Condición: 'AL DÍA',
+  Clase: 'TARJETA',
+  Identificación: '1000000001',
+  Nombres: 'LEO',
+  Apellidos: 'PRUEBA INVENTADA',
+  Nacimiento: '12/26/2014',
+  'Vinculado desde': '02/28/2019',
+  'Sede asignada': 'SEDE EJEMPLO',
+  Programa: 'CRECIMIENTO',
+};
+const showTable = (sheet: Sheet): string => {
+  const rows = Object.entries(sheet).map(([title, text]) => `<tr><th>${title}</th><td>${text}</td></tr>`);
+  return `<table>${rows.join('')}</table>`;
+};
+/** A portal that lists these people, or that says that it found nobody. */
+const shows =
+  (...people: Sheet[]): Portal =>
+  () =>
+    new Response(people.map(showTable).join('') || '<p>Ningún usuario</p>');
+
+export const cases: IntegrationCases = {
+  person,
+  active: () => openService(shows(leo)),
+  inactive: () => openService(shows({ ...leo, Condición: 'RETIRO VOLUNTARIO' })),
+  notFound: () => openService(shows()),
+  unknownWord: (word) => openService(shows({ ...leo, Condición: word })),
+  unknownField: ({ title, value }) => openService(shows({ ...leo, [title]: value })),
+  blankFields: () => openService(shows({ ...leo, Programa: '', 'Sede asignada': '-' })),
+  severalResults: () => openService(shows({ ...leo, Clase: 'CÉDULA', Nombres: 'OTRA PERSONA' }, leo)),
+  portalDown: () => openEveryOperation(() => new Response('Bad Gateway', { status: 502 })),
+  credentialsRefused: { doesNotApply: 'The portal asks for no login.' },
+  pageChanged: () => openEveryOperation(() => new Response('<h1>Estrenamos portal</h1>')),
+  sessionExpired: { doesNotApply: 'The portal asks for no login.' },
+  passwordUnanswered: { doesNotApply: 'The portal asks for no login.' },
+  twoOrganizations: { doesNotApply: 'The portal says the same to everybody, and nothing is kept.' },
+  bookingUnanswered: { doesNotApply: 'It reads, and never books.' },
+  sameSlot: { doesNotApply: 'It reads, and never books.' },
+};

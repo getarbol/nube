@@ -1,0 +1,23 @@
+import { Affiliation, PatientSummary, payerMapping } from '@arbol-ai/nube';
+
+// TODO: which word of the portal goes in each field.
+
+/** Who the payer is, where, and when it said so. */
+export const payer = () => ({
+  payerCode: 'EPS000',
+  payerName: '__PROJECT_NAME__',
+  timeZone: 'America/Bogota',
+  checkedAt: Temporal.Now.instant(),
+});
+
+/**
+ * Where the portal shows each field of an affiliation, by its title there. Nube reads the words that every
+ * payer says, and `words` has those of this one alone. What only this payer shows goes in `details`.
+ */
+export const affiliation = payerMapping(Affiliation, {
+  status: { title: 'Estado', words: {} },
+  patient: payerMapping(PatientSummary, {
+    documentType: 'Tipo de documento',
+    documentNumber: 'Número de documento',
+  }),
+});

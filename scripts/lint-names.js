@@ -19,14 +19,14 @@ const wholeNames = {
     },
   },
   create: (context) => {
-    const check = (id) => {
+    const refuseHalfName = (id) => {
       if (id?.type === 'Identifier' && HALF.test(id.name) && !WHOLE.test(id.name)) {
         context.report({ node: id, messageId: 'half', data: { name: id.name } });
       }
     };
     return {
-      FunctionDeclaration: ({ id }) => check(id),
-      VariableDeclarator: ({ id, init }) => init && FUNCTION.test(init.type) && check(id),
+      FunctionDeclaration: ({ id }) => refuseHalfName(id),
+      VariableDeclarator: ({ id, init }) => init && FUNCTION.test(init.type) && refuseHalfName(id),
     };
   },
 };

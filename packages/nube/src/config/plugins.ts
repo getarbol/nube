@@ -9,7 +9,7 @@ import { cloudflare } from '@cloudflare/vite-plugin';
 import type { WorkerConfig } from 'cf/config';
 import type { Plugin, PluginOption } from 'vite';
 
-import { workersStandIn } from '../tooling/create';
+import { workersStandInFile } from '../tooling/create';
 import { ensureDevelopmentToken } from '../tooling/development';
 import type { PreparedProject } from '../tooling/prepare';
 import { PROJECT_DIRECTORIES } from '../tooling/prepare/files';
@@ -226,7 +226,7 @@ export const nubePlugins = async (options: NubeOptions, own: PluginOption = []):
     const testing: Plugin = {
       name: 'nube:test',
       config: () => ({
-        resolve: { alias: { 'cloudflare:workers': workersStandIn() } },
+        resolve: { alias: { 'cloudflare:workers': workersStandInFile() } },
         test: { server: { deps: { inline: [/@arbol-ai\/nube/v] } } },
       }),
     };
