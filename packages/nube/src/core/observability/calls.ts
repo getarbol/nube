@@ -65,14 +65,14 @@ const annotateOutcome = (outcome: CallOutcome): void => {
   });
 };
 
-/** How a line says that a call failed: `404 NOTE_NOT_FOUND`, `401 UNAUTHORIZED (aud)`, or its status alone. */
-const failedWith = ({ status, code, reason }: Exclude<CallOutcome, { ok: true }>): string =>
-  [status, code, reason && `(${reason})`].filter(Boolean).join(' ');
-
-/** Under `vp dev`, a call's line: `POST /api/v1/notes ok 12 ms`, `tools/call get_note 404 NOT_FOUND 3 ms`. */
-const showEnded = (name: string, outcome: CallOutcome, startedAt: number): void => {
-  showFinished(name, outcome.ok ? 'ok' : failedWith(outcome), startedAt);
-};
+/**
+ * How a line says that a call ended: `ok`, `404 NOTE_NOT_FOUND`, `401 UNAUTHORIZED (aud)`, or its status
+ * alone.
+ */
+const showOutcome = (outcome: CallOutcome): string =>
+  outcome.ok
+    ? 'ok'
+    : [outcome.status, outcome.code, outcome.reason && `(${outcome.reason})`].filter(Boolean).join(' ');
 
 /** Runs a call in a span of its own, which says what it is and how it ended. Under `vp dev` it has a line too. */
 export const observeCall = async <Answer>(
@@ -86,7 +86,7 @@ export const observeCall = async <Answer>(
     const answer = await work();
     const ended = outcome(answer);
     annotateOutcome(ended);
-    showEnded(call.name, ended, startedAt);
+    showFinished(call.name, showOutcome(ended), startedAt);
     return answer;
   };
   return await inSpan(call.name, observed, createSpanAttributes(service, call));
@@ -130,7 +130,7 @@ export const observeRequest = (
   };
   const end: ObservedRequest['end'] = (outcome) => {
     settle(outcome);
-    showEnded(known.name ?? requested, outcome, startedAt);
+    showFinished(known.name ?? requested, showOutcome(outcome), startedAt);
   };
   const carry: ObservedRequest['carry'] = async (call, work, outcome) => {
     learn(call);
@@ -142,13 +142,11 @@ export const observeRequest = (
     if (ended) {
       return;
     }
-    if (status >= 400) {
-      end({ ok: false, status });
-    } else if (known.surface === 'mcp') {
+    if (status < 400 && known.surface === 'mcp') {
       // Each tool it calls has a line of its own, and a client that only lists them needs none.
       annotateOutcome({ ok: true });
     } else {
-      end({ ok: true });
+      end(status < 400 ? { ok: true } : { ok: false, status });
     }
   };
   learn({});

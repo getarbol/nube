@@ -10,7 +10,7 @@ import type { Result } from '../errors/result';
 import type { Principal } from '../identity/admission';
 import { isRecord, ProjectError } from '../internal/checks';
 import { delay, untilAborted } from '../internal/wait';
-import { annotateSpan, inSpan, logFailure, showFinished, switchedOn } from '../observability/telemetry';
+import { annotateSpan, inSpan, isEnabled, logFailure, showFinished } from '../observability/telemetry';
 import type { BackgroundContext, LogFields } from '../observability/telemetry';
 import { timeOrderedUuid } from '../schemas/ids';
 import type { ExecutionCall } from './execution';
@@ -532,7 +532,7 @@ interface MeterDelivery<E> {
 const scheduleDelivery = <E>(delivery: MeterDelivery<E>, events: () => UsageEvent<string>[]): void => {
   const { meter, env, background, fields } = delivery;
   try {
-    if (!switchedOn(meter.enabled, env, 'nube.meter.switch_failed')) {
+    if (!isEnabled(meter.enabled, env, 'nube.meter.switch_failed')) {
       return;
     }
     const deliverLater = async () => {
@@ -581,7 +581,7 @@ const verdict = async <E>(
   request: UsageRequest<string>,
   fields: LogFields,
 ) => {
-  if (!meter.check || !switchedOn(meter.enabled, env, 'nube.meter.switch_failed')) {
+  if (!meter.check || !isEnabled(meter.enabled, env, 'nube.meter.switch_failed')) {
     return { allowed: true };
   }
   try {
