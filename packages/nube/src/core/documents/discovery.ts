@@ -81,9 +81,8 @@ export const describeIcon = (service: Pick<DiscoveredService, 'icon' | 'origin'>
   if (!service.icon) {
     return undefined;
   }
-  const src = new URL(service.icon, service.origin).href;
-  const extension = new URL(src).pathname.split('.').pop()?.toLowerCase() ?? '';
-  const mimeType = ICON_TYPES[extension];
+  const { href: src, pathname } = new URL(service.icon, service.origin);
+  const mimeType = ICON_TYPES[pathname.split('.').pop()?.toLowerCase() ?? ''];
   return { src, ...(mimeType ? { mimeType } : {}), sizes: ['any'] };
 };
 
@@ -91,16 +90,10 @@ export const describeIcon = (service: Pick<DiscoveredService, 'icon' | 'origin'>
 export const yamlText = (value: unknown): string => `${JSON.stringify(value, null, 2)}\n`;
 
 /** Whether redirect paths are a nonempty list of paths on the origin, without a query or a fragment. */
-const validRedirectPaths = (paths: unknown): boolean => {
-  if (!Array.isArray(paths) || paths.length === 0) {
-    return false;
-  }
-  const everyPathValid = paths.every(
-    (path) =>
-      typeof path === 'string' && path.startsWith('/') && !path.startsWith('//') && !/[?#\\\s]/v.test(path),
-  );
-  return everyPathValid;
-};
+const validRedirectPaths = (paths: unknown): boolean =>
+  Array.isArray(paths) &&
+  paths.length > 0 &&
+  paths.every((path) => typeof path === 'string' && /^\/(?!\/)[^?#\\\s]*$/v.test(path));
 
 /**
  * The OAuth Client ID Metadata Document of the web app. Its URL is its `client_id`, so an authorization
@@ -124,8 +117,7 @@ const clip = (text: string, max: number): string => {
     return flat;
   }
   const cut = flat.slice(0, max - 1);
-  const clipped = cut.slice(0, Math.max(cut.lastIndexOf(' '), 1));
-  return `${clipped}…`;
+  return `${cut.slice(0, Math.max(cut.lastIndexOf(' '), 1))}…`;
 };
 
 /**
@@ -135,7 +127,7 @@ const clip = (text: string, max: number): string => {
 const serverCard = (service: DiscoveredService, mcpPath: string) => {
   const icon = describeIcon(service);
   const host = new URL(service.origin).hostname.split('.').toReversed().join('.');
-  const card = {
+  return {
     $schema: SERVER_CARD_SCHEMA,
     name: `${host}/${service.name}`,
     version: service.version,
@@ -145,8 +137,13 @@ const serverCard = (service: DiscoveredService, mcpPath: string) => {
     ...(icon ? { icons: [icon] } : {}),
     remotes: [{ type: 'streamable-http', url: `${service.origin}${mcpPath}` }],
   };
-  return card;
 };
+
+/** How a document at the origin's root that keeps its own caching is written. */
+interface PublicDocument {
+  type: string;
+  describe: (service: DiscoveredService) => object;
+}
 
 /** A public document's text and the entity tag a digest of it gives, computed once per origin. */
 interface PublicText {
@@ -223,14 +220,9 @@ export const createDiscovery = <E, C, O extends Record<string, OperationShape>>(
   );
   const operations = Object.entries(manifest.operations);
   const mcpTransport = transports.mcp;
-  const publishesOpenApi = operations.some(([, op]) => isPublishedOperation(op));
-  /** The OpenAPI document's URL at an origin, which protected-resource metadata names when it publishes one. */
-  const resourceDocumentation = (origin: string) =>
-    publishesOpenApi ? { resource_documentation: `${origin}${paths.mount('/openapi.json')}` } : {};
-  const cardPath =
-    mcpTransport && options.discovery?.serverCard !== false
-      ? `${mcpTransport.path === '/' ? '' : mcpTransport.path}/server-card`
-      : null;
+  const openApiPath = operations.some(([, op]) => isPublishedOperation(op))
+    ? paths.mount('/openapi.json')
+    : null;
   const servesReferences = options.discovery?.llmsTxt !== false;
   let document: Record<string, unknown> | undefined;
   // Each text by its format and origin, the oldest dropped first: a Worker reached at many hosts, such as
@@ -241,26 +233,39 @@ export const createDiscovery = <E, C, O extends Record<string, OperationShape>>(
   // dropped first like the OpenAPI texts.
   const publicTexts = new Map<string, PublicText>();
 
-  /** The public document at `path` and `origin`, as `build` writes it, with its entity tag. */
-  const publicText = async (path: string, origin: string, build: () => object): Promise<PublicText> => {
+  // The OAuth client and the Server Card, by path.
+  const publicDocuments = new Map<string, PublicDocument>();
+  const { oauthClient } = options;
+  if (oauthClient) {
+    const describe = (service: DiscoveredService) => clientMetadata(service, oauthClient);
+    publicDocuments.set(CLIENT_METADATA_PATH, { type: 'application/json', describe });
+  }
+  if (mcpTransport && options.discovery?.serverCard !== false) {
+    const describe = (service: DiscoveredService) => serverCard(service, mcpTransport.path);
+    const path = `${mcpTransport.path === '/' ? '' : mcpTransport.path}/server-card`;
+    publicDocuments.set(path, { type: SERVER_CARD_TYPE, describe });
+  }
+
+  /** The text of the public document at `path` and `origin`, with its entity tag. */
+  const publicText = async (
+    path: string,
+    origin: string,
+    describe: PublicDocument['describe'],
+  ): Promise<PublicText> => {
     const key = `${path} ${origin}`;
     const kept = publicTexts.get(key);
     if (kept) {
       return kept;
     }
-    const body = JSON.stringify(build());
+    const body = JSON.stringify(describe({ ...manifest, origin }));
     const digest = await sha256Hex(body);
     return keepLatest(publicTexts, CONTRACT_TEXTS_KEPT * 2, key, { body, etag: `"${digest.slice(0, 32)}"` });
   };
 
-  /** The service as an origin names it: what the OAuth client and the Server Card describe. */
-  const serviceAt = (origin: string): DiscoveredService => ({ ...manifest, origin });
-
   /** The OpenAPI document at an origin: the document built once, with the origin and base path as its server. */
-  const contract = (origin: string) => {
+  const contract = (origin: string): Record<string, unknown> => {
     document ??= createOpenApi(manifest);
-    const served: Record<string, unknown> = { ...document, servers: [{ url: `${origin}${paths.base}` }] };
-    return served;
+    return { ...document, servers: [{ url: `${origin}${paths.base}` }] };
   };
   /** The OpenAPI document at an origin as the text one of its URLs serves. */
   const contractText = (format: 'json' | 'yaml', origin: string) => {
@@ -288,24 +293,20 @@ export const createDiscovery = <E, C, O extends Record<string, OperationShape>>(
         ...(manifest.tokens.issuerScopes ?? []),
       ]),
     ],
-    ...resourceDocumentation(origin),
+    ...(openApiPath ? { resource_documentation: `${origin}${openApiPath}` } : {}),
   });
 
   /** A document at the origin's root that keeps its own caching: the Server Card and the OAuth client. */
-  const publicAt = async (request: Request, path: string, origin: string): Promise<Response | null> => {
-    if (request.method !== 'GET' && request.method !== 'OPTIONS') {
+  const findPublicDocument = async (
+    request: Request,
+    path: string,
+    origin: string,
+  ): Promise<Response | null> => {
+    const found = publicDocuments.get(path);
+    if (!found || (request.method !== 'GET' && request.method !== 'OPTIONS')) {
       return null;
     }
-    if (path === CLIENT_METADATA_PATH && options.oauthClient) {
-      const { oauthClient } = options;
-      const text = await publicText(path, origin, () => clientMetadata(serviceAt(origin), oauthClient));
-      return publicDocument(request, text, 'application/json');
-    }
-    if (mcpTransport && path === cardPath) {
-      const text = await publicText(path, origin, () => serverCard(serviceAt(origin), mcpTransport.path));
-      return publicDocument(request, text, SERVER_CARD_TYPE);
-    }
-    return null;
+    return publicDocument(request, await publicText(path, origin, found.describe), found.type);
   };
 
   /** Whether a caller reaches an operation over HTTP or, with an MCP server, as a tool. */
@@ -317,7 +318,7 @@ export const createDiscovery = <E, C, O extends Record<string, OperationShape>>(
   const servesAtMcp = mcpTransport && paths.restMetadata !== null ? isTool : isServed;
 
   /** The metadata of the protected resource (RFC 9728) `path` describes, or null when it describes none. */
-  const resourceAt = (path: string, env: E, origin: string): Response | Failure | null => {
+  const findResourceMetadata = (path: string, env: E, origin: string): Response | Failure | null => {
     const resource = paths.resources.get(path);
     if (resource) {
       return metadataDocument(protectedResourceMetadata(resource, env, manifest.title));
@@ -332,16 +333,15 @@ export const createDiscovery = <E, C, O extends Record<string, OperationShape>>(
       return standardErrors.notFound.create();
     }
     const { issuer } = manifest.tokens;
-    if (describesRest) {
-      const rest = metadata(origin, `${origin}${paths.base}`, { served: servesOverHttp, server: issuer });
-      return metadataDocument(rest);
-    }
-    const tools = metadata(origin, mcpAudience(manifest.tokens, origin), {
-      served: servesAtMcp,
-      server: manifest.mcp?.authorizationServer ?? issuer,
-      extra: transportScopes,
-    });
-    return metadataDocument(tools);
+    return metadataDocument(
+      describesRest
+        ? metadata(origin, `${origin}${paths.base}`, { served: servesOverHttp, server: issuer })
+        : metadata(origin, mcpAudience(manifest.tokens, origin), {
+            served: servesAtMcp,
+            server: manifest.mcp?.authorizationServer ?? issuer,
+            extra: transportScopes,
+          }),
+    );
   };
 
   /** `path` below the base path: discovery answers at the origin's root and keeps its own. */
@@ -349,7 +349,7 @@ export const createDiscovery = <E, C, O extends Record<string, OperationShape>>(
     path.startsWith('/.well-known/') ? path : paths.local(path);
 
   /** One of the Markdown references for agents, or null when `local` names none this Worker serves. */
-  const referenceAt = (local: string): Response | null => {
+  const findReference = (local: string): Response | null => {
     if (!servesReferences || !(local === '/llms.txt' || local.startsWith('/operations/'))) {
       return null;
     }
@@ -363,12 +363,12 @@ export const createDiscovery = <E, C, O extends Record<string, OperationShape>>(
   };
 
   /** The OpenAPI document in the format `local` names, or null when it names none. */
-  const openApiAt = (local: string, origin: string): Response | Failure | null => {
+  const findOpenApi = (local: string, origin: string): Response | Failure | null => {
     const format = OPENAPI_FORMATS[local];
     if (format === undefined) {
       return null;
     }
-    if (!publishesOpenApi) {
+    if (!openApiPath) {
       return standardErrors.notFound.create();
     }
     const type = format === 'json' ? 'application/json' : 'application/yaml; charset=utf-8';
@@ -376,22 +376,21 @@ export const createDiscovery = <E, C, O extends Record<string, OperationShape>>(
   };
 
   /** One of the API's GET documents by its absolute path, at the origin the request reached. */
-  const documentAt = (path: string, env: E, origin: string): Response | Failure | null => {
-    const resource = resourceAt(path, env, origin);
+  const findDocument = (path: string, env: E, origin: string): Response | Failure | null => {
+    const resource = findResourceMetadata(path, env, origin);
     const local = belowBase(path);
     if (resource || local === null) {
       return resource;
     }
     if (local === '/') {
-      const index = Response.json({
+      return Response.json({
         name: manifest.title,
-        ...(publishesOpenApi ? { openapi: paths.mount('/openapi.json') } : {}),
+        ...(openApiPath ? { openapi: openApiPath } : {}),
         ...(mcpTransport ? { mcp: mcpTransport.path } : {}),
       });
-      return index;
     }
-    return referenceAt(local) ?? openApiAt(local, origin);
+    return findReference(local) ?? findOpenApi(local, origin);
   };
 
-  return { contract, contractText, publicAt, documentAt };
+  return { contract, contractText, findPublicDocument, findDocument };
 };

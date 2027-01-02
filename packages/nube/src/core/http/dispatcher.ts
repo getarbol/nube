@@ -670,7 +670,7 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
 
     /** The liveness check, a discovery document, or null for a path that is neither. */
     const nativeDocument = async (): Promise<Response | null> => {
-      const publicDocument = await discovery.publicAt(incoming, url.pathname, origin);
+      const publicDocument = await discovery.findPublicDocument(incoming, url.pathname, origin);
       if (publicDocument) {
         plain = true;
         return publicDocument;
@@ -685,7 +685,7 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
       if (incoming.method !== 'GET' || transports.byPath.has(url.pathname)) {
         return null;
       }
-      const document = discovery.documentAt(url.pathname, env, origin);
+      const document = discovery.findDocument(url.pathname, env, origin);
       if (document === null || document instanceof Response) {
         return document;
       }

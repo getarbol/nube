@@ -6,13 +6,6 @@ import type { Credential } from '../identity/principal';
 import { wireInput } from '../schemas/input';
 import { answeredErrors, documentsFailure } from './openapi';
 
-/** A documented error of the catalog, and the operations that may answer it. */
-interface DocumentedError {
-  code: string;
-  status: number;
-  operations: string[];
-}
-
 /**
  * A caller of one kind, in words: the one who holds an API key, and everybody an operation for that kind
  * alone admits.
@@ -72,7 +65,7 @@ const operationPage = (operation: OperationShape, route: string, errorCodes: rea
     `${features}: the organization must have every one enabled, or the call answers FEATURE_NOT_ENABLED. An administrator of the organization enables them; retrying will not help.`,
     '',
   ];
-  const page = [
+  return [
     `# ${operation.title}`,
     '',
     operation.description,
@@ -97,7 +90,6 @@ const operationPage = (operation: OperationShape, route: string, errorCodes: rea
     '',
     ...errorCodes,
   ].join('\n');
-  return page;
 };
 
 /**
@@ -112,8 +104,8 @@ export const operationDocs = <E, C, O extends Record<string, OperationShape>>(
   const index = [`# ${app.title}`, '', app.description ?? '', '', '## Operations', ''];
   const permissions = ['# Permissions', '', '| Operation | Required |', '| --- | --- |'];
   const definitions = answeredErrors(app.errors, app.operations);
-  const errors = new Map<string, DocumentedError>(
-    definitions.map(({ code, status }) => [code, { code, status, operations: [] }]),
+  const errors = new Map(
+    definitions.map(({ code, status }) => [code, { code, status, operations: [] as string[] }]),
   );
   const pages: Record<string, string> = {};
   for (const [name, operation] of Object.entries(app.operations)) {
@@ -136,13 +128,10 @@ export const operationDocs = <E, C, O extends Record<string, OperationShape>>(
     }
     pages[path] = operationPage(operation, `${http.method} ${base}${http.path}`, codes);
   }
-  const llmsText = `${index.join('\n')}\n`;
-  const permissionsPage = `${permissions.join('\n')}\n`;
-  const errorsJson = JSON.stringify([...errors.values()], null, 2);
   return {
     ...pages,
-    '/llms.txt': llmsText,
-    '/permissions.md': permissionsPage,
-    '/errors.json': errorsJson,
+    '/llms.txt': `${index.join('\n')}\n`,
+    '/permissions.md': `${permissions.join('\n')}\n`,
+    '/errors.json': JSON.stringify([...errors.values()], null, 2),
   };
 };
