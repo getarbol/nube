@@ -1,16 +1,18 @@
+/**
+ * Callers WorkOS signs in: a session, an application a person allowed, a machine and an API key. A token says
+ * the most it may do and WorkOS what is left of that, so a removed role stops working.
+ */
+import { findWrongClaim, isId, namesResource } from '../access/claims';
+import type { ClaimChecks } from '../access/claims';
 import { askService, readDecision, readRecords } from '../access/service';
 import type { RegisteredEnv } from '../core/application/handler';
 import { checkAccessToken, namesIssuer } from '../core/identity/access-tokens';
 import type { AccessTokenContext, TokenPolicy } from '../core/identity/admission';
 import { checkCacheTtl, createGrantCache, DEFAULT_CACHE_TTL_MS } from '../core/identity/grant-cache';
 import { isRefused } from '../core/identity/principal';
-import type { Admitted, Claims, Credential, Refused } from '../core/identity/principal';
+import type { Admitted, Claims, Refused } from '../core/identity/principal';
 import { resolveScopeGroups, sharedGrants } from '../core/identity/scopes';
 import { isRecord, ProjectError, readList, refuseMistake } from '../core/internal/checks';
-/**
- * Callers WorkOS signs in: a session, an application a person allowed, a machine and an API key. A token says
- * the most it may do and WorkOS what is left of that, so a removed role stops working.
- */
 import { nowMs, readInstant } from '../core/internal/clock';
 import { sha256Hex } from '../core/internal/identifiers';
 import { keepLatest } from '../core/internal/latest';
@@ -84,17 +86,11 @@ export interface WorkosAuthSettings {
 /** Where a caller comes in. */
 type Surface = AccessTokenContext['surface'];
 
-/** A person a credential names, in one organization, and the most it lets them do. */
-interface Person {
-  credential: Credential;
-  userId: string;
-  organizationId: string;
-  clientId: string;
-  /** The membership the credential names, when it does. */
-  membershipId?: string | undefined;
+/** A person a credential names, in one organization, before WorkOS says that they are a member of it. */
+type Person = Required<Omit<Admitted, 'actorKind' | 'scopes'>> & {
+  /** The most the credential lets them do. */
   ceiling: readonly string[];
-  claims: Claims;
-}
+};
 
 /** What a request expects of the token a person brings. */
 interface Expected {
@@ -103,15 +99,6 @@ interface Expected {
   /** The only applications admitted, or undefined for whichever the person allowed. */
   clients: readonly string[] | undefined;
 }
-/** What a token must say, by the name a log gives each: the first that does not hold is why it is refused. */
-type ClaimChecks = readonly (readonly [
-  name: Lowercase<string>,
-  holds: (claims: Claims, expected: Expected) => boolean,
-])[];
-
-const isId = (pattern: RegExp, value: unknown): value is string =>
-  typeof value === 'string' && pattern.test(value);
-
 /** Whether a value is a list of permissions, as a claim or an answer holds them. */
 const isPermissions = (list: unknown): list is string[] =>
   Array.isArray(list) && list.every((permission) => typeof permission === 'string');
@@ -128,7 +115,7 @@ const answeredPermissions = (list: unknown): string[] => {
  * What makes claims a person's own, since WorkOS signs several kinds of token with one key: only a sign-in
  * has `sid` and `auth_time`, and an agent's, a widget's or a delegate's names itself.
  */
-const PERSONAL: ClaimChecks = [
+const PERSONAL: ClaimChecks<Expected> = [
   ['sid', ({ sid }) => typeof sid === 'string'],
   ['auth_time', ({ auth_time: signedIn }) => typeof signedIn === 'number'],
   ['iat', ({ iat }) => typeof iat === 'number' && iat <= nowMs() / 1000 + CLOCK_SKEW_SECONDS],
@@ -149,7 +136,7 @@ const PERSONAL: ClaimChecks = [
       typeof client === 'string' && client !== '' && (clients === undefined || clients.includes(client)),
   ],
 ];
-const CHECKS: Readonly<Record<'session' | 'consent', ClaimChecks>> = {
+const CHECKS: Readonly<Record<'session' | 'consent', ClaimChecks<Expected>>> = {
   session: [
     ...PERSONAL,
     // The mark of a consent, which is never a session.
@@ -157,9 +144,7 @@ const CHECKS: Readonly<Record<'session' | 'consent', ClaimChecks>> = {
     // WorkOS adds no `aud`. One of a JWT template is this service's, or the application's own id.
     [
       'aud',
-      ({ aud, client_id: own }, { audience }) =>
-        aud === undefined ||
-        [aud].flat().some((named) => typeof named === 'string' && [own, ...audience].includes(named)),
+      ({ aud, client_id: own }, { audience }) => aud === undefined || namesResource(aud, [own, ...audience]),
     ],
     ['permissions', ({ permissions = [] }) => isPermissions(permissions)],
   ],
@@ -176,19 +161,18 @@ const readPerson = (
   claims: Claims,
   expected: Expected,
 ): Person | Refused => {
-  const [wrong] = CHECKS[credential].find(([, holds]) => !holds(claims, expected)) ?? [];
+  const wrong = findWrongClaim(CHECKS[credential], claims, expected);
   if (wrong) {
     return { refused: wrong };
   }
-  const { sub, org_id, client_id, organization_membership_id: membershipId, scope, permissions } = claims;
+  const { sub, org_id, client_id, scope, permissions } = claims;
   // The most a consent lets an application do is its `scope`, and a session has the permissions of the roles it was signed with.
   const ceiling = typeof scope === 'string' ? scope.split(' ') : permissions;
   return {
     credential,
-    userId: String(sub),
+    actorId: String(sub),
     organizationId: String(org_id),
     clientId: String(client_id),
-    membershipId: isMembershipId(membershipId) ? membershipId : undefined,
     ceiling: isPermissions(ceiling) ? ceiling : [],
     claims,
   };
@@ -197,9 +181,10 @@ const readPerson = (
 /** Whether a consent still stands, asked as the application that can answer for the token's client. */
 const consentStands = async (
   token: string,
-  { iss, sub, org_id: organization, client_id: client }: Claims,
+  claims: Claims,
   introspection: Readonly<Record<string, Secret>>,
 ): Promise<boolean> => {
+  const { iss, client_id: client } = claims;
   const [firstParty = ''] = Object.keys(introspection);
   const clientId = typeof client === 'string' && Object.hasOwn(introspection, client) ? client : firstParty;
   const request = {
@@ -216,10 +201,7 @@ const consentStands = async (
   return (
     readDecision(answer?.active) &&
     answer?.token_type === 'access_token' &&
-    answer.iss === iss &&
-    answer.sub === sub &&
-    answer.org_id === organization &&
-    answer.client_id === client &&
+    ['iss', 'sub', 'org_id', 'client_id'].every((name) => answer[name] === claims[name]) &&
     (answer.exp === undefined || Number(answer.exp) > nowMs() / 1000)
   );
 };
@@ -263,19 +245,21 @@ interface Known {
  */
 const currentMember = async (
   ask: AskWorkos,
-  person: Person,
+  { ceiling, claims, ...person }: Person,
   { groups, lastMemberships }: Known,
 ): Promise<Admitted | Refused> => {
-  const { credential, userId, organizationId, clientId, membershipId, ceiling, claims } = person;
-  const inOrganization = `${userId}:${organizationId}`;
-  const expected = membershipId ?? lastMemberships.get(inOrganization);
+  const { actorId, organizationId } = person;
+  /** The membership the credential names, when it does. */
+  const { organization_membership_id: named } = claims;
+  const inOrganization = `${actorId}:${organizationId}`;
+  const expected = isMembershipId(named) ? named : lastMemberships.get(inOrganization);
   const [member, organizationRoles, expectedRoles] = await Promise.all([
-    activeMembership(ask, { userId, organizationId }),
+    activeMembership(ask, person),
     ask(`/authorization/organizations/${organizationId}/roles`),
     // Read beside the rest when the membership is known. A failure here is no answer: the read below decides.
     expected ? assignedRoles(ask, expected).catch(() => undefined) : undefined,
   ]);
-  if (!member || (membershipId && member.id !== membershipId)) {
+  if (!member || (named !== undefined && member.id !== named)) {
     return { refused: 'membership' };
   }
   keepLatest(lastMemberships, REMEMBERED, inOrganization, member.id);
@@ -286,16 +270,13 @@ const currentMember = async (
   const granted = readRecords(organizationRoles?.data)
     .filter(({ slug, resource_type_slug: type }) => type === 'organization' && held.has(String(slug)))
     .flatMap(({ permissions }) => answeredPermissions(permissions));
-  const caller: Admitted = {
-    actorId: userId,
+  return {
+    ...person,
     actorKind: 'user',
-    organizationId,
     scopes: sharedGrants(resolveScopeGroups(granted, groups), resolveScopeGroups(ceiling, groups)),
-    clientId,
-    credential,
     claims: {
       ...claims,
-      sub: userId,
+      sub: actorId,
       org_id: organizationId,
       organization_membership_id: member.id,
       // By the names a session gives them. A token's own are those of the moment it was signed.
@@ -303,7 +284,6 @@ const currentMember = async (
       roles: [...held],
     },
   };
-  return caller;
 };
 
 /**
@@ -382,21 +362,12 @@ const keyCaller = async (ask: AskWorkos, presented: string, known: Known): Promi
       claims,
     };
   }
-  const isMember = owner.type === 'user' && isId(USER, owner.id) && isId(ORGANIZATION, owner.organization_id);
-  return isMember
-    ? await currentMember(
-        ask,
-        {
-          credential,
-          userId: String(owner.id),
-          organizationId: String(owner.organization_id),
-          clientId,
-          ceiling: scopes,
-          claims,
-        },
-        known,
-      )
-    : { refused: 'owner' };
+  const { id: actorId, organization_id: organizationId } = owner;
+  if (owner.type !== 'user' || !isId(USER, actorId) || !isId(ORGANIZATION, organizationId)) {
+    return { refused: 'owner' };
+  }
+  const person: Person = { credential, actorId, organizationId, clientId, ceiling: scopes, claims };
+  return await currentMember(ask, person, known);
 };
 
 /**

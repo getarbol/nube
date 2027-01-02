@@ -4,6 +4,8 @@
  */
 import { decodeProtectedHeader } from 'jose';
 
+import { findWrongClaim, isId, namesResource } from '../access/claims';
+import type { ClaimChecks } from '../access/claims';
 import { readDecision, readRecords } from '../access/service';
 import type { RegisteredEnv } from '../core/application/handler';
 import { LOOPBACK_HOSTS } from '../core/http/origin';
@@ -76,23 +78,11 @@ interface Expected {
   /** The only applications admitted, or undefined for whichever the person allowed. */
   clients: readonly string[] | undefined;
 }
-/** Whether claims say what one of them must. */
-type Holds = (claims: Claims, expected: Expected) => boolean;
-/** What a token must say, by the name a log gives each: the first that does not hold is why it is refused. */
-type ClaimChecks = readonly (readonly [name: Lowercase<string>, holds: Holds])[];
-
-const isId = (pattern: RegExp, value: unknown): value is string =>
-  typeof value === 'string' && pattern.test(value);
-
-/** Whether an `aud`, one or a list, names a resource this request may reach. */
-const namesResource = (aud: unknown, audience: readonly string[]): boolean =>
-  [aud].flat().some((resource) => typeof resource === 'string' && audience.includes(resource));
-
 /**
  * What makes claims a person's own session. Clerk signs several kinds of token with one key, and only a
  * session has `sid` and `v`.
  */
-const SESSION: ClaimChecks = [
+const SESSION: ClaimChecks<Expected> = [
   ['sub', ({ sub }) => isId(USER, sub)],
   ['sid', ({ sid }) => typeof sid === 'string'],
   ['v', ({ v }) => v === 2],
@@ -115,7 +105,7 @@ const SESSION: ClaimChecks = [
  * What makes claims the token of an application a person allowed to call this very service for one
  * organization.
  */
-const CONSENT: ClaimChecks = [
+const CONSENT: ClaimChecks<Expected> = [
   ['sub', ({ sub }) => isId(USER, sub)],
   ['act', ({ act }) => act === undefined],
   ['aud', ({ aud }, { audience }) => namesResource(aud, audience)],
@@ -126,10 +116,6 @@ const CONSENT: ClaimChecks = [
   ],
   ['org_id', ({ org_id: organization }) => isId(ORGANIZATION, organization)],
 ];
-/** The first of a token's checks that does not hold, or undefined when all do. */
-const wrongClaim = (checks: ClaimChecks, claims: Claims, expected: Expected): Lowercase<string> | undefined =>
-  checks.find(([, holds]) => !holds(claims, expected))?.[0];
-
 /** The scopes of an application's token: `scope`, or the list `scp`. */
 const scopesOfToken = ({ scope, scp }: Claims): string[] =>
   [scope, scp].flat().flatMap((entry) => (typeof entry === 'string' ? entry.split(' ').filter(Boolean) : []));
@@ -345,10 +331,10 @@ export const clerkAuth = <E = RegisteredEnv, S extends ClerkAuthSettings = Clerk
       }
       const claims = verified.value;
       if (!OAUTH_TYPES.has(decodeProtectedHeader(token).typ)) {
-        const wrong = wrongClaim(SESSION, claims, expected) ?? (sessions ? undefined : 'sessions');
+        const wrong = findWrongClaim(SESSION, claims, expected) ?? (sessions ? undefined : 'sessions');
         return wrong ? { refused: wrong } : sessionCaller(claims, context.applicationScopes);
       }
-      const wrong = wrongClaim(CONSENT, claims, expected) ?? (connect ? undefined : 'connect');
+      const wrong = findWrongClaim(CONSENT, claims, expected) ?? (connect ? undefined : 'connect');
       if (wrong) {
         return { refused: wrong };
       }
@@ -382,7 +368,7 @@ export const clerkAuth = <E = RegisteredEnv, S extends ClerkAuthSettings = Clerk
         return admitted;
       }
       // Checked after the answer, which may be one kept from a request that expected another resource.
-      const wrong = wrongClaim(CONSENT, admitted.claims ?? {}, expected);
+      const wrong = findWrongClaim(CONSENT, admitted.claims ?? {}, expected);
       return wrong ? { refused: wrong } : admitted;
     },
   };

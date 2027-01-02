@@ -1,5 +1,7 @@
 /** WorkOS's API as identity and access ask it: one bounded JSON request with the environment's key. */
+import { isId } from '../access/claims';
 import { askService, everyPage, readRecords } from '../access/service';
+import type { Principal } from '../core/identity/principal';
 import { hasDotSegment, isRecord, ProjectError } from '../core/internal/checks';
 
 /** Where WorkOS answers. */
@@ -62,7 +64,10 @@ export const workosClient =
 export const everyRecord = async (
   ask: AskWorkos,
   path: string,
-  { filters, mayBeAbsent = false }: { filters: Readonly<Record<string, string>>; mayBeAbsent?: boolean },
+  {
+    filters,
+    mayBeAbsent = false,
+  }: { filters?: Readonly<Record<string, string>>; mayBeAbsent?: boolean } = {},
 ): Promise<Readonly<Record<string, unknown>>[]> =>
   await everyPage(async (after) => {
     const query = new URLSearchParams({
@@ -83,42 +88,38 @@ export const everyRecord = async (
   });
 
 /** Whether a value is a membership's id. */
-export const isMembershipId = (value: unknown): value is string =>
-  typeof value === 'string' && MEMBERSHIP.test(value);
+export const isMembershipId = (value: unknown): value is string => isId(MEMBERSHIP, value);
 
 /** A membership as WorkOS answers it. */
 export type Membership = Readonly<Record<string, unknown>> & { readonly id: string };
 
 /** A person, and the organization they may be a member of. */
-interface Member {
-  readonly userId: string;
-  readonly organizationId: string;
-}
+type Member = Pick<Principal, 'actorId' | 'organizationId'>;
 
 /** A person's membership of one organization in one of `statuses`, or undefined when it has none. */
-const membershipIn = async (
+const findMembership = async (
   ask: AskWorkos,
-  { userId, organizationId }: Member,
+  { actorId, organizationId }: Member,
   statuses: readonly string[],
 ): Promise<Membership | undefined> => {
   const query = new URLSearchParams({
-    user_id: userId,
+    user_id: actorId,
     organization_id: organizationId,
     statuses: statuses.join(','),
   });
   const answer = await ask(`/user_management/organization_memberships?${query}`);
   const found = readRecords(answer?.data).find(
     ({ status, user_id: member, organization_id: organization }) =>
-      statuses.includes(String(status)) && member === userId && organization === organizationId,
+      statuses.includes(String(status)) && member === actorId && organization === organizationId,
   );
   return found && isMembershipId(found.id) ? { ...found, id: found.id } : undefined;
 };
 /** A person's active membership of one organization, or undefined when it has none. */
 export const activeMembership = async (ask: AskWorkos, member: Member): Promise<Membership | undefined> =>
-  await membershipIn(ask, member, ['active']);
+  await findMembership(ask, member, ['active']);
 /**
  * A person's membership of one organization, active or not: one that is not keeps its roles for when it is
  * again.
  */
 export const anyMembership = async (ask: AskWorkos, member: Member): Promise<Membership | undefined> =>
-  await membershipIn(ask, member, ['active', 'inactive', 'pending']);
+  await findMembership(ask, member, ['active', 'inactive', 'pending']);
