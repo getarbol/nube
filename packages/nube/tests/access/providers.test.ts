@@ -2,7 +2,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'bun:test';
 
 import type { AccessContext } from '../../src';
-import { reportableError } from '../../src/core/observability/diagnostics';
 import { createPage } from '../../src/testing/workos';
 import { workosPolicy } from '../../src/workos';
 import { known } from '../ids';
@@ -92,8 +91,7 @@ it('tells the log of a deployed Worker which service gave no decision, and what 
   const logged = async (answer: () => Response): Promise<string> => {
     service.mockImplementation(async () => answer());
     const asked = async () => await provider.evaluate(edit, createContext());
-    const failed = await asked().catch((error: unknown) => error);
-    return String(reportableError(failed, 'nube.access.check_failed'));
+    return String(await asked().catch((error: unknown) => error));
   };
   expect(await logged(() => new Response(null, { status: 401 }))).toBe(
     'ProjectError: api.workos.com answered 401. Check the credential this Worker sends it.',

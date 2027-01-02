@@ -2,8 +2,7 @@
 import type { TSchema } from 'typebox';
 import type { TLocalizedValidationError } from 'typebox/error';
 
-import { isRecord, logged as description, ProjectError } from '../internal/checks';
-import type { ErrorDescription } from '../observability/diagnostics';
+import { isRecord, ProjectError } from '../internal/checks';
 import { pointerSegments } from './json-schema';
 import { admitsValue, AssertError, MAX_ISSUES, Value } from './typebox';
 import { tellUnions } from './unions';
@@ -20,32 +19,22 @@ export interface SchemaIssue {
   /** The keys and array indexes that lead to the refused field; empty when the whole value is refused. */
   path: (string | number)[];
 }
+/** RFC 6901 JSON Pointer of an issue path; the empty string names the whole input. */
+export const jsonPointer = (path: readonly (string | number)[]): string =>
+  path.map((part) => `/${String(part).replaceAll('~', '~0').replaceAll('/', '~1')}`).join('');
+
+/** An issue in one sentence, without its full stop: `/items/0/total must be integer`. */
+const describeIssue = ({ path = [], message = 'does not match' }: Partial<SchemaIssue> = {}): string =>
+  `${jsonPointer(path) || 'the whole value'} ${message}`;
+
 /** The issues of a refused value, as `readSchema` throws it and `checkSchema` returns it. */
 export class SchemaValidationError extends TypeError {
-  /** The first ten issues of the refused value; the error's message is the first one's. */
+  /** The first ten issues of the refused value; the error's message is the first one's, after its field. */
   readonly issues: SchemaIssue[];
-  readonly #schema: TSchema | undefined;
-  constructor(
-    issues: SchemaIssue[],
-    /** What the value should have been, by which a log names the fields it declares. */
-    schema?: TSchema,
-  ) {
-    super(issues[0]?.message ?? 'The input does not match its schema.');
+  constructor(issues: SchemaIssue[]) {
+    super(describeIssue(issues[0]));
     this.name = 'SchemaValidationError';
     this.issues = issues;
-    this.#schema = schema;
-  }
-  /** The fields to correct, for a log. */
-  get [description](): Pick<ErrorDescription, 'fields'> {
-    const schema = this.#schema;
-    return schema
-      ? {
-          fields: declaredPointers(
-            schema,
-            this.issues.map(({ path }) => path),
-          ),
-        }
-      : {};
   }
 }
 
@@ -105,10 +94,6 @@ export const decodeIssues = (error: unknown): SchemaIssue[] | null => {
   return error instanceof AssertError ? schemaIssues(error.cause.errors) : null;
 };
 
-/** RFC 6901 JSON Pointer of an issue path; the empty string names the whole input. */
-export const jsonPointer = (path: readonly (string | number)[]): string =>
-  path.map((part) => `/${String(part).replaceAll('~', '~0').replaceAll('/', '~1')}`).join('');
-
 /** The names of the fields a schema declares, at any depth. */
 const declaredFields = (schema: unknown): string[] => {
   if (typeof schema !== 'object' || schema === null) {
@@ -138,23 +123,13 @@ export const declaredPointers = (
  * The mistake of a value that breaks its schema, by its first issue: `<opening>: /items/0/total must be
  * integer.`
  */
-export const schemaMistake = (
-  opening: string,
-  schema: TSchema,
-  [issue]: readonly SchemaIssue[],
-): ProjectError => {
-  const { code, message = 'does not match', path = [] } = issue ?? {};
-  const say = (pointer: string, rule: string) => `${opening}: ${pointer || 'the whole value'} ${rule}.`;
-  // A refinement's message is the project's own text, which may quote the value it refused.
-  const [declared = ''] = declaredPointers(schema, [path]);
-  const logged = say(declared, code === 'custom' ? 'breaks a rule of its own' : message);
-  return new ProjectError(say(jsonPointer(path), message), { logged });
-};
+export const schemaMistake = (opening: string, [issue]: readonly SchemaIssue[]): ProjectError =>
+  new ProjectError(`${opening}: ${describeIssue(issue)}.`);
 
 /** Throws the mistake of a value the project's own code gave, when its schema refuses it. */
 export const refuseMismatch = (opening: string, schema: TSchema, value: unknown): void => {
   const issues = valueIssues(schema, value);
   if (issues.length > 0) {
-    throw schemaMistake(opening, schema, issues);
+    throw schemaMistake(opening, issues);
   }
 };

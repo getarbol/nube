@@ -9,9 +9,8 @@ import { OperationError } from '../core/errors/operation-error';
 import { mediaType, readJsonResponse, readRetryAfter } from '../core/http/json';
 import { readBodyBytes } from '../core/http/read-body';
 import type { HttpBodyFailure, HttpBodyFailureReason } from '../core/http/read-body';
-import { hasDotSegment, logged } from '../core/internal/checks';
+import { hasDotSegment } from '../core/internal/checks';
 import { nowMs } from '../core/internal/clock';
-import type { ErrorDescription } from '../core/observability/diagnostics';
 import { reportUnexpected } from '../core/observability/telemetry';
 import { schemaMistake } from '../core/schemas/issues';
 import type { StaticDecode } from '../core/schemas/json-schema';
@@ -97,7 +96,12 @@ export class UpstreamError extends OperationError {
 
   constructor(fault: UpstreamFault, detail: UpstreamDetail = {}) {
     const isOutcomeUnknown = isLost(fault, detail);
-    super(createFailure(fault, isOutcomeUnknown), 'cause' in detail ? { cause: detail.cause } : undefined);
+    const failure = createFailure(fault, isOutcomeUnknown);
+    const said = [fault, detail.status, detail.reason].filter(Boolean).join(' ');
+    super(failure, {
+      ...('cause' in detail && { cause: detail.cause }),
+      message: `${failure.code}: ${said}`,
+    });
     this.name = 'UpstreamError';
     this.fault = fault;
     this.status = detail.status;
@@ -105,10 +109,6 @@ export class UpstreamError extends OperationError {
     this.retryAfter = detail.retryAfter;
     this.reason = detail.reason;
     this.isOutcomeUnknown = isOutcomeUnknown;
-  }
-  /** Why it failed, for a log: the status is its own property, and its refusal is the service's text. */
-  get [logged](): Pick<ErrorDescription, 'fault' | 'reason'> {
-    return { fault: this.fault, ...(this.reason ? { reason: this.reason } : {}) };
   }
 }
 
@@ -248,11 +248,7 @@ const readAnswer = async (
   const checked = checkSchema(answer, json.value);
   if (!checked.success) {
     // The caller learns only that the service is unavailable, so the log says what to correct in the schema.
-    const fault = schemaMistake(
-      'A service answered what its call does not declare',
-      answer,
-      checked.error.issues,
-    );
+    const fault = schemaMistake('A service answered what its call does not declare', checked.error.issues);
     reportUnexpected(fault, 'fetch');
     throw failed('unreadable', 'undeclared');
   }

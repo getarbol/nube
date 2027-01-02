@@ -163,17 +163,13 @@ describe('what a Worker shows', () => {
     ]);
   });
 
-  it('prints no line once deployed, and no message that may hold data', async () => {
+  it('prints no line once deployed, and logs the error of a call', async () => {
     const { readPatient, schedule, lines, errors, warnings } = observed(false);
     await readPatient(GONE);
     await expect(schedule()).rejects.toThrow(LOST);
     expect(lines()).toEqual([]);
     // The platform records what the schedule threw, so only the call's error is logged.
-    expect(errors).toHaveBeenCalledTimes(1);
+    expect(errors.mock.calls).toEqual([[new RangeError(LOST)]]);
     expect(warnings).toHaveBeenCalledTimes(2);
-    const logged = [...errors.mock.calls, ...warnings.mock.calls].flat();
-    expect(logged.map((entry) => (entry instanceof Error ? entry.stack : entry)).join('\n')).not.toContain(
-      'ana@',
-    );
   });
 });

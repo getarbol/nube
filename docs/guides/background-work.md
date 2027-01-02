@@ -137,7 +137,7 @@ module's: `REMINDERS: bindings.queue({ name: 'old-reminders' })`.
 What the consumer above does, every consumer should:
 
 - **Check each message.** A message is input like any other: `checkSchema` refuses one the service never
-  sends, and `reportUnexpected` reports the refusal by its safe description, never the message's content.
+  sends, and `reportUnexpected` logs the refusal, which says the field to correct.
 - **Settle each message.** `message.ack()` once it is handled, `message.retry({ delaySeconds })` to try it
   again later. When the handler returns, a message it neither acknowledged nor retried counts as delivered;
   when the handler throws, the whole batch is retried.
@@ -276,7 +276,7 @@ handler receives the execution context itself as its third argument.
 
 ## Failures
 
-A scheduled, queue, email or Workflow handler that throws is described in a `nube.unexpected` line, or
+A scheduled, queue, email or Workflow handler that throws is named in a `nube.unexpected` line, or
 `nube.workflow.step_failed` for a step, then thrown on: the platform records it, opens an issue and retries what it
 retries, as it would without Nube. Each module, batch, run and step has a span of its own. See
 [Observability](observability.md).

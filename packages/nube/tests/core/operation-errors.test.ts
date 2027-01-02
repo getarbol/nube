@@ -128,45 +128,46 @@ describe('the line of a call that failed', () => {
     vi.spyOn(console, 'warn').mockImplementation((line: string) => {
       lines.push(JSON.parse(line) as Record<string, unknown>);
     });
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
     const { status } = await call(handler, declared ? { declared } : {});
-    return { status, lines: lines.filter(({ event }) => event === 'nube.operation.failed') };
+    return {
+      status,
+      lines: lines.filter(({ event }) => event === 'nube.operation.failed'),
+      errors: errors.mock.calls.flat().map(String),
+    };
   };
 
-  it('says the code, the status and where an error of the catalog was thrown, never its data', async () => {
-    const { lines } = await linesOf(
+  it('says the code and the status of an error of the catalog, which is no error of the server', async () => {
+    const { lines, errors: logged } = await linesOf(
       ({ errors }) => {
         throw errors.NOTE_MOVED({ notebook: 'notebook of Ana' });
       },
       ['NOTE_MOVED'],
     );
     expect(lines).toEqual([
-      expect.objectContaining({
+      {
+        event: 'nube.operation.failed',
         operation: 'openNote',
         surface: 'http',
         requestId: expect.any(String) as unknown,
         errorCode: 'NOTE_MOVED',
         httpStatus: 409,
-        name: 'OperationError',
-      }),
+      },
     ]);
-    expect(lines[0]?.locations).not.toHaveLength(0);
-    expect(JSON.stringify(lines)).not.toContain('Ana');
+    expect(logged).toEqual([]);
   });
 
   it('says how another service failed, which the caller never learns', async () => {
-    const { status, lines } = await linesOf(() => {
+    const {
+      status,
+      lines,
+      errors: logged,
+    } = await linesOf(() => {
       throw new UpstreamError('refused', { status: 401, refusal: { detail: 'Ana is unknown' } });
     });
     expect(status).toBe(503);
-    expect(lines).toEqual([
-      expect.objectContaining({
-        errorCode: 'UPSTREAM_UNAVAILABLE',
-        httpStatus: 503,
-        fault: 'refused',
-        status: 401,
-      }),
-    ]);
-    expect(JSON.stringify(lines)).not.toContain('Ana');
+    expect(lines).toEqual([expect.objectContaining({ errorCode: 'UPSTREAM_UNAVAILABLE', httpStatus: 503 })]);
+    expect(logged).toEqual(['UpstreamError: UPSTREAM_UNAVAILABLE: refused 401']);
   });
 
   it('names the declared fields to correct, and hides a key the contract does not declare', async () => {
@@ -183,7 +184,7 @@ describe('the line of a call that failed', () => {
   });
 
   it('writes none for a call that succeeds', async () => {
-    expect(await linesOf(() => ({ opened: true }))).toEqual({ status: 200, lines: [] });
+    expect(await linesOf(() => ({ opened: true }))).toEqual({ status: 200, lines: [], errors: [] });
   });
 });
 

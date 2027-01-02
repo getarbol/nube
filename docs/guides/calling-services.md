@@ -71,11 +71,11 @@ try {
 | `retryAfter`       | The seconds it asks to wait                                                                            |
 | `isOutcomeUnknown` | A `POST` or a `PATCH` may have been done although nobody said so: look before you repeat it            |
 
-Left alone, it writes a [`nube.operation.failed`](observability.md#the-nube-lines) line with its `fault`, `reason` and
-`status`, which the caller never learns.
+Left alone, it is logged with its `fault`, `status` and `reason` in its message, which the caller never learns, beside the
+[`nube.operation.failed`](observability.md#the-nube-lines) line of the call.
 
 When a service answers JSON that `answer` does not describe, the caller reads `UPSTREAM_UNAVAILABLE` and the log says which
-field to correct, never what it held: `A service answered what its call does not declare: /claims/*/id must be string.`
+field to correct: `A service answered what its call does not declare: /claims/1/id must be string.`
 
 For a website a person signs in to, with cookies and forms, use
 [`portalSession`](provider-integrations.md#a-website-without-an-api).

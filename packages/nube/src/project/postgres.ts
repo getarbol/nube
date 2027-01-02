@@ -2,7 +2,6 @@
  * A span for each query `pg` sends. Workers traces have one for D1, KV and R2, and for Postgres only that of
  * its connection.
  */
-import { safeErrorName } from '../core/observability/diagnostics';
 import { annotateSpan, inSpan } from '../core/observability/telemetry';
 
 /** What `pg` answers to a statement, as far as a span counts it. */
@@ -57,10 +56,10 @@ const observed = async (send: () => Promise<Answer | Answer[]>): Promise<Answer 
     }
     return answer;
   } catch (error) {
-    const { code, constraint } = error as { code?: unknown; constraint?: unknown };
-    const type = typeof code === 'string' ? code : safeErrorName(error);
+    const { code, constraint, name } = error as { code?: unknown; constraint?: unknown; name?: string };
+    const type = typeof code === 'string' ? code : name;
     const broken = typeof constraint === 'string' && CONSTRAINT.test(constraint) ? constraint : undefined;
-    annotateSpan({ attributes: { 'error.type': type, 'db.constraint': broken }, error: type });
+    annotateSpan({ attributes: { 'error.type': type, 'db.constraint': broken }, error: type ?? 'Error' });
     throw error;
   }
 };

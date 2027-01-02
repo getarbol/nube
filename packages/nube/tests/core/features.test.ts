@@ -312,7 +312,7 @@ describe('requires over HTTP', () => {
     const lines = logged.mock.calls.map(([line]) => String(line));
     const failures = lines.filter((line) => line.includes('nube.features.resolve_failed'));
     expect(failures).toHaveLength(2);
-    expect(JSON.parse(failures[0] ?? '{}')).toMatchObject({ reason: 'error', error: 'Error' });
+    expect(JSON.parse(failures[0] ?? '{}')).toMatchObject({ reason: 'error' });
     expect(JSON.parse(failures[1] ?? '{}')).toMatchObject({ reason: 'invalid_answer' });
     for (const line of failures) {
       expect(line).not.toContain('org_plus');

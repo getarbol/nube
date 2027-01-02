@@ -4,7 +4,6 @@
  */
 import { nowMs } from '../internal/clock';
 import { isRequestId } from '../internal/identifiers';
-import { describeError, reportableError } from './diagnostics';
 
 /** Where background work goes: the runtime's `waitUntil`, such as a Worker's ExecutionContext. */
 export interface BackgroundContext {
@@ -108,23 +107,17 @@ export const showFinished = (name: string, outcome: string, startedAt: number): 
 
 /**
  * Logs a failure the call survives or answers: the error, which Workers Issues groups, then the line with its
- * fields. Anywhere but `vp dev`, a message that may hold data is withheld.
+ * fields, which `vp dev` leaves out.
  */
 export const logFailure = (event: string, fields: LogFields = {}, error?: unknown): void => {
-  try {
-    const { surface } = fields;
-    const context = typeof surface === 'string' ? `Unexpected in ${surface}` : event;
-    const reported = reportableError(error, context);
-    recordException(reported);
-    if (error !== undefined && inDevelopment()) {
-      console.error(error);
-      return;
-    }
-    console.error(reported);
-  } catch {
-    /* Diagnostics are best effort. */
+  const thrown = error ?? new Error(event);
+  console.error(thrown);
+  if (thrown instanceof Error) {
+    recordException(thrown);
   }
-  logEvent(event, fields);
+  if (error === undefined || !inDevelopment()) {
+    logEvent(event, fields);
+  }
 };
 
 /** The active span's trace id, when it is a valid non-zero W3C trace id; never a generated one. */
@@ -162,14 +155,13 @@ export const switchedOn = <E>(
  * operation.
  */
 export const logUnexpected = (error: unknown, call: LogFields & { surface: string }): void => {
-  const thrown = error ?? new Error('Nothing was thrown.');
-  logFailure('nube.unexpected', { ...call, ...describeError(error) }, thrown);
+  logFailure('nube.unexpected', call, error);
 };
 
 /**
- * Logs a call that answered a failure it may answer, `nube.operation.failed`: its code and status, the
- * declared fields to correct and, when an error was thrown with it, that error's safe description. Under `vp
- * dev` the call's own line says the code, so only a failure of the server's has this one.
+ * Logs a call that answered a failure it may answer, `nube.operation.failed`: its code, its status and the
+ * declared fields to correct. The error thrown with one of the server's is logged too. Under `vp dev` the
+ * call's own line says the code.
  */
 export const logFailed = (
   call: {
@@ -182,18 +174,19 @@ export const logFailed = (
   },
   thrown: Error | undefined,
 ): void => {
-  if (inDevelopment() && call.httpStatus < 500) {
-    return;
+  if (thrown && call.httpStatus >= 500) {
+    logFailure('nube.operation.failed', call, thrown);
+  } else if (!inDevelopment()) {
+    logEvent('nube.operation.failed', call);
   }
-  logEvent('nube.operation.failed', { ...(thrown ? describeError(thrown) : {}), ...call });
 };
 
 /**
  * Logs an unexpected error, `nube.unexpected`: the error with its stack, which opens or joins an issue in
- * Workers Issues, and a line with its surface, the request's id and the error's safe description.
+ * Workers Issues, and a line with its surface and the request's id.
  */
 export const reportUnexpected = (
-  /** What was caught. Its message is withheld, since it may quote data. */
+  /** What was caught. Its message is logged, so an error that quotes a credential never comes here. */
   error: unknown,
   /** Where it happened, a constant name such as `laboratory-sync`. */
   surface = 'application',
@@ -204,15 +197,15 @@ export const reportUnexpected = (
 };
 
 /**
- * Describes an error an event handler threw. The platform records the error itself when it is thrown on, so
- * an error line here would count it twice.
+ * Says which event handler threw. The platform records the error itself when it is thrown on, so an error
+ * line here would count it twice.
  */
 export const reportThrown = (error: unknown, surface: string): void => {
   if (inDevelopment()) {
     console.error(error);
     return;
   }
-  logEvent('nube.unexpected', { surface, ...describeError(error) });
+  logEvent('nube.unexpected', { surface });
 };
 
 /**

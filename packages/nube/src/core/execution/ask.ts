@@ -7,7 +7,6 @@ import type { Failure } from '../errors/errors';
 import type { Principal } from '../identity/admission';
 import type { Claims } from '../identity/principal';
 import { untilAborted } from '../internal/wait';
-import { safeErrorName } from '../observability/diagnostics';
 import { inSpan, logFailure } from '../observability/telemetry';
 import type { LogFields } from '../observability/telemetry';
 
@@ -65,7 +64,7 @@ export const answerTo = async <T>(question: Question<T>): Promise<T> => {
       logFailure(event, { ...fields, reason: 'timeout' }, error);
       throw new UnansweredError(standardErrors.upstreamTimeout.create());
     }
-    logFailure(event, { ...fields, reason: 'error', error: safeErrorName(error) }, error);
+    logFailure(event, { ...fields, reason: 'error' }, error);
     throw new UnansweredError(standardErrors.upstreamUnavailable.create());
   }
   if (!isAnswer(answer)) {

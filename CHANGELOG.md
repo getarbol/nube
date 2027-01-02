@@ -19,9 +19,12 @@ together at one version. Dates are the dates of the release commits.
 
 - `observability.redactQueryString` is `false` by default: Cloudflare's logs and traces keep each URL with its query string, so a call can be followed whole. That string can name a person or carry a token;
   state `redactQueryString: true` to remove it. A service that states it keeps what it says.
-- A call that answers an error of `errors.ts`, an `INVALID_INPUT` or an `UpstreamError` writes a `nube.operation.failed` line: its code and status, the declared fields to correct and where it was
-  thrown. It is a line more for each failed call, which Workers Logs counts. See [The `nube.*` lines](docs/guides/observability.md#the-nube-lines).
-- `nube.unexpected` and `describeError` also say the `code` and the `status` of the error or its nearest cause, and the declared `fields` a stored record breaks. Never a message or a value.
+- An unexpected error is logged as it was thrown, with `console.error(error)`: Cloudflare keeps its name, message and stack. Before, its message was withheld, so **a message that quotes a record now shows
+  in the logs**. `describeError` and the type `ErrorDescription` are removed: write `console.error(error)`, or `reportUnexpected(error, surface, requestId)` to name the request.
+  The `nube.*` lines keep the request, and no longer `name`, `code`, `causes`, `issueCount` or `locations`.
+- A call that answers an error of `errors.ts`, an `INVALID_INPUT` or an `UpstreamError` writes a `nube.operation.failed` line: its code, its status and the declared fields to correct. A 5xx also logs the
+  error that was thrown. It is a line more for each failed call, which Workers Logs counts. See [The `nube.*` lines](docs/guides/observability.md#the-nube-lines).
+- The message of an `UpstreamError` says how the service failed, `UPSTREAM_UNAVAILABLE: refused 401`, and that of a `SchemaValidationError` names the field, `/title must be string`.
 - An `UpstreamError` keeps its `cause`, and its `reason` tells apart an answer too large, one that is no JSON and one of another shape, in `createFetch` and `portalSession`.
 - The span of a query says the constraint it broke, and the class of an error that never reached Postgres, which was always `Error`.
 

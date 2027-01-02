@@ -61,18 +61,18 @@ observers and no switch of Nube's own: the Worker's `observability` settings in 
 - In production, start from the issue, then its trace, then the Workers Logs query `event = "nube.unexpected"` and its
   `requestId`. A `ProjectError` is a mistake of the project, and its message names the operation and the field to correct.
   A call that answered an error of `errors.ts`, an `INVALID_INPUT` or an `UpstreamError` is `nube.operation.failed`, with its
-  `errorCode`, the `fields` to correct and, for another service, the `fault`, `reason` and `status` the caller never learns.
+  `errorCode` and the `fields` to correct. A 5xx also logs its error, which says how another service failed.
   Refusals before execution are `nube.admission.rejected` with their `errorCode` and, for a credential, the `reason`. A
   webhook refused is `nube.webhook.rejected` with its `reason`.
-- Report an error you catch with `reportUnexpected(error, surface, requestId)`, so it opens an issue without its message.
+- Report an error you catch with `reportUnexpected(error, surface, requestId)`, so it opens an issue and its line names the request.
+  Without a request to name, `console.error(error)` is enough. Never describe an error by hand.
 - Name a step worth timing with `tracing.enterSpan('ask the payers', …)` from `cloudflare:workers`: a constant name,
   ids and counts as attributes. Never add an OpenTelemetry SDK, and never invent a trace id.
 - Count and chart from Workers Logs, or export with `observability.logs.destinations` and
   `traces.destinations` (OTLP) in `nube.config.ts`.
 - For a metric queried with SQL, declare an Analytics Engine dataset and call `writeDataPoint` in
   the code that knows the fact, with constant names, ids and numbers only.
-- `describeError(error)` gives an error's safe description to a line of your own. Never
-  log the message, principal, payload, URLs or token claims.
+- An error is logged with its message. Never put a credential in one, and never log the principal, payload, URLs or token claims.
 - For a sensitive service that must not keep diagnostics, set `observability: { enabled: false }`
   for that mode, or lower `logs.headSamplingRate`. Check invocation logs, traces, request URLs,
   query redaction and exporter settings too. A URL path

@@ -35,28 +35,10 @@ export const refuse = (broken: unknown, message: string): void => {
   }
 };
 
-/**
- * A mistake in the project's code or configuration that only a call shows. Its message is logged, so it names
- * code and no data; `logged` takes its place there when it names a key of the data.
- */
+/** A mistake in the project's code or configuration that only a call shows. Its message says what to correct. */
 export class ProjectError extends TypeError {
   override readonly name: string = 'ProjectError';
-  readonly #logged: string;
-  constructor(message: string, options: { logged?: string; cause?: unknown } = {}) {
-    super(message, options);
-    this.#logged = options.logged ?? message;
-  }
-  /** What a deployed Worker logs of it. */
-  get logged(): string {
-    return this.#logged;
-  }
 }
-
-/**
- * What an error of Nube's own adds to its description in a log: constant words, statuses and names of
- * declared fields, never a value.
- */
-export const logged = Symbol('nube.logged');
 
 /** Throws the mistake a call shows, when it shows it. */
 export const refuseMistake = (shown: unknown, message: string): void => {

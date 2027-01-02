@@ -150,8 +150,7 @@ export const handleMcp = async ({
   const pageCursor = (name: string) => `${application.version}:${name}`;
   /**
    * Runs one of the server's own handlers: a protocol error answers as thrown, and any other failure is
-   * reported by its safe description, recorded as the refusal it is and answers a generic internal error,
-   * never its message.
+   * logged, recorded as the refusal it is and answers a generic internal error, never its message.
    */
   const answer = async <R>(work: () => R | Promise<R>): Promise<R> => {
     try {

@@ -114,31 +114,25 @@ A project's tests run it too. Its spans keep nothing there: to read one back, a 
 
 An error nobody expected answers `INTERNAL_ERROR` to the caller and is logged twice, on purpose:
 
-1. **The error itself**, with `console.error`: its class and its stack, which Issues groups by and maps to your source
-   lines. Its message is kept when it names only code: the engine's own, such as
-   `Cannot read properties of undefined (reading 'unit')`, and a `ProjectError`, below. Any other message may hold a
-   record, a URL or a query parameter, so it reads
-   `Unexpected in operation. Its message is withheld, since it may hold data.`
-2. **A `nube.unexpected` line**, which says which request it was: `surface`, `operation`, `requestId`, the error's
-   `name`, its `causes`, its `issueCount` and `locations`. When the error or one of its causes has them, it also says the
-   `code` (`ECONNRESET`, or `23505` of Postgres), the `status` another service answered, and the declared `fields` that a
-   stored record breaks.
+1. **The error itself**, with `console.error(error)`: Workers Logs keep its name, its message and its stack, and Issues
+   groups it and maps the stack to your source lines.
+2. **A `nube.unexpected` line**, which says which request it was: `surface`, `operation` and `requestId`.
+
+The message is logged as it came, so it can quote a record. Never put a credential in one.
 
 A `ProjectError` is a mistake of the project that only a call shows, and its message says what to correct:
 
 ```text
-ProjectError: Operation "getPatient" answered what its output does not declare: /contacts/*/phone must be string.
+ProjectError: Operation "getPatient" answered what its output does not declare: /contacts/0/phone must be string.
 ProjectError: Operation "getPatient" answered RECORD_LOCKED, which its errors do not list. Write errors: ['RECORD_LOCKED'], beside the others it answers.
-ProjectError: A service answered what its call does not declare: /authorizations/*/id must be string.
+ProjectError: A service answered what its call does not declare: /authorizations/3/id must be string.
 ProjectError: A webhook answered no signing secret: check the binding that holds it.
 ProjectError: api.workos.com answered 401. Check the credential this Worker sends it.
 ProjectError: workosAuth: scopeGroups takes <group>:<namespace> pairs, such as integrations:notebook.
 ```
 
-`*` stands for an index, or for a key that no schema declares, which may be data. `vp dev` shows it as it came.
-
-`vp dev` shows the original error, message and causes included. A cron, queue, email or Workflow that throws is thrown on,
-so Cloudflare records it and retries what it retries.
+An `UpstreamError` says how the service failed: `UpstreamError: UPSTREAM_UNAVAILABLE: refused 401`. A cron, queue, email or
+Workflow that throws is thrown on, so Cloudflare records it and retries what it retries.
 
 An error your code catches opens an issue too when you report it:
 
@@ -153,7 +147,7 @@ try {
 }
 ```
 
-`describeError(error, known?)` answers the same safe description for a line of your own.
+Without a request to name, `console.error(error)` is enough.
 
 ## The `nube.*` lines
 
@@ -162,21 +156,21 @@ One JSON line per event, whose fields Workers Logs indexes: query `event = "nube
 
 | `event`                        | Fields besides `event`                                                                                           |
 | ------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
-| `nube.unexpected`              | `surface`, `operation` and `requestId` when known, `name`, `code`, `status`, `causes`, `fields`, `locations`, …  |
-| `nube.operation.failed`        | `operation`, `surface`, `requestId`, `errorCode`, `httpStatus`, `fields`, and the error's own, as above          |
+| `nube.unexpected`              | `surface`, `operation` and `requestId` when known                                                                |
+| `nube.operation.failed`        | `operation`, `surface`, `requestId`, `errorCode`, `httpStatus`, `fields`                                         |
 | `nube.admission.rejected`      | `service`, `operation`, `requestId`, `traceId`, `surface`, `occurredAt`, `durationMicros`, `errorCode`, `reason` |
 | `nube.webhook.rejected`        | `requestId`, `reason`. See [webhooks](webhooks.md#when-a-delivery-is-refused)                                    |
-| `nube.access.*`                | `requestId`, `verb`, `resource` (its type, never its id), `action` for a question, `reason`, `error`             |
-| `nube.features.resolve_failed` | `requestId`, `reason`, `error`                                                                                   |
+| `nube.access.*`                | `requestId`, `verb`, `resource` (its type, never its id), `action` for a question, `reason`                      |
+| `nube.features.resolve_failed` | `requestId`, `reason`                                                                                            |
 | `nube.workflow.step_failed`    | `surface`, `step`                                                                                                |
 | `nube.capture.*`               | `requestId`; none for `switch_failed`                                                                            |
 | `nube.meter.*`                 | The operation and request id, or the queue's name; never the usage. See [metering](metering.md)                  |
 
 `nube.operation.failed` is written for each call that answered a failure it may answer: an error of `errors.ts`, an
-`INVALID_INPUT`, or an `UpstreamError` nobody caught. It says where it was thrown, in `locations`, and the declared `fields` to
-correct, where `*` stands for an index or a key that may be data. A `RECORD_INCOMPLETE` says those that the guide misses. For an `UpstreamError` it also says what the caller never
-learns: its `fault`, its `reason`, the `status` the service answered and the class of its `causes`. Count them by
-`errorCode`, or find one by its `requestId`. Under `vp dev` only a 5xx writes it.
+`INVALID_INPUT`, or an `UpstreamError` nobody caught. It says the declared `fields` to correct, where `*` stands for an index
+or a key that may be data. A `RECORD_INCOMPLETE` says those that the guide misses. When the answer is a 5xx, the error that was
+thrown is logged beside it, with what the caller never learns: how the other service failed. Count the lines by `errorCode`, or
+find one by its `requestId`. Under `vp dev` a 5xx shows its error alone.
 
 `nube.admission.rejected` is written for each request refused before its operation runs: an unknown path, a missing or
 refused token, a missing scope, a credential its `credentials` does not list, the rate limit, a body over its limit, or an
@@ -184,8 +178,8 @@ input that cannot be read, such as a body that is no JSON. `reason` says [why a 
 learns. An input its schema refuses is the operation's own `INVALID_INPUT`, on its span and in `nube.operation.failed`. Under `vp dev` the request's own
 line says it all.
 
-No line, span or error of Nube holds a body, an input or output, a header, a URL, a query string, a token or a cookie.
-Hold your own to the same rule. Cloudflare's own record of each request has its whole URL, with the query string, unless
+No `nube.*` line or span name holds a body, an input or output, a header, a URL, a query string, a token or a cookie. An error
+is logged whole, so its message can hold what the code that threw it wrote there. Cloudflare's own record of each request has its whole URL, with the query string, unless
 [`redactQueryString`](#keep-less-or-send-it-elsewhere) is `true`.
 
 ## Request ids

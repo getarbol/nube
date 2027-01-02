@@ -1,7 +1,7 @@
 /** The exception that ends a call with an error of the catalog. */
 import type { Failure } from './errors';
 
-/** The error each failure was thrown with, which the log describes and no caller learns of. */
+/** The error each failure was thrown with, which is logged and no caller learns of. */
 const thrownWith = new WeakMap<Failure, Error>();
 /** The error a failure was thrown with, or undefined for one that was answered with `err()`. */
 export const errorThrownWith = (failure: Failure): Error | undefined => thrownWith.get(failure);
@@ -21,10 +21,16 @@ export class OperationError<Code extends string = string> extends Error {
       /** The code `code` then has. */
       code: Code;
     },
-    /** Its `cause`, which the log names and no caller learns of. */
-    options?: ErrorOptions,
+    /** What the log says of it, which no caller learns of. */
+    {
+      message = failure.code,
+      ...options
+    }: ErrorOptions & {
+      /** What the log shows instead of the code. */
+      message?: string;
+    } = {},
   ) {
-    super(failure.code, options);
+    super(message, options);
     this.name = 'OperationError';
     this.code = failure.code;
     this.failure = failure;

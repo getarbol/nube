@@ -219,8 +219,6 @@ export type {
 
 // Telemetry: Workers Logs lines and the correlation durable work keeps with the request that started it.
 export { durableCorrelation, reportUnexpected } from './core/observability/telemetry';
-export { describeError } from './core/observability/diagnostics';
-export type { ErrorDescription } from './core/observability/diagnostics';
 export type { BackgroundContext, DurableCorrelation, TelemetryConfig } from './core/observability/telemetry';
 
 // Tasks: the state of a call that goes on after it was answered.

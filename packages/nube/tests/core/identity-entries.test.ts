@@ -277,7 +277,7 @@ describe('a signed token', () => {
     ]);
     // Neither a scope nobody granted nor a caller nobody knows is a mistake of the project.
     expect(mistakes).toEqual([
-      'ProjectError: A verified credential names what is no caller: /* must not be present.',
+      'ProjectError: A verified credential names what is no caller: /role must not be present.',
     ]);
   });
 
@@ -297,7 +297,7 @@ describe('a signed token', () => {
       new Set([
         'ProjectError: A credential is refused with no name of a reason: /refused must match pattern "^[a-z][a-z_]{0,31}$".',
         'ProjectError: A credential is refused with no name of a reason: /refused must be string.',
-        'ProjectError: A credential is refused with no name of a reason: /* must not be present.',
+        'ProjectError: A credential is refused with no name of a reason: /actorId must not be present.',
       ]),
     );
   });
@@ -316,7 +316,7 @@ describe('a signed token', () => {
     );
     expect(unnamed).toMatchObject({ ok: false, error: { code: 'UNAUTHORIZED' } });
     expect(mistakes).toEqual([
-      'TypeError: Unexpected in admission. Its message is withheld, since it may hold data.',
+      'TypeError: fetch failed',
       "TypeError: Cannot read properties of undefined (reading 'role')",
       'ProjectError: A verified credential names what is no caller: /actorId must be string.',
     ]);
