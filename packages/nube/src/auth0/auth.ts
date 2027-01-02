@@ -2,6 +2,8 @@
  * Callers Auth0 signs in: a person, an application a person allowed and a machine. Auth0 cannot say whether a
  * token still stands, so what a person loses there ends here when their token expires.
  */
+import { findWrongClaim, isId } from '../access/claims';
+import type { ClaimChecks } from '../access/claims';
 import type { RegisteredEnv } from '../core/application/handler';
 import type { TokenPolicy, TokenResolutionContext } from '../core/identity/admission';
 import type { Claims, Refused, TokenPrincipal } from '../core/identity/principal';
@@ -54,35 +56,26 @@ const readClient = ({ client_id: named, azp }: Claims): unknown => named ?? azp;
 const isMachine = (claims: Claims): boolean =>
   claims.sub === readClient(claims) || claims.sub === `${String(readClient(claims))}@clients`;
 
-/**
- * What a token must say to be its caller's own, by the name a log gives each: the first that does not hold is
- * why it is refused.
- */
-const OWN_TOKEN: readonly (readonly [name: Lowercase<string>, holds: (claims: Claims) => boolean])[] = [
+/** What a token must say to be its caller's own, in an organization this service expects. */
+const OWN_TOKEN: ClaimChecks<Auth0AuthSettings> = [
   ['client_id', (claims) => typeof readClient(claims) === 'string' && readClient(claims) !== ''],
   // Someone in the person's place, such as an AI agent.
   ['act', ({ act }) => act === undefined],
   // A key whose proof should come with the token, which Nube does not check.
   ['cnf', ({ cnf }) => cnf === undefined],
-  ['sub', (claims) => isMachine(claims) || (typeof claims.sub === 'string' && PERSON.test(claims.sub))],
+  ['sub', (claims) => isMachine(claims) || isId(PERSON, claims.sub)],
   // An AI agent that calls for itself, whose id may be written like a person's. The RFC 9068 profile says it in `sub_profile`.
   ['gty', (claims) => isMachine(claims) || claims.gty !== 'client-credentials'],
   [
     'sub_profile',
     (claims) => [undefined, isMachine(claims) ? 'service' : 'user'].includes(claims.sub_profile as undefined),
   ],
+  [
+    'org_id',
+    ({ org_id: named }, { organizationId: only }) =>
+      only === undefined ? isId(ORGANIZATION, named) : named === undefined,
+  ],
 ];
-
-/**
- * The organization a token's caller acts in, or undefined for a token that does not say it as this service
- * expects.
- */
-const readOrganization = ({ org_id: named }: Claims, only: string | undefined): string | undefined => {
-  if (only !== undefined) {
-    return named === undefined ? only : undefined;
-  }
-  return typeof named === 'string' && ORGANIZATION.test(named) ? named : undefined;
-};
 
 /** The scopes of `scope`: what this client was given. */
 const givenScopes = ({ scope }: Claims): string[] =>
@@ -152,30 +145,26 @@ export const auth0Auth = <E = RegisteredEnv, S extends Auth0AuthSettings = Auth0
   principal(claims, { env, surface }) {
     const stated: Auth0AuthSettings = settings(env);
     checkSettings(stated);
-    const [wrong] = OWN_TOKEN.find(([, holds]) => !holds(claims)) ?? [];
+    const wrong = findWrongClaim(OWN_TOKEN, claims, stated);
     if (wrong) {
       return { refused: wrong };
     }
-    const organizationId = readOrganization(claims, stated.organizationId);
-    if (organizationId === undefined) {
-      return { refused: 'org_id' };
-    }
     const clientId = String(readClient(claims));
+    const { organizationId = String(claims.org_id) } = stated;
+    const caller = { organizationId, clientId };
     if (isMachine(claims)) {
-      const scopes = givenScopes(claims);
       // Its client, and not `sub`, whose `@clients` goes when the API's settings change.
       return {
+        ...caller,
         actorId: clientId,
         actorKind: 'service',
-        organizationId,
-        scopes,
-        clientId,
+        scopes: givenScopes(claims),
         credential: 'machine',
       };
     }
     const grant = personalGrant(claims, stated, surface);
     return 'refused' in grant
       ? grant
-      : { actorId: String(claims.sub), actorKind: 'user', organizationId, clientId, ...grant };
+      : { ...caller, actorId: String(claims.sub), actorKind: 'user', ...grant };
   },
 });

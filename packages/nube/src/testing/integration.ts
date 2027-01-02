@@ -150,11 +150,6 @@ interface Answer {
   /** What it says: the affiliation, or the first authorization of a list. Undefined for an empty list. */
   facts: Facts | undefined;
 }
-/** What the service did wrong, and what to do instead. */
-interface Fault {
-  did: string;
-  instead: string;
-}
 
 /** Asks once and reads the answer. */
 const readAnswer = async (asked: Response | Promise<Response>): Promise<Answer> => {
@@ -184,20 +179,25 @@ const describeAnswer = ({ status, failure, facts }: Answer): string => {
   }
   return typeof facts.status === 'string' ? `"${facts.status}"` : `a ${status} with no status`;
 };
-/** The fault of an answer that should have been another. */
-const answered = (answer: Answer, instead: string): Fault => ({
-  did: `answered ${describeAnswer(answer)}`,
-  instead,
-});
+/** What a service did wrong, and what to do instead. */
+class FaultError extends Error {
+  override readonly name = 'FaultError';
+}
+/** Ends a case whose service did wrong. `did` says what, or is the answer that should have been another. */
+const blame = (isWrong: boolean, did: string | Answer, instead: string): void => {
+  if (isWrong) {
+    throw new FaultError(`${typeof did === 'string' ? did : `answered ${describeAnswer(did)}`}. ${instead}.`);
+  }
+};
 
 /** Each field of an answer that holds something, by its path, such as `patient.phone`. */
 type Fields = readonly (readonly [path: string, held: unknown])[];
-const fieldsIn = (held: unknown, path = ''): Fields =>
+const listFields = (held: unknown, path = ''): Fields =>
   typeof held === 'object' && held !== null
-    ? Object.entries(held).flatMap(([name, inside]) => fieldsIn(inside, path ? `${path}.${name}` : name))
+    ? Object.entries(held).flatMap(([name, inside]) => listFields(inside, path ? `${path}.${name}` : name))
     : [[path, held]];
 /** The path of each field that an answer names as blank: each object in it names its own. */
-const blankIn = (fields: Fields): string[] =>
+const listBlankFields = (fields: Fields): string[] =>
   fields.flatMap(([path, name]) => {
     const owner = /^(?<owner>.*)blankFields\.\d+$/v.exec(path)?.groups?.owner;
     return owner === undefined ? [] : [`${owner}${String(name)}`];
@@ -206,7 +206,7 @@ const blankIn = (fields: Fields): string[] =>
  * The path of each field that an answer names, as `blankFields` would. The word of the payer goes with the
  * code beside it, and what is under a title of the portal has another name when it is blank.
  */
-const namedIn = (fields: Fields): string[] =>
+const listNamedFields = (fields: Fields): string[] =>
   fields
     .map(([path]) => path)
     .filter((path) => !/(?:^|\.)(?:payer[A-Z]|customFields\.|blankFields\.)/v.test(path));
@@ -224,125 +224,114 @@ const isOfPerson = ({ facts }: Answer, person: IntegrationCases['person']): bool
   );
 };
 
-/** The judge of a portal that fails: each answer is the error that says so, or another that is as true. */
-const judgeFailure =
-  (code: string, ...asTrue: readonly string[]) =>
-  async ({ ask }: FailingService): Promise<Fault | undefined> => {
-    const answers = await Promise.all([await ask()].flat().map(readAnswer));
-    const wrong = answers.find(({ failure = '' }) => failure !== code && !asTrue.includes(failure));
-    const instead = `Answer ${code}: a failure says what happened, and nothing of the person`;
-    return answers.length === 0 ? { did: 'was asked nothing', instead } : wrong && answered(wrong, instead);
-  };
-
 /** What the portal does in a case, and who judges what the service did then. */
 interface Experiment<Prepared> {
   /** What the portal did, for the sentence of a fault. */
   portal: string;
   /** What the portal is to show, which the case receives. */
   shows?: unknown;
-  /** What the service did wrong, or nothing. */
-  judge: (prepared: Prepared, cases: IntegrationCases) => Promise<Fault | undefined>;
+  /** Throws a `FaultError` when the service did wrong. */
+  judge: (prepared: Prepared, cases: IntegrationCases) => Promise<void>;
 }
+/** Judges the answer of a service that is asked once. */
+const judgeAnswer =
+  (
+    judge: (answer: Answer, cases: IntegrationCases) => void | Promise<void>,
+  ): Experiment<PreparedService>['judge'] =>
+  async ({ ask }, cases) =>
+    await judge(await readAnswer(ask()), cases);
+/** Judges a service whose portal fails: each answer is the error that says so, or another that is as true. */
+const judgeFailure =
+  (code: string, ...asTrue: readonly string[]): Experiment<FailingService>['judge'] =>
+  async ({ ask }) => {
+    const answers = await Promise.all([await ask()].flat().map(readAnswer));
+    const instead = `Answer ${code}: a failure says what happened, and nothing of the person`;
+    blame(answers.length === 0, 'was asked nothing', instead);
+    for (const answer of answers) {
+      blame(![code, ...asTrue].includes(answer.failure ?? ''), answer, instead);
+    }
+  };
+/** Blames a service that sent the portal what it is to receive once another number of times. */
+const blameResent = (sent: number, instead: string): void =>
+  blame(sent !== 1, sent === 0 ? 'never sent it' : `sent it ${sent} times`, `Send it once: ${instead}`);
+
 const EXPERIMENTS: {
   readonly [Name in CaseName]: Experiment<Awaited<ReturnType<Exclude<IntegrationCases[Name], DoesNotApply>>>>;
 } = {
   active: {
     portal: 'the portal said that the person is covered',
-    judge: async ({ ask }) => {
-      const answer = await readAnswer(ask());
-      return answer.facts?.status === 'active' ? undefined : answered(answer, 'Answer "active"');
-    },
+    judge: judgeAnswer((answer) => blame(answer.facts?.status !== 'active', answer, 'Answer "active"')),
   },
   inactive: {
     portal: 'the portal said that the person is not covered today',
-    judge: async ({ ask }) => {
-      const answer = await readAnswer(ask());
-      return NOT_COVERED.has(answer.facts?.status)
-        ? undefined
-        : answered(answer, `Answer one of ${[...NOT_COVERED].join(', ')}`);
-    },
+    judge: judgeAnswer((answer) =>
+      blame(!NOT_COVERED.has(answer.facts?.status), answer, `Answer one of ${[...NOT_COVERED].join(', ')}`),
+    ),
   },
   notFound: {
     portal: 'the portal said that it knows nobody with the document',
-    judge: async ({ ask }) => {
-      const answer = await readAnswer(ask());
-      if (!isNobody(answer)) {
-        return answered(answer, 'Answer "not_found", or an empty list of authorizations');
-      }
-      return answer.facts?.patient === undefined
-        ? undefined
-        : { did: 'answered "not_found" with a person beside it', instead: 'Leave the person out' };
-    },
+    judge: judgeAnswer((answer) => {
+      blame(!isNobody(answer), answer, 'Answer "not_found", or an empty list of authorizations');
+      blame(
+        answer.facts?.patient !== undefined,
+        'answered "not_found" with a person beside it',
+        'Leave the person out',
+      );
+    }),
   },
   unknownWord: {
     portal: `the portal said "${UNKNOWN_WORD}", which no payer says`,
     shows: UNKNOWN_WORD,
-    judge: async ({ ask }) => {
-      const answer = await readAnswer(ask());
+    judge: judgeAnswer((answer) => {
       const instead = 'Answer "custom", with the word in payerStatus: the closest code is never chosen';
-      if (answer.facts?.status !== 'custom') {
-        return answered(answer, instead);
-      }
-      return answer.facts.payerStatus === UNKNOWN_WORD
-        ? undefined
-        : { did: 'answered "custom" without the word', instead };
-    },
+      blame(answer.facts?.status !== 'custom', answer, instead);
+      blame(answer.facts?.payerStatus !== UNKNOWN_WORD, 'answered "custom" without the word', instead);
+    }),
   },
   unknownField: {
     portal: `the portal showed one more field, "${UNKNOWN_FIELD.title}"`,
     shows: UNKNOWN_FIELD,
-    judge: async ({ ask }) => {
-      const answer = await readAnswer(ask());
+    judge: judgeAnswer((answer) => {
       const instead = 'Answer it in customFields, under the title of the portal';
-      if (!isFound(answer)) {
-        return answered(answer, instead);
-      }
+      blame(!isFound(answer), answer, instead);
       const { title, value } = UNKNOWN_FIELD;
-      return fieldsIn(answer.facts).some(
+      const isShown = listFields(answer.facts).some(
         ([path, held]) => path.endsWith(`customFields.${title}`) && held === value,
-      )
-        ? undefined
-        : { did: 'left it out without saying so', instead };
-    },
+      );
+      blame(!isShown, 'left it out without saying so', instead);
+    }),
   },
   blankFields: {
     portal: 'the portal left some fields blank',
-    judge: async ({ ask }, { active }) => {
-      const answer = await readAnswer(ask());
+    judge: judgeAnswer(async (answer, { active }) => {
       const instead = 'Leave each one out, and name it in blankFields';
-      if (!isFound(answer)) {
-        return answered(answer, instead);
+      blame(!isFound(answer), answer, instead);
+      const fields = listFields(answer.facts);
+      for (const [path, held] of fields) {
+        const isEmpty = held === null || held === '' || held === '-';
+        blame(isEmpty, `answered ${JSON.stringify(held)} in ${path}`, instead);
       }
-      const fields = fieldsIn(answer.facts);
-      const empty = fields.find(([, held]) => held === null || held === '' || held === '-');
-      if (empty) {
-        return { did: `answered ${JSON.stringify(empty[1])} in ${empty[0]}`, instead };
-      }
-      const blank = blankIn(fields);
-      if (blank.length === 0) {
-        return { did: 'named none of them', instead };
-      }
+      const blank = listBlankFields(fields);
+      blame(blank.length === 0, 'named none of them', instead);
       // What the same person has when nothing is blank.
       const whole = typeof active === 'function' ? await readAnswer((await active()).ask()) : answer;
-      const named = new Set(namedIn(fields));
-      const lost = namedIn(fieldsIn(whole.facts)).filter(
+      const named = new Set(listNamedFields(fields));
+      const lost = listNamedFields(listFields(whole.facts)).filter(
         (path) => !named.has(path) && !blank.some((name) => `${path}.`.startsWith(`${name}.`)),
       );
-      return lost.length > 0 ? { did: `left out ${lost.join(', ')} without saying so`, instead } : undefined;
-    },
+      blame(lost.length > 0, `left out ${lost.join(', ')} without saying so`, instead);
+    }),
   },
   severalResults: {
     portal: 'the portal listed several results',
-    judge: async ({ ask }, { person }) => {
-      const answer = await readAnswer(ask());
+    judge: judgeAnswer((answer, { person }) => {
       const instead = 'Answer the one that has the document that was asked for, or AFFILIATION_UNRESOLVED';
-      if (answer.failure === 'AFFILIATION_UNRESOLVED' || (isFound(answer) && isOfPerson(answer, person))) {
-        return undefined;
+      if (answer.failure !== 'AFFILIATION_UNRESOLVED') {
+        blame(!isFound(answer), answer, instead);
+        const isOther = !isOfPerson(answer, person);
+        blame(isOther, 'answered one that does not have the document that was asked for', instead);
       }
-      return isFound(answer)
-        ? { did: 'answered one that does not have the document that was asked for', instead }
-        : answered(answer, instead);
-    },
+    }),
   },
   portalDown: {
     portal: 'the portal did not answer',
@@ -366,9 +355,11 @@ const EXPERIMENTS: {
     judge: async ({ ask }) => {
       const first = await readAnswer(ask());
       const answer = first.failure === 'SESSION_EXPIRED' ? await readAnswer(ask()) : first;
-      return isFound(answer)
-        ? undefined
-        : answered(answer, 'Sign in again and answer, in this call or in the one after a SESSION_EXPIRED');
+      blame(
+        !isFound(answer),
+        answer,
+        'Sign in again and answer, in this call or in the one after a SESSION_EXPIRED',
+      );
     },
   },
   passwordUnanswered: {
@@ -376,57 +367,39 @@ const EXPERIMENTS: {
     judge: async ({ ask, passwordsSent }) => {
       const first = await readAnswer(ask());
       const second = await readAnswer(ask());
-      const sent = await passwordsSent();
-      if (sent !== 1) {
-        return {
-          did: sent === 0 ? 'never sent it' : `sent it ${sent} times`,
-          instead: 'Send it once: a wrong one that is repeated locks the account',
-        };
-      }
-      if (first.failure !== 'SIGN_IN_OUTCOME_UNKNOWN') {
-        return answered(first, 'Answer SIGN_IN_OUTCOME_UNKNOWN');
-      }
-      return ['LOGIN_COOLING_DOWN', 'SIGN_IN_OUTCOME_UNKNOWN'].includes(second.failure ?? '')
-        ? undefined
-        : answered(second, 'While it waits, answer LOGIN_COOLING_DOWN with the seconds that are left');
+      blameResent(await passwordsSent(), 'a wrong one that is repeated locks the account');
+      blame(first.failure !== 'SIGN_IN_OUTCOME_UNKNOWN', first, 'Answer SIGN_IN_OUTCOME_UNKNOWN');
+      blame(
+        !['LOGIN_COOLING_DOWN', 'SIGN_IN_OUTCOME_UNKNOWN'].includes(second.failure ?? ''),
+        second,
+        'While it waits, answer LOGIN_COOLING_DOWN with the seconds that are left',
+      );
     },
   },
   twoOrganizations: {
     portal: 'the portal knows the person for one organization and not for the other',
     judge: async ({ ask, askAsAnother }) => {
-      const [first, other, again] = [
-        await readAnswer(ask()),
-        await readAnswer(askAsAnother()),
-        await readAnswer(ask()),
-      ];
+      const first = await readAnswer(ask());
+      const other = await readAnswer(askAsAnother());
+      const again = await readAnswer(ask());
       const instead = 'Keep a cache, a session and whatever else under the organization that asked';
-      const wrong = [first, again].find((answer) => !isFound(answer));
-      if (wrong) {
-        return { did: `answered the first ${describeAnswer(wrong)}`, instead };
+      for (const answer of [first, again]) {
+        blame(!isFound(answer), `answered the first ${describeAnswer(answer)}`, instead);
       }
-      if (isFound(other)) {
-        return { did: 'gave the second what the portal says to the first', instead };
-      }
-      return isNobody(other) || other.failure === 'CONNECTION_NOT_FOUND'
-        ? undefined
-        : {
-            did: `answered the second ${describeAnswer(other)}`,
-            instead: 'Answer what its own account says',
-          };
+      blame(isFound(other), 'gave the second what the portal says to the first', instead);
+      blame(
+        !isNobody(other) && other.failure !== 'CONNECTION_NOT_FOUND',
+        `answered the second ${describeAnswer(other)}`,
+        'Answer what its own account says',
+      );
     },
   },
   bookingUnanswered: {
     portal: 'the portal took the booking and its answer was lost',
     judge: async ({ ask, bookingsSent }) => {
       const answer = await readAnswer(ask());
-      const sent = await bookingsSent();
-      if (sent !== 1) {
-        return {
-          did: sent === 0 ? 'never sent it' : `sent it ${sent} times`,
-          instead: 'Send it once: nobody knows whether the first one was made',
-        };
-      }
-      return answer.failure === 'OUTCOME_UNKNOWN' ? undefined : answered(answer, 'Answer OUTCOME_UNKNOWN');
+      blameResent(await bookingsSent(), 'nobody knows whether the first one was made');
+      blame(answer.failure !== 'OUTCOME_UNKNOWN', answer, 'Answer OUTCOME_UNKNOWN');
     },
   },
   sameSlot: {
@@ -437,10 +410,11 @@ const EXPERIMENTS: {
       const made = await bookingsMade();
       // Whoever repeats a booking may be given the same one again.
       const told = new Set(booked.map(({ facts }) => facts?.id)).size;
-      const instead = 'Book it once, and answer the others an error of your own, such as SLOT_TAKEN';
-      return made === 1 && told === 1
-        ? undefined
-        : { did: `booked it ${made} times and answered ${told} bookings`, instead };
+      blame(
+        made !== 1 || told !== 1,
+        `booked it ${made} times and answered ${told} bookings`,
+        'Book it once, and answer the others an error of your own, such as SLOT_TAKEN',
+      );
     },
   },
 };
@@ -463,12 +437,12 @@ const runCase = async (name: CaseName, cases: IntegrationCases): Promise<Outcome
     return reason ? { name, said: `does not apply: ${reason}` } : { name, said: 'failed', fault };
   }
   try {
-    const found = await judge(await declared(shows), cases);
-    return found
-      ? { name, said: 'failed', fault: `${portal}, and the service ${found.did}. ${found.instead}.` }
-      : { name, said: 'passed' };
+    await judge(await declared(shows), cases);
+    return { name, said: 'passed' };
   } catch (error) {
-    return { name, said: 'failed', fault: `its service threw ${String(error)}`, cause: error };
+    return error instanceof FaultError
+      ? { name, said: 'failed', fault: `${portal}, and the service ${error.message}` }
+      : { name, said: 'failed', fault: `its service threw ${String(error)}`, cause: error };
   }
 };
 

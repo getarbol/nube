@@ -38,7 +38,7 @@ export const authJwt = (options: AuthJwtOptions = {}) => {
     'authJwt: clients takes the client ids of the applications it admits.',
   );
   const clients = options.clients && new Set(options.clients);
-  const principal = (claims: Claims): TokenPrincipal | null => {
+  return (claims: Claims): TokenPrincipal | null => {
     if (options.requireOrganization && (typeof claims.org_id !== 'string' || !claims.org_id.trim())) {
       return null;
     }
@@ -48,5 +48,4 @@ export const authJwt = (options: AuthJwtOptions = {}) => {
     }
     return caller;
   };
-  return principal;
 };

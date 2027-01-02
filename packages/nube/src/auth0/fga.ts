@@ -43,17 +43,16 @@ export interface Tuple {
   readonly relation: string;
   readonly object: string;
 }
+/** A resource or a person as a tuple names them. */
+export const toTupleName = ({ type, id }: { readonly type: string; readonly id: string }): string =>
+  `${type}:${id}`;
+/** The id in such a name. */
+export const readId = (name: string): string => name.slice(name.indexOf(':') + 1);
+
 /** What is asked of a store, and what it answers. */
 type Asked = 'batch-check' | 'list-objects' | 'list-users' | 'read' | 'write';
 /** Asks a store one thing. */
 export type AskFga = (asked: Asked, body: object) => Promise<Readonly<Record<string, unknown>>>;
-
-/** What each request says beside its own body: the model it is read by, and that no answer comes from a cache. */
-const FRESH = { consistency: 'HIGHER_CONSISTENCY' };
-const createCommonFields = (asked: Asked, modelId: string | undefined): object => ({
-  ...(asked === 'write' ? {} : FRESH),
-  ...(modelId && asked !== 'read' ? { authorization_model_id: modelId } : {}),
-});
 
 /**
  * A store, asked with a token that is kept for the isolate's life. Only one that arrived is kept, never a
@@ -61,32 +60,6 @@ const createCommonFields = (asked: Asked, modelId: string | undefined): object =
  */
 export const createFgaClient = () => {
   const tokens = new Map<string, { token: string; renewAt: number }>();
-
-  /** The token of Auth0 FGA for a client, which lives a day. */
-  const clientToken = async (
-    base: string,
-    { clientId, clientSecret }: FgaStore,
-    signal: AbortSignal,
-  ): Promise<string> => {
-    const known = tokens.get(`${base} ${clientId}`);
-    if (known && known.renewAt > nowMs()) {
-      return known.token;
-    }
-    const body = JSON.stringify({
-      grant_type: 'client_credentials',
-      client_id: clientId,
-      client_secret: await secretText('auth0Policy: clientSecret', clientSecret),
-      audience: `${base}/`,
-    });
-    const headers = { 'content-type': 'application/json' };
-    const answer = await askService(TOKEN_URL, { method: 'POST', headers, body, signal }, { repeat: true });
-    const { access_token: token, expires_in: lifetime } = answer ?? {};
-    if (typeof token !== 'string' || typeof lifetime !== 'number') {
-      throw new ProjectError('auth.fga.dev answered no access token.');
-    }
-    tokens.set(`${base} ${clientId}`, { token, renewAt: nowMs() + lifetime * 1000 - RENEWAL_MS });
-    return token;
-  };
 
   return (store: FgaStore, signal: AbortSignal): AskFga => {
     const { storeId, clientId, clientSecret, apiToken, modelId } = store;
@@ -96,10 +69,33 @@ export const createFgaClient = () => {
       'auth0Policy takes a storeId, and clientId and clientSecret for Auth0 FGA or apiToken for an OpenFGA server of your own.',
     );
     const base = serviceUrl(store.url);
+    const account = `${base} ${clientId}`;
+
+    /** The token of Auth0 FGA for this client, which lives a day. */
+    const clientToken = async (): Promise<string> => {
+      const known = tokens.get(account);
+      if (known && known.renewAt > nowMs()) {
+        return known.token;
+      }
+      const body = JSON.stringify({
+        grant_type: 'client_credentials',
+        client_id: clientId,
+        client_secret: await secretText('auth0Policy: clientSecret', clientSecret),
+        audience: `${base}/`,
+      });
+      const headers = { 'content-type': 'application/json' };
+      const answer = await askService(TOKEN_URL, { method: 'POST', headers, body, signal }, { repeat: true });
+      const { access_token: token, expires_in: lifetime } = answer ?? {};
+      if (typeof token !== 'string' || typeof lifetime !== 'number') {
+        throw new ProjectError('auth.fga.dev answered no access token.');
+      }
+      tokens.set(account, { token, renewAt: nowMs() + lifetime * 1000 - RENEWAL_MS });
+      return token;
+    };
     /** The token this Worker is known by, or undefined for a server that asks for none. */
     const getToken = async (): Promise<string | undefined> => {
       if (clientId) {
-        return await clientToken(base, store, signal);
+        return await clientToken();
       }
       return apiToken === undefined ? undefined : await secretText('auth0Policy: apiToken', apiToken);
     };
@@ -111,13 +107,18 @@ export const createFgaClient = () => {
         ...(token ? { authorization: `Bearer ${token}` } : {}),
       };
       const url = `${base}/stores/${encodeURIComponent(storeId)}/${asked}`;
-      const sent = JSON.stringify({ ...body, ...createCommonFields(asked, modelId) });
+      const sent = JSON.stringify({
+        ...body,
+        // No answer comes from a cache.
+        ...(asked === 'write' ? {} : { consistency: 'HIGHER_CONSISTENCY' }),
+        ...(modelId && asked !== 'read' ? { authorization_model_id: modelId } : {}),
+      });
       // A question changes nothing, and a write ends the same when it is repeated.
       const answer = await askService(
         url,
         { method: 'POST', headers, body: sent, signal },
         // Any other failure says nothing of the token, which every other request asks with too.
-        { absent: [400], repeat: true, onCredentialRefused: () => tokens.delete(`${base} ${clientId}`) },
+        { absent: [400], repeat: true, onCredentialRefused: () => tokens.delete(account) },
       );
       if (!answer) {
         throw new ProjectError(
@@ -177,7 +178,7 @@ export const listObjects = async (
     throw new ProjectError(`Auth0 FGA answered something other than a list of ${type}.`);
   }
   refusePart(objects, OBJECT_LIMITS, `of the type ${type}`);
-  return objects.map((reference) => reference.slice(type.length + 1));
+  return objects.map(readId);
 };
 
 /** The ids of every person who has a relation with an object, whichever way they came to. */
