@@ -38,6 +38,17 @@ describe('MCP tool inputs', () => {
     });
   });
 
+  it('lists a field of one member alone, whatever every object inherits by its name', () => {
+    const listing = toolInputSchema(
+      t.Union([strict({ kind: t.Literal('a'), constructor: t.String() }), strict({ kind: t.Literal('b') })]),
+    );
+    expect(listing.properties).toStrictEqual({
+      kind: { type: 'string', enum: ['a', 'b'] },
+      constructor: { type: 'string' },
+    });
+    expect(listing.required).toStrictEqual(['kind']);
+  });
+
   it('lists a map by what each of its keys holds, which hosts read, and the pattern of its keys apart', () => {
     const Counts = t.Record(t.String(), t.Integer(), { description: 'How many of each.' });
     const Labels = t.Record(t.String({ pattern: '^[a-z]+$' }), t.String());

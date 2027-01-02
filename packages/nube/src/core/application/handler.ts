@@ -32,8 +32,6 @@ declare global {
 type Registered<K extends string, Fallback> = K extends keyof NubeRegister ? NubeRegister[K] : Fallback;
 /** The registered Worker's bindings. */
 export type RegisteredEnv = Registered<'env', unknown>;
-/** The features a contract's `meter` may name: those `meter.ts` lists, or any name. */
-type RegisteredMeterFeature = MeterFeature;
 /** The context every handler receives: what the registered base prepares. */
 type RegisteredContext =
   Registered<'base', unknown> extends ApplicationBuilder<infer _E, infer C, infer _O>
@@ -357,13 +355,11 @@ export interface HandlerOptions {
    */
   undescribedFields?: true;
   /** The usage a billable call is, sent to the application's meter once the call has answered. */
-  meter?: OperationMeterInput<never, never, RegisteredMeterFeature>;
+  meter?: OperationMeterInput<never, never, MeterFeature>;
 }
 
-/** Every declaration `defineHandler` returned, so binding refuses any other value. */
-const handlers = new WeakSet<object>();
-/** Every declaration `defineTool` returned. */
-const tools = new WeakSet<object>();
+/** The helper that returned each declaration, so binding refuses any other value. */
+const declarations = new WeakMap<object, 'defineHandler' | 'defineTool' | 'defineContext'>();
 
 /** A route as `defineHandler` declares it, before its file gives it a path and a method. */
 export interface HandlerDeclaration<
@@ -487,6 +483,7 @@ const declare = (helperName: 'defineHandler' | 'defineTool', contract: Declarati
     output: toContractSchema(output ?? {}),
     handler: output === undefined ? async (args: never) => (await handler(args)) ?? {} : handler,
   });
+  declarations.set(declaration, helperName);
   return declaration;
 };
 
@@ -658,11 +655,7 @@ export const defineMiddleware = <const M extends FolderMiddleware>(
 };
 
 /** Declares a route: the one function behind every type `defineHandler` has. */
-const route = (contract: DeclarationInput) => {
-  const declared = declare('defineHandler', contract);
-  handlers.add(declared);
-  return declared;
-};
+const route = (contract: DeclarationInput) => declare('defineHandler', contract);
 /** The generated import specializes the context with the middleware in this folder and its parents. */
 export const routeDeclarations = <D extends object>(): DeclareRoute<RegisteredContext & D> =>
   route as unknown as DeclareRoute<RegisteredContext & D>;
@@ -743,11 +736,7 @@ type DeclareTool = <
 ) => ToolDeclaration<ContractSchema<I>, OutputSchema<O>, ToolFields<F, E>>;
 
 /** Declares a tool: the one function behind every type `defineTool` has. */
-const tool = (contract: DeclarationInput) => {
-  const declaration = declare('defineTool', contract);
-  tools.add(declaration);
-  return declaration;
-};
+const tool = (contract: DeclarationInput) => declare('defineTool', contract);
 
 /**
  * Declares, as the default export of a file in `mcp/tools/`, a tool that only MCP serves. Its file names it:
@@ -770,10 +759,10 @@ export const defineTool: DeclareTool = tool as unknown as DeclareTool;
 
 /** Whether a module's default export came from `defineHandler`. */
 export const isHandlerDeclaration = (value: unknown): boolean =>
-  typeof value === 'object' && value !== null && handlers.has(value);
+  declarations.get(value as object) === 'defineHandler';
 /** Whether a module's default export came from `defineTool`. */
 export const isToolDeclaration = (value: unknown): boolean =>
-  typeof value === 'object' && value !== null && tools.has(value);
+  declarations.get(value as object) === 'defineTool';
 
 /**
  * What a function of `lib/` takes from the operation that calls it: all that its handler receives, less the
@@ -805,8 +794,6 @@ export type ContextArguments<E = RegisteredEnv> = Invocation<E> & {
   /** The errors that end the call instead of preparing its context: `throw errors.FORBIDDEN()`. */
   readonly errors: OperationErrors<DomainCode>;
 };
-/** Every declaration `defineContext` returned. */
-const contexts = new WeakSet<object>();
 /** The context every handler receives, as `defineContext` declares it; `E` is the registered bindings. */
 export interface ContextDeclaration<D, E = RegisteredEnv> {
   /** Prepares one call's context from its invocation. */
@@ -830,29 +817,17 @@ export const defineContext = <D extends object>(
     'defineContext takes the function that prepares each call: defineContext(({ env }) => ({ … })).',
   );
   const declaration = Object.freeze({ prepare });
-  contexts.add(declaration);
+  declarations.set(declaration, 'defineContext');
   return declaration;
 };
 /** The context a `context.ts` declaration prepares: the invocation and its values. */
 export type PreparedContext<T> = T extends ContextDeclaration<infer D, infer E> ? Invocation<E> & D : never;
 /** Whether `context.ts`'s default export came from `defineContext`. */
 export const isContextDeclaration = (value: unknown): boolean =>
-  typeof value === 'object' && value !== null && contexts.has(value);
+  declarations.get(value as object) === 'defineContext';
 
-/** The token fields an application states in code, as `auth.ts` declares them; the rest are configuration. */
-export type AuthOptions<E = RegisteredEnv> = Pick<
-  TokenPolicy<E>,
-  | 'principal'
-  | 'accessToken'
-  | 'apiKey'
-  | 'issuerScopes'
-  | 'checkScopes'
-  | 'challenge'
-  | 'resourceMetadataUrl'
-  | 'resources'
->;
 /** The fields `auth.ts` states: code. The issuer, its keys and the audience are configuration. */
-const AUTH_FIELDS: ReadonlySet<string> = new Set([
+const AUTH_FIELDS = [
   'principal',
   'accessToken',
   'apiKey',
@@ -861,7 +836,9 @@ const AUTH_FIELDS: ReadonlySet<string> = new Set([
   'challenge',
   'resourceMetadataUrl',
   'resources',
-]);
+] as const satisfies readonly (keyof TokenPolicy)[];
+/** The token fields an application states in code, as `auth.ts` declares them; the rest are configuration. */
+export type AuthOptions<E = RegisteredEnv> = Pick<TokenPolicy<E>, (typeof AUTH_FIELDS)[number]>;
 /**
  * What only this project's sign-in needs, in `auth.ts`: `principal` reads the caller from a JWT's claims,
  * `accessToken` verifies a whole one and `apiKey` checks a key.

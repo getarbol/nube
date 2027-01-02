@@ -5,8 +5,8 @@
 import type { RegisteredEnv } from '../application/handler';
 import type { Principal } from '../identity/admission';
 import type { Claims } from '../identity/principal';
-import { refuse, refuseUnknownFields } from '../internal/checks';
-import { ANSWER_TIMEOUT_MILLISECONDS, answerTo } from './ask';
+import { isRecord, readList, refuse, refuseUnknownFields } from '../internal/checks';
+import { areTexts, requireAnswer } from './ask';
 import type { AskingCaller } from './ask';
 
 /** A feature's name in code: UPPER_SNAKE_CASE, such as `CALENDAR_SYNC`. */
@@ -15,8 +15,8 @@ const FEATURE_NAME = /^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*$/v;
 const FEATURE_SLUG = /^[A-Za-z0-9][\w.:\-]{0,63}$/v;
 /** The fields `defineFeatures` takes. */
 const CONFIG_FIELDS: ReadonlySet<string> = new Set(['features', 'resolve']);
-/** Where `defineFeatures` keeps the slugs and `resolve`, out of `Object.keys`. */
-const DEFINITION = Symbol('nube.features');
+/** The slugs and `resolve` of each enum `defineFeatures` returned. */
+const definitions = new WeakMap<object, FeatureDefinition>();
 
 /** Marks, in the type alone, an object `defineFeatures` returned. */
 declare const definedFeatures: unique symbol;
@@ -72,15 +72,15 @@ export type DefinedFeatures<F extends Record<string, string> = Record<string, st
 /** What `defineFeatures` reports, as the type of a value, when a feature's name is not UPPER_SNAKE_CASE. */
 type UppercaseName = 'Name the feature in UPPER_SNAKE_CASE, such as CALENDAR_SYNC';
 
-/** The `[name, slug]` pairs of `features`, checked. */
-const featureEntries = (features: unknown): (readonly [string, string])[] => {
-  if (typeof features !== 'object' || features === null || Array.isArray(features)) {
+/** The slugs of `features`, in order, once each name and slug is checked. */
+const readSlugs = (features: unknown): string[] => {
+  if (!isRecord(features)) {
     throw new TypeError(
       "defineFeatures: features maps each name to its slug, such as { CALENDAR_SYNC: 'calendar-sync' }.",
     );
   }
   const slugs = new Set<string>();
-  const entries = Object.entries(features).map(([name, slug]: [string, unknown]) => {
+  for (const [name, slug] of Object.entries(features)) {
     refuse(
       !FEATURE_NAME.test(name),
       `defineFeatures: ${name} is not UPPER_SNAKE_CASE; name it like CALENDAR_SYNC.`,
@@ -92,13 +92,9 @@ const featureEntries = (features: unknown): (readonly [string, string])[] => {
     }
     refuse(slugs.has(slug), `defineFeatures: ${name} repeats ${slug}; give each feature its own slug.`);
     slugs.add(slug);
-    return [name, slug] as const;
-  });
-  refuse(
-    entries.length === 0,
-    "defineFeatures: name at least one feature, such as { ANALYTICS: 'analytics' }.",
-  );
-  return entries;
+  }
+  refuse(slugs.size === 0, "defineFeatures: name at least one feature, such as { ANALYTICS: 'analytics' }.");
+  return [...slugs];
 };
 
 /**
@@ -121,44 +117,24 @@ export const defineFeatures = <const F extends Record<string, string>, E = Regis
 ): DefinedFeatures<F> => {
   refuse(typeof config !== 'object' || config === null, 'defineFeatures takes { features, resolve }.');
   refuseUnknownFields('defineFeatures', config, CONFIG_FIELDS);
-  const entries = featureEntries(config.features);
+  const slugs = readSlugs(config.features);
   refuse(
     typeof config.resolve !== 'function',
     'defineFeatures: resolve answers the slugs the organization has enabled; give a function, such as fromClaims.',
   );
-  const definition: FeatureDefinition = Object.freeze({
-    features: Object.freeze(entries.map(([, slug]) => slug)),
-    resolve: config.resolve as FeatureResolver<never>,
-  });
-  const named = Object.fromEntries(entries);
-  Object.defineProperty(named, DEFINITION, { value: definition, enumerable: false });
-  return Object.freeze(named) as DefinedFeatures<F>;
+  const named = Object.freeze({ ...config.features });
+  definitions.set(named, { features: Object.freeze(slugs), resolve: config.resolve });
+  return named as unknown as DefinedFeatures<F>;
 };
 
-/** The definition an object from `defineFeatures` carries; undefined for any other value. */
-export const featureDefinition = (features: unknown): FeatureDefinition | undefined => {
-  if (typeof features !== 'object' || features === null) {
-    return undefined;
-  }
-  const definition: unknown = Reflect.get(features, DEFINITION);
-  if (typeof definition !== 'object' || definition === null) {
-    return undefined;
-  }
-  return definition as FeatureDefinition;
-};
-
-/** The strings of a claim that is a list; none when it is anything else. */
-const claimedStrings = (claim: unknown): string[] => {
-  if (!Array.isArray(claim)) {
-    return [];
-  }
-  return claim.filter((entry): entry is string => typeof entry === 'string');
-};
+/** The definition of an object from `defineFeatures`; undefined for any other value. */
+export const featureDefinition = (features: unknown): FeatureDefinition | undefined =>
+  definitions.get(features as object);
 
 /** Reads the enabled features from the caller's token. */
 export const fromClaims = ({ claims }: Pick<FeatureResolveContext, 'claims'>): readonly string[] => {
-  const listed = [...claimedStrings(claims.entitlements), ...claimedStrings(claims.feature_flags)];
-  return [...new Set(listed)];
+  const listed = [...readList(claims.entitlements), ...readList(claims.feature_flags)];
+  return [...new Set(listed.filter((entry) => typeof entry === 'string'))];
 };
 
 /** What a handler asks of the caller's organization's features. */
@@ -177,52 +153,36 @@ export interface FeatureAccess {
   has: (feature: string) => Promise<boolean>;
 }
 
-/** Whether what `resolve` answered is a list of slugs. */
-const areSlugs = (answer: unknown): answer is readonly string[] =>
-  Array.isArray(answer) && answer.every((slug) => typeof slug === 'string');
-
 /** Asks `resolve` once and keeps the declared slugs it enables; a failure throws `UnansweredError`. */
 const resolveEnabled = async <E>(
   { features, resolve }: FeatureDefinition,
-  request: AskingCaller<E>,
-  timeoutMilliseconds: number,
+  { principal, claims, env }: AskingCaller<E>,
 ): Promise<ReadonlySet<string>> => {
-  const slugs = await answerTo({
+  const slugs = await requireAnswer({
     span: 'features',
     event: 'nube.features.resolve_failed',
-    fields: { requestId: request.principal.requestId },
+    fields: { requestId: principal.requestId },
     ask: (signal) => {
-      const { principal, claims, env } = request;
       const context: FeatureResolveContext<E> = { principal, claims, env, features, signal };
       return resolve(context as never);
     },
-    isAnswer: areSlugs,
-    timeoutMilliseconds,
+    isAnswer: areTexts,
   });
-  const enabled: ReadonlySet<string> = new Set(slugs.filter((slug) => features.includes(slug)));
-  return enabled;
+  return new Set(slugs.filter((slug) => features.includes(slug)));
 };
 
 /**
  * The features of one request's organization, as `features` (the object `defineFeatures` returned) answers
  * them.
  */
-export const featureAccess = <E>(
-  features: unknown,
-  request: AskingCaller<E>,
-  timeoutMilliseconds = ANSWER_TIMEOUT_MILLISECONDS,
-): FeatureAccess => {
+export const featureAccess = <E>(features: unknown, request: AskingCaller<E>): FeatureAccess => {
   const definition = featureDefinition(features);
   let pending: Promise<ReadonlySet<string>> | undefined;
-  const enabled = (): Promise<ReadonlySet<string>> => {
-    if (!definition) {
-      const none: Promise<ReadonlySet<string>> = Promise.resolve(new Set());
-      return none;
-    }
-    pending ??= resolveEnabled(definition, request, timeoutMilliseconds);
-    return pending;
+  const enabled = async (): Promise<ReadonlySet<string>> => {
+    pending ??= definition && resolveEnabled(definition, request);
+    return (await pending) ?? new Set();
   };
-  const access: FeatureAccess = {
+  return {
     enabled,
     async missing(required) {
       if (required.length === 0) {
@@ -231,10 +191,6 @@ export const featureAccess = <E>(
       const on = await enabled();
       return required.filter((slug) => !on.has(slug));
     },
-    async has(feature) {
-      const on = await enabled();
-      return on.has(feature);
-    },
+    has: async (feature) => (await enabled()).has(feature),
   };
-  return access;
 };

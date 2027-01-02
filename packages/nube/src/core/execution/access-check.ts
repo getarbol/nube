@@ -6,7 +6,7 @@ import { standardErrors } from '../errors/errors';
 import { OperationError } from '../errors/operation-error';
 import { isRecord, ProjectError, refuseMistake } from '../internal/checks';
 import { inLanes } from '../internal/wait';
-import { answerTo } from './ask';
+import { areTexts, requireAnswer } from './ask';
 import type { AskingCaller } from './ask';
 import { findStatedResource, listParents } from './policy';
 import type {
@@ -258,9 +258,6 @@ interface Asked<Method extends keyof PolicyProvider> {
 }
 /** Whether an answer is a decision, and nothing that only looks like one. */
 const isDecision = (answer: unknown): answer is boolean => typeof answer === 'boolean';
-/** Whether an answer is a list of texts: ids, or the names of actions. */
-const areTexts = (answer: unknown): answer is readonly string[] =>
-  Array.isArray(answer) && answer.every((text) => typeof text === 'string');
 /** Whether an answer is a list of people, each with an id. */
 const arePeople = (answer: unknown): answer is readonly AccessPerson[] =>
   Array.isArray(answer) && answer.every((person) => isRecord(person) && typeof person.id === 'string');
@@ -353,7 +350,7 @@ export const createAccess = <E>(policy: PolicyConfig | undefined, caller: Asking
     if (!answering) {
       throw new ProjectError(`The provider of policy.ts has no ${method}, which access.${verb} needs.`);
     }
-    return await answerTo({
+    return await requireAnswer({
       span: ['access', verb === 'check' ? '' : verb, action, resource].filter(Boolean).join(' '),
       event,
       fields: { requestId: principal.requestId, verb, resource, ...(action ? { action } : {}) },

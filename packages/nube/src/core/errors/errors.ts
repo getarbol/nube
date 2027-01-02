@@ -121,11 +121,11 @@ const MissingFeatures = Type.Object(
  * What a caller receives as an error's `data`: all that its `dataSchema` declares. The fields to correct and
  * the missing features have a place of their own in the answer.
  */
-export const answeredData = ({ dataSchema }: ErrorDefinition): TObject | undefined => {
-  const { issues, ...others } = dataSchema?.properties ?? {};
-  const fields =
-    (issues as SchemaKeywords | undefined)?.$id === 'FieldIssues' ? others : dataSchema?.properties;
-  return dataSchema === MissingFeatures || !fields || Object.keys(fields).length === 0
+export const answeredData = (definition: ErrorDefinition): TObject | undefined => {
+  const declared = definition.dataSchema?.properties ?? {};
+  const { issues: _issues, ...others } = declared;
+  const fields = correctsFields(definition) ? others : declared;
+  return definition.dataSchema === MissingFeatures || Object.keys(fields).length === 0
     ? undefined
     : Type.Object(fields, { additionalProperties: false });
 };
@@ -195,11 +195,7 @@ const factory = <const D extends ErrorDefinition>(definition: D): ErrorFactory<D
         dataSchema,
         details,
       );
-      return {
-        code: definition.code,
-        retryable: definition.retryable ?? false,
-        data: details,
-      };
+      return { code: definition.code, retryable: definition.retryable ?? false, data: details };
     },
     is(value: unknown): value is Static<typeof schema> {
       return Value.Check(schema, value);
@@ -320,15 +316,14 @@ const definitionFields = () =>
     ),
   }) satisfies Record<keyof ErrorDefinition, TSchema>;
 
-/** What a project states of an error, whole: a number is its status. */
-const expandStated = (stated: ErrorStatus | StatedError): StatedError =>
-  typeof stated === 'number' ? { status: stated } : stated;
+/** What a project states of each error by its code, whole. */
+type StatedErrors = readonly (readonly [code: string, stated: StatedError])[];
 
 /** Refuses a field a project does not state of an error: its code is its name. */
-const checkStated = (dictionary: Readonly<Record<string, ErrorStatus | StatedError>>): void => {
+const checkStated = (errors: StatedErrors): void => {
   const fields = Object.keys(definitionFields()).filter((field) => field !== 'code');
-  for (const [code, stated] of Object.entries(dictionary)) {
-    refuseUnknownFields(code, expandStated(stated), fields);
+  for (const [code, stated] of errors) {
+    refuseUnknownFields(code, stated, fields);
   }
 };
 
@@ -355,10 +350,8 @@ const replacement = (code: string, { status }: StatedError): string | undefined 
  * Refuses the errors that are Nube's in every service. One code with two meanings would make a caller that
  * reads several services, such as an agent, wait or give up where it should not.
  */
-const checkMeanings = (dictionary: Readonly<Record<string, ErrorStatus | StatedError>>): void => {
-  const faults = Object.entries(dictionary).flatMap(
-    ([code, stated]) => replacement(code, expandStated(stated)) ?? [],
-  );
+const checkMeanings = (errors: StatedErrors): void => {
+  const faults = errors.flatMap(([code, stated]) => replacement(code, stated) ?? []);
   refuse(
     faults.length > 0,
     [
@@ -393,13 +386,15 @@ export const defineErrors = <const D extends Record<string, ErrorStatus | Stated
         OwnMeaning<K, D[K]>;
     },
 ): DefinedErrors<Named<D>> => {
-  if ((globalThis as BuiltWorker).NUBE_APPLICATION_CHECKED !== true) {
-    checkStated(dictionary);
-    checkMeanings(dictionary);
-  }
-  const entries = Object.entries<ErrorStatus | StatedError>(dictionary).map(
-    ([code, stated]) => [code, { ...expandStated(stated), code }] as const,
+  // A number is the status of an error that states nothing else.
+  const errors = Object.entries<ErrorStatus | StatedError>(dictionary).map(
+    ([code, stated]) => [code, typeof stated === 'number' ? { status: stated } : stated] as const,
   );
+  if ((globalThis as BuiltWorker).NUBE_APPLICATION_CHECKED !== true) {
+    checkStated(errors);
+    checkMeanings(errors);
+  }
+  const entries = errors.map(([code, stated]) => [code, { ...stated, code }]);
   return catalog(Object.fromEntries(entries) as unknown as WithoutReservedNames<Named<D>>);
 };
 
@@ -473,7 +468,7 @@ export const catalog = <const D extends Record<string, ErrorDefinition>>(
   const schema = Type.Union(
     Object.values<{ schema: TSchema }>(factories).map((errorFactory) => errorFactory.schema),
   ) as TCatalog<typeof definitions>;
-  const failureCatalog = Object.assign(factories, {
+  return Object.assign(factories, {
     schema,
     definitions,
     status: (code: string) => byCode.get(code)?.status ?? 500,
@@ -488,8 +483,7 @@ export const catalog = <const D extends Record<string, ErrorDefinition>>(
       refuseMismatch(`${code} is not as errors.ts defines it`, declared ?? schema, error);
       return error as Static<typeof schema>;
     },
-  });
-  return failureCatalog as unknown as DefinedErrors<D>;
+  }) as unknown as DefinedErrors<D>;
 };
 /** The catalog of the framework's own errors (`INVALID_INPUT`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, …). */
 export const standardErrors = catalog({});

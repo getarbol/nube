@@ -5,9 +5,9 @@
 import type { TSchema } from 'typebox';
 
 import { isRecord } from '../internal/checks';
-import { localDefinition, refersOutside, schemaPlaces, standaloneSchema } from '../schemas/bundle';
+import { localDefinition, schemaPlaces, standaloneSchema } from '../schemas/bundle';
 import type { JsonSchema } from '../schemas/bundle';
-import { toolInputSchema } from './input';
+import { declaredFields, listOutsideReference, SEPARATE_TOOL, toolInputSchema } from './input';
 import type { ToolInputFault } from './input';
 
 /** A tool's `outputSchema`: an object at the root, as MCP requires. */
@@ -50,7 +50,7 @@ type Page = (typeof PAGES)[keyof typeof PAGES] | typeof FEED;
 
 /** The kind of page an object schema is, a `List` or a `SearchResult`, or undefined for any other object. */
 const findPageKind = (node: JsonSchema): Page | undefined => {
-  const fields = isRecord(node.properties) ? node.properties : {};
+  const fields = declaredFields(node);
   if (!('data' in fields && 'hasMore' in fields)) {
     return undefined;
   }
@@ -64,23 +64,14 @@ const findPageKind = (node: JsonSchema): Page | undefined => {
  * starts.
  */
 const takesPages = (input: JsonSchema, { cursor }: Page): boolean => {
-  const fields = isRecord(input.properties) ? input.properties : {};
-  const { limit } = fields;
-  return isRecord(limit) && typeof limit.maximum === 'number' && cursor in fields;
+  const fields = declaredFields(input);
+  return typeof fields.limit?.maximum === 'number' && cursor in fields;
 };
 
 /** Every schema in an output listing a client cannot compile, in the order the schema declares it. */
 const compileFaults = (listing: JsonSchema): ToolOutputFault[] =>
   schemaPlaces(listing, 'output').flatMap(({ node, path }) =>
-    isRecord(node) && refersOutside(node, listing)
-      ? [
-          {
-            path,
-            problem: `a reference to ${JSON.stringify(node.$ref)}, a schema outside the listing, which MCP forbids a client to fetch`,
-            fix: 'the schema itself, or a t.Cyclic definition, which lists under $defs',
-          },
-        ]
-      : [],
+    isRecord(node) ? listOutsideReference(node, path, listing, 'client') : [],
   );
 
 /** Why an agent cannot page or bound one list at the root of an output, or undefined when it can. */
@@ -107,19 +98,15 @@ const listFault = (name: string, page: Page | undefined, input: JsonSchema): Too
  * The names of an object's fields that hold a list with no `maxItems`. One that FHIR leaves open, such as the
  * names of a patient, is a part of what the resource says and no collection to page.
  */
-const unboundedLists = (member: JsonSchema, listing: JsonSchema): string[] => {
-  const fields = Object.entries(isRecord(member.properties) ? member.properties : {});
-  const unbounded = fields.filter(([, field]) => {
-    const schema = isRecord(field) ? localDefinition(field, listing) : undefined;
-    return (
-      schema &&
+const unboundedLists = (member: JsonSchema, listing: JsonSchema): string[] =>
+  Object.entries(declaredFields(member)).flatMap(([name, field]) => {
+    const schema = localDefinition(field, listing);
+    const isUnbounded =
       [schema.type].flat().includes('array') &&
       typeof schema.maxItems !== 'number' &&
-      schema[FHIR_MAX] === undefined
-    );
+      schema[FHIR_MAX] === undefined;
+    return isUnbounded ? [name] : [];
   });
-  return unbounded.map(([name]) => name);
-};
 
 /** Every list at the root of an output that an agent cannot page or bound. */
 const listFaults = (listing: JsonSchema, input: JsonSchema): ToolOutputFault[] => {
@@ -127,19 +114,18 @@ const listFaults = (listing: JsonSchema, input: JsonSchema): ToolOutputFault[] =
   const members = Array.isArray(root.anyOf)
     ? root.anyOf.filter(isRecord).map((member) => localDefinition(member, listing))
     : [root];
-  const faults = members.flatMap((member) => {
-    const names = unboundedLists(member, listing);
-    return names.map((name) => listFault(name, name === 'data' ? findPageKind(member) : undefined, input));
-  });
-  return faults.filter((fault) => fault !== undefined);
+  return members.flatMap((member) =>
+    unboundedLists(member, listing).flatMap(
+      (name) => listFault(name, name === 'data' ? findPageKind(member) : undefined, input) ?? [],
+    ),
+  );
 };
 
 /** Everything in a tool's output a client cannot compile or an agent cannot page, given its listed input. */
-export const toolOutputFaults = (listing: JsonSchema, input: JsonSchema): ToolOutputFault[] => {
-  const schemaFaults = compileFaults(listing);
-  const listShapeFaults = listFaults(listing, input);
-  return [...schemaFaults, ...listShapeFaults];
-};
+export const toolOutputFaults = (listing: JsonSchema, input: JsonSchema): ToolOutputFault[] => [
+  ...compileFaults(listing),
+  ...listFaults(listing, input),
+];
 
 /**
  * Refuses a tool whose output a client cannot compile or an agent cannot page, naming every such field and
@@ -154,7 +140,7 @@ export const checkToolOutput = (operation: string, tool: string, input: TSchema,
     [
       `Operation "${operation}": agents cannot use the output of its MCP tool "${tool}" as declared.`,
       ...faults.map(({ path, problem, fix }) => `  ${path}: ${problem}. Write ${fix}.`),
-      'Or keep the route on HTTP (omit mcp) and give agents their own tool in mcp/tools/ that calls the same function: vp exec nube gen tool <name>.',
+      SEPARATE_TOOL,
       'The MCP guide covers this under "Answer what an agent can use".',
     ].join('\n'),
   );

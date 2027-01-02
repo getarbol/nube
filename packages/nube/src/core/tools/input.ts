@@ -61,16 +61,16 @@ const fieldChoices = (schemas: readonly JsonSchema[]): JsonSchema => {
   return distinct.length === 1 && first ? first : { anyOf: distinct };
 };
 
-/** The fields a union member declares. */
-const fields = (member: JsonSchema): Record<string, JsonSchema> =>
-  (member.properties ?? {}) as Record<string, JsonSchema>;
+/** The fields an object schema declares. */
+export const declaredFields = (node: JsonSchema) =>
+  (isRecord(node.properties) ? node.properties : {}) as Record<string, JsonSchema>;
 
 /**
  * A union of objects as one object, for a tool: every member's fields, required when every member requires
  * them. A field the members declare differently is a choice.
  */
 const mergedMembers = (root: JsonSchema, members: readonly JsonSchema[]): JsonSchema => {
-  const names = [...new Set(members.flatMap((member) => Object.keys(fields(member))))];
+  const names = [...new Set(members.flatMap((member) => Object.keys(declaredFields(member))))];
   const required = names.filter((name) =>
     members.every((member) => Array.isArray(member.required) && member.required.includes(name)),
   );
@@ -87,7 +87,10 @@ const mergedMembers = (root: JsonSchema, members: readonly JsonSchema[]): JsonSc
       names.map((name) => [
         name,
         fieldChoices(
-          members.flatMap((member) => (name in fields(member) ? [fields(member)[name] ?? {}] : [])),
+          // A field may have the name of one that every object inherits, such as `constructor`.
+          members
+            .map(declaredFields)
+            .flatMap((fields) => (Object.hasOwn(fields, name) ? [fields[name] ?? {}] : [])),
         ),
       ]),
     ),
@@ -142,23 +145,30 @@ const listFault = (node: JsonSchema): Omit<ToolInputFault, 'path'> | undefined =
       }
     : undefined;
 };
+/** The fault of a schema that is somewhere else, which whoever reads the listing may not go for. */
+export const listOutsideReference = (
+  node: JsonSchema,
+  path: string,
+  listing: JsonSchema,
+  reader: 'host' | 'client',
+): ToolInputFault[] =>
+  refersOutside(node, listing)
+    ? [
+        {
+          path,
+          problem: `a reference to ${JSON.stringify(node.$ref)}, a schema outside the listing, which MCP forbids a ${reader} to fetch`,
+          fix: 'the schema itself, or a t.Cyclic definition, which lists under $defs',
+        },
+      ]
+    : [];
+
 /** What a host refuses of one schema of a listed tool input. */
 const listSchemaFaults = (node: JsonSchema, path: string, listing: JsonSchema): ToolInputFault[] => {
   const list = listFault(node);
-  const misnamed = Object.keys(isRecord(node.properties) ? node.properties : {}).filter(
-    (name) => !FIELD_NAME.test(name),
-  );
+  const misnamed = Object.keys(declaredFields(node)).filter((name) => !FIELD_NAME.test(name));
   return [
     ...(SHAPES.some((keyword) => keyword in node) ? [] : [untyped(path)]),
-    ...(refersOutside(node, listing)
-      ? [
-          {
-            path,
-            problem: `a reference to ${JSON.stringify(node.$ref)}, a schema outside the listing, which MCP forbids a host to fetch`,
-            fix: 'the schema itself, or a t.Cyclic definition, which lists under $defs',
-          },
-        ]
-      : []),
+    ...listOutsideReference(node, path, listing, 'host'),
     ...(list ? [{ path, ...list }] : []),
     ...misnamed.map((name) => ({
       path: `${path}.${name}`,
@@ -186,6 +196,10 @@ export const toolInputFaults = (listing: JsonSchema): ToolInputFault[] => [
   }),
 ];
 
+/** Where the route of a refused tool still works, and what gives agents one of their own. */
+export const SEPARATE_TOOL =
+  'Or keep the route on HTTP (omit mcp) and give agents their own tool in mcp/tools/ that calls the same function: vp exec nube gen tool <name>.';
+
 /** Refuses a tool whose listed input a host would refuse, naming every such field and what to write instead. */
 export const checkToolInput = (operation: string, tool: string, input: TSchema): void => {
   const faults = toolInputFaults(toolInputSchema(input));
@@ -202,7 +216,7 @@ export const checkToolInput = (operation: string, tool: string, input: TSchema):
     [
       `Operation "${operation}": hosts refuse the input of its MCP tool "${tool}", and some then fail every tool of the server.`,
       ...[...lines].map(([line, paths]) => `  ${paths.join(', ')}: ${line}`),
-      'Or keep the route on HTTP (omit mcp) and give agents their own tool in mcp/tools/ that calls the same function: vp exec nube gen tool <name>.',
+      SEPARATE_TOOL,
       'The MCP guide lists what a tool input may hold under "Write an input every host reads".',
     ].join('\n'),
   );

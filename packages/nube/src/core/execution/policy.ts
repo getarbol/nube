@@ -131,7 +131,7 @@ const checkResource = (type: string, resource: unknown, resources: object): void
     roles !== undefined && !areNames(roles),
     `policy.ts: ${type} lists each of its roles once, such as roles: ['project-editor', 'project-viewer'].`,
   );
-  const parents = typeof parent === 'string' ? [parent] : (parent ?? ['organization']);
+  const parents: unknown = [parent ?? 'organization'].flat();
   refuse(
     !areNames(parents) || !parents.every((name) => name === 'organization' || Object.hasOwn(resources, name)),
     `policy.ts: the parent of ${type} is a type that resources names, or 'organization', not ${JSON.stringify(parent)}.`,

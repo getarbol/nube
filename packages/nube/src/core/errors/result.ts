@@ -34,11 +34,11 @@ export type TResult<O extends TSchema, F extends TSchema> = TUnion<
  * The schema of a Result, from the schemas of its value and its error: `{ ok: true, value } | { ok: false,
  * error }`.
  */
-export const Result = <O extends TSchema, F extends TSchema>(value: O, error: F): TResult<O, F> => {
-  const success = Type.Object({ ok: Type.Literal(true), value }, { additionalProperties: false });
-  const failure = Type.Object({ ok: Type.Literal(false), error }, { additionalProperties: false });
-  return Type.Union([success, failure]);
-};
+export const Result = <O extends TSchema, F extends TSchema>(value: O, error: F): TResult<O, F> =>
+  Type.Union([
+    Type.Object({ ok: Type.Literal(true), value }, { additionalProperties: false }),
+    Type.Object({ ok: Type.Literal(false), error }, { additionalProperties: false }),
+  ]);
 /** A success carrying `value`. */
 export const ok = <T>(value: T): Success<T> => ({ ok: true, value });
 /** A failure carrying `error`, usually `catalog.someFailure.create()`. */
@@ -56,11 +56,11 @@ export const isResult = (value: unknown): value is Result<unknown, Failure> => {
     return 'value' in value;
   }
   const { error } = value;
-  const isFailure =
+  return (
     value.ok === false &&
     isRecord(error) &&
     typeof error.code === 'string' &&
     typeof error.retryable === 'boolean' &&
-    isRecord(error.data);
-  return isFailure;
+    isRecord(error.data)
+  );
 };

@@ -2,9 +2,9 @@
 import type { Failure } from './errors';
 
 /** The error each failure was thrown with, which is logged and no caller learns of. */
-const thrownWith = new WeakMap<Failure, OperationError>();
+const thrownErrors = new WeakMap<Failure, OperationError>();
 /** The error a failure was thrown with, or undefined for one that was answered with `err()`. */
-export const errorThrownWith = (failure: Failure): OperationError | undefined => thrownWith.get(failure);
+export const findThrownError = (failure: Failure): OperationError | undefined => thrownErrors.get(failure);
 
 /** How long a caller waits, which goes with an error that declares a `retryAfter`. */
 export interface FailureWait {
@@ -48,6 +48,6 @@ export class OperationError<Code extends string = string> extends Error {
     this.code = failure.code;
     this.failure = failure;
     this.retryAfter = retryAfter;
-    thrownWith.set(failure, this);
+    thrownErrors.set(failure, this);
   }
 }

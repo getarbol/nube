@@ -18,7 +18,6 @@ import { err, ok } from '../errors/result';
 import type { Result } from '../errors/result';
 import { takesCredential } from '../identity/principal';
 import type { Claims, Principal } from '../identity/principal';
-import { isRecord } from '../internal/checks';
 import { instantText, nowMs } from '../internal/clock';
 import { Timestamp } from '../schemas/dates';
 import { Uuid } from '../schemas/fields';
@@ -159,10 +158,8 @@ export const taskAccess = (application: TaskApplication, caller: TaskCaller): Ta
     const granted = !authority || (operation && operationMatchesScopes(operation, authority.scopes));
     return granted && takesCredential(operation ?? {}, authority) ? task : undefined;
   };
-  const readTask = async (taskId: string) => {
-    const task = issued(taskId) ? await store(taskId).get(taskId, principal) : undefined;
-    return readable(task);
-  };
+  const readTask = async (taskId: string) =>
+    readable(issued(taskId) ? await store(taskId).get(taskId, principal) : undefined);
   const kept = authority && {
     surface: authority.surface,
     scopes: authority.scopes,
@@ -173,19 +170,18 @@ export const taskAccess = (application: TaskApplication, caller: TaskCaller): Ta
     start: async (operation, input) => {
       const now = nowMs();
       const taskId = `${prefix}${timeOrderedUuid()}`;
-      const task = { taskId, operation, principal, status: 'working' as const, started: false };
-      const started = await store(taskId).run(
-        {
-          ...task,
-          ...(kept ? { authority: kept } : {}),
-          createdAt: now,
-          lastUpdatedAt: now,
-          ttlMs: taskTtl(application.operations[operation]),
-        },
-        { input, claims },
-        TASK_WAIT_MS,
-      );
-      return started;
+      const task: TaskRecord = {
+        taskId,
+        operation,
+        principal,
+        status: 'working',
+        started: false,
+        ...(kept ? { authority: kept } : {}),
+        createdAt: now,
+        lastUpdatedAt: now,
+        ttlMs: taskTtl(application.operations[operation]),
+      };
+      return await store(taskId).run(task, { input, claims }, TASK_WAIT_MS);
     },
     get: readTask,
     cancel: async (taskId) => {
@@ -224,21 +220,21 @@ export const Task = named(
     },
   ),
 );
+/** When a task started and changed, how long it is kept and when to read it again, as REST and MCP both say. */
+const taskTimes = (task: TaskState) => ({
+  createdAt: instantText(task.createdAt),
+  lastUpdatedAt: instantText(task.lastUpdatedAt),
+  ttlMs: task.ttlMs,
+  pollIntervalMs: task.pollIntervalMs ?? TASK_POLL_MS,
+});
 /** A task as REST answers it. */
-export const taskView = (task: TaskState): Static<typeof Task> => {
-  const createdAt = instantText(task.createdAt);
-  const lastUpdatedAt = instantText(task.lastUpdatedAt);
-  return {
-    taskId: task.taskId,
-    status: task.status,
-    createdAt,
-    lastUpdatedAt,
-    ttlMs: task.ttlMs,
-    pollIntervalMs: task.pollIntervalMs ?? TASK_POLL_MS,
-    ...(task.result?.ok === true ? { result: task.result.value } : {}),
-    ...(task.result?.ok === false ? { error: task.result.error } : {}),
-  };
-};
+export const taskView = (task: TaskState): Static<typeof Task> => ({
+  taskId: task.taskId,
+  status: task.status,
+  ...taskTimes(task),
+  ...(task.result?.ok === true ? { result: task.result.value } : {}),
+  ...(task.result?.ok === false ? { error: task.result.error } : {}),
+});
 
 /**
  * `getOperationTask` reads a task the caller started, and `cancelOperationTask` cancels one that has not
@@ -250,13 +246,12 @@ const taskOperations = (scope: readonly [string, ...string[]], application: Task
     async ({ env, principal, authority }: Invocation<unknown>, { taskId }: { taskId: string }) => {
       const caller = { env, principal, ...(authority ? { authority } : {}) };
       const task = await taskAccess(application, caller)?.[method](taskId);
-      // As MCP answers an unknown task: invalid params, whether it never existed, expired or is another's.
-      const issues = [{ path: '/taskId', message: 'must name a task you started' }];
       if (!task) {
+        // As MCP answers an unknown task: invalid params, whether it never existed, expired or is another's.
+        const issues = [{ path: '/taskId', message: 'must name a task you started' }];
         return err(standardErrors.invalidInput.create({ issues }));
       }
-      const view = taskView(task);
-      return ok(view);
+      return ok(taskView(task));
     };
   const taskContract = {
     scope,
@@ -278,8 +273,6 @@ const taskOperations = (scope: readonly [string, ...string[]], application: Task
     // The handler reads the store as the verified caller, without the application's own context.
     pipeline: { context: (invocation: never) => Promise.resolve(ok(invocation)), middleware: [] },
   };
-  const readTask = answer('get') as OperationShape['execute'];
-  const cancelTask = answer('cancel') as OperationShape['execute'];
   return {
     getOperationTask: {
       ...taskContract,
@@ -287,7 +280,7 @@ const taskOperations = (scope: readonly [string, ...string[]], application: Task
       description: "Read a task you started: whether it still works, then the operation's value or failure.",
       effect: 'read' as const,
       http: { method: 'GET' as const, path: '/v1/operation-tasks/{taskId}' },
-      execute: readTask,
+      execute: answer('get') as OperationShape['execute'],
     },
     cancelOperationTask: {
       ...taskContract,
@@ -295,7 +288,7 @@ const taskOperations = (scope: readonly [string, ...string[]], application: Task
       description: 'Cancel a task you started that has not started running; one that has runs to its end.',
       effect: 'write' as const,
       http: { method: 'POST' as const, path: '/v1/operation-tasks/{taskId}/cancel' },
-      execute: cancelTask,
+      execute: answer('cancel') as OperationShape['execute'],
     },
   };
 };
@@ -322,11 +315,10 @@ export const withTaskOperations = <Ops extends Record<string, OperationShape>>(
   if (first === undefined) {
     return operations as WithTaskOperations<Ops>;
   }
-  const withTasks = composeOperations(
+  return composeOperations(
     operations,
     taskOperations([first, ...rest], { namespace, operations }),
   ) as WithTaskOperations<Ops>;
-  return withTasks;
 };
 
 /** How often a client should ask for a task that is still working. */
@@ -358,29 +350,23 @@ export type McpTask = {
   result?: CallToolResult;
 };
 
-/** The value, when it is a plain object. */
-const record = (value: unknown) => (isRecord(value) ? value : undefined);
+/** A request's `_meta` that declares the Tasks extension, which takes no settings. */
+const TasksMeta = t.Object({
+  'io.modelcontextprotocol/clientCapabilities': t.Object({
+    extensions: t.Object({ [TASKS_EXTENSION]: t.Object({}, { additionalProperties: false }) }),
+  }),
+});
 
 /** Whether a request's `_meta` declares the Tasks extension. */
-export const declaresTasks = (meta: unknown): boolean => {
-  const capabilities = record(record(meta)?.['io.modelcontextprotocol/clientCapabilities']);
-  const extensions = record(capabilities?.extensions);
-  const declared =
-    extensions && Object.hasOwn(extensions, TASKS_EXTENSION)
-      ? record(extensions[TASKS_EXTENSION])
-      : undefined;
-  return declared !== undefined && Object.keys(declared).length === 0;
-};
+export const declaresTasks = (meta: unknown): boolean => Value.Check(TasksMeta, meta);
 
 /** A Result as a tool call answers it: the value, or the failure as a tool error the model can read. */
 export const toolResult = (outcome: Result<unknown, Failure>): CallToolResult => {
   if (!outcome.ok) {
-    const failureText = JSON.stringify(outcome.error);
-    return { isError: true, content: [{ type: 'text', text: failureText }] };
+    return { isError: true, content: [{ type: 'text', text: JSON.stringify(outcome.error) }] };
   }
-  const valueText = JSON.stringify(outcome.value);
   return {
-    content: [{ type: 'text', text: valueText }],
+    content: [{ type: 'text', text: JSON.stringify(outcome.value) }],
     structuredContent: outcome.value as Record<string, unknown>,
   };
 };
@@ -389,15 +375,11 @@ export const toolResult = (outcome: Result<unknown, Failure>): CallToolResult =>
 export const mcpTask = (task: TaskState): McpTask => {
   const state = {
     taskId: task.taskId,
-    createdAt: instantText(task.createdAt),
-    lastUpdatedAt: instantText(task.lastUpdatedAt),
-    ttlMs: task.ttlMs,
-    pollIntervalMs: task.pollIntervalMs ?? TASK_POLL_MS,
+    ...taskTimes(task),
     ...(task.statusMessage === undefined ? {} : { statusMessage: task.statusMessage }),
   };
   if (task.result) {
-    const completedResult = toolResult(task.result);
-    return { ...state, status: 'completed', result: completedResult };
+    return { ...state, status: 'completed', result: toolResult(task.result) };
   }
   return { ...state, status: task.status === 'cancelled' ? 'cancelled' : 'working' };
 };

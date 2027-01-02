@@ -11,7 +11,7 @@ import { inSpan, logFailure } from '../observability/telemetry';
 import type { LogFields } from '../observability/telemetry';
 
 /** How long an answer may take before the call fails with `UPSTREAM_TIMEOUT`. */
-export const ANSWER_TIMEOUT_MILLISECONDS = 3000;
+const ANSWER_TIMEOUT_MILLISECONDS = 3000;
 
 /**
  * Thrown when a question has no answer: execution answers its `failure`, `UPSTREAM_UNAVAILABLE` or
@@ -47,17 +47,21 @@ export interface Question<T> {
   ask: (signal: AbortSignal) => unknown;
   /** Whether what came back is an answer. */
   isAnswer: (answer: unknown) => answer is T;
-  timeoutMilliseconds?: number;
 }
 
+/** Whether an answer is a list of texts: slugs, ids or the names of actions. */
+export const areTexts = (answer: unknown): answer is readonly string[] =>
+  Array.isArray(answer) && answer.every((text) => typeof text === 'string');
+
 /** The answer to a question; a throw, a wrong shape or a late one throws `UnansweredError`. */
-export const answerTo = async <T>(question: Question<T>): Promise<T> => {
-  const { span, event, fields, ask, isAnswer, timeoutMilliseconds = ANSWER_TIMEOUT_MILLISECONDS } = question;
-  const signal = AbortSignal.timeout(timeoutMilliseconds);
+export const requireAnswer = async <T>({ span, event, fields, ask, isAnswer }: Question<T>): Promise<T> => {
+  const signal = AbortSignal.timeout(ANSWER_TIMEOUT_MILLISECONDS);
   let answer: unknown;
   try {
-    const asked = inSpan(span, async () => await ask(signal));
-    answer = await untilAborted(asked, signal);
+    answer = await untilAborted(
+      inSpan(span, async () => await ask(signal)),
+      signal,
+    );
   } catch (error) {
     // An answer that outlasts the deadline, or fails because its fetch read the signal, timed out.
     if (signal.aborted) {

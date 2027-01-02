@@ -8,8 +8,7 @@ import type { TSchema } from 'typebox';
 import { featureDefinition } from '../execution/features';
 import { definePolicy } from '../execution/policy';
 import { createHttpRouteResolver } from '../http/paths';
-import { checkTokenPolicy } from '../identity/admission';
-import { httpsIdentifier } from '../identity/oauth';
+import { checkTokenPolicy, isHttpsUrl } from '../identity/admission';
 import { isNamespacedScope, isScopeName } from '../identity/scopes';
 import { isHttpsOrigin, isToolName, refuse } from '../internal/checks';
 import type { BuiltWorker } from '../internal/checks';
@@ -98,7 +97,7 @@ const Telemetry = t.Object({ traceId: t.Optional(Callable) }, { additionalProper
 const Capture = t.Object({
   enabled: Switch,
   send: Callable,
-  payloads: t.Optional(t.Union([t.Literal('all'), t.Literal('none')])),
+  payloads: t.Optional(t.Enum(['all', 'none'])),
   dimensions: t.Optional(Callable),
 });
 const Meter = t.Object(
@@ -108,7 +107,7 @@ const Meter = t.Object(
     enabled: Switch,
     onEvent: t.Optional(Callable),
     check: t.Optional(Callable),
-    onCheckError: t.Optional(t.Union([t.Literal('allow'), t.Literal('deny')])),
+    onCheckError: t.Optional(t.Enum(['allow', 'deny'])),
     queue: t.Optional(t.Object({ binding: Filled, name: Filled })),
   },
   { additionalProperties: false },
@@ -175,26 +174,25 @@ const checkApplication = <Env, C, Ops extends Record<string, OperationShape>>(
   createHttpRouteResolver(Object.values(operations));
   checkResourceNames(manifest);
   const contracts = Object.entries(operations).flatMap(([name, op]) =>
-    (['input', 'output', 'events'] as const).map((part) => [op[part], `${name}.${part}`] as const),
+    (['input', 'output', 'events'] as const).map((part) => ({
+      place: [op[part], `${name}.${part}`] as const,
+      title: `the ${part} of "${name}"`,
+    })),
   );
-  checkSharedSchemas([
-    ...contracts,
-    ...Object.values(errors.definitions).map(({ code, dataSchema }) => [dataSchema, `${code}.data`] as const),
-  ]);
-  // A schema reference (TypeBox `Ref` or `Cyclic`) resolves, when the document bundles them, to one definition.
   const schemas = [
-    ...Object.entries(operations).flatMap(([name, op]) =>
-      (['input', 'output', 'events'] as const).map((part) => [`the ${part} of "${name}"`, op[part]] as const),
-    ),
-    ...Object.values(errors.definitions).map(
-      (error) => [`the data of ${error.code}`, error.dataSchema] as const,
-    ),
+    ...contracts,
+    ...Object.values(errors.definitions).map(({ code, dataSchema }) => ({
+      place: [dataSchema, `${code}.data`] as const,
+      title: `the data of ${code}`,
+    })),
   ];
+  checkSharedSchemas(schemas.map(({ place }) => place));
+  // A schema reference (TypeBox `Ref` or `Cyclic`) resolves, when the document bundles them, to one definition.
   bundleSchemas(
-    schemas.map(([, schema]) => schema),
-    schemas.map(([name]) => name),
+    schemas.map(({ place: [schema] }) => schema),
+    schemas.map(({ title }) => title),
   );
-  const repeated = repeatedObjects(contracts);
+  const repeated = repeatedObjects(contracts.map(({ place }) => place));
   refuse(
     repeated.length > 0,
     [
@@ -250,7 +248,7 @@ const checkConfiguration = (manifest: object): void => {
 
 /** The slugs `features.ts` declares with `defineFeatures`, or undefined for an application without features. */
 const declaredFeatures = (features: unknown): readonly string[] | undefined => {
-  const definition = features === undefined ? undefined : featureDefinition(features);
+  const definition = featureDefinition(features);
   refuse(
     features !== undefined && !definition,
     'features takes the object defineFeatures returns: export const Feature = defineFeatures({ features, resolve }) in features.ts.',
@@ -287,7 +285,7 @@ const checkGuidance = (
 /** Where an MCP client signs a person in: an HTTPS address, which the metadata that Nube writes names. */
 const checkMcpSignIn = (server: string | undefined, { resources }: { resources?: unknown }): void => {
   refuse(
-    server !== undefined && !(typeof server === 'string' && httpsIdentifier(server, true)),
+    server !== undefined && !isHttpsUrl(server, true),
     'mcp.authorizationServer takes the HTTPS address where an MCP client signs a person in, such as https://mcp.example.com.',
   );
   refuse(
