@@ -1,11 +1,11 @@
 import type { TSchema } from 'typebox';
 
-import { isRecord } from '../internal/checks';
+import { isRecord, readList } from '../internal/checks';
 /**
  * Secret fields: `secret: true` on a schema marks a value that capture never sends. `withoutSecrets` removes
  * what a schema marks from a value of that schema, at any depth.
  */
-import { schemaPattern } from './json-schema';
+import { readFields, schemaPattern } from './json-schema';
 
 /** A schema as this module reads it: its JSON keywords. */
 type SchemaNode = Readonly<Record<string, unknown>>;
@@ -26,33 +26,17 @@ const trees = new WeakMap<object, SchemaTree>();
 /** Each `patternProperties` key, compiled once: patterns come from schemas, which are finite. */
 const patterns = new Map<string, RegExp>();
 
-/** A keyword's value as a list of schemas. */
-const schemaList = (value: unknown): readonly unknown[] => {
-  if (!Array.isArray(value)) {
-    return [];
-  }
-  return value;
-};
-
-/** A keyword's value as schemas by name. */
-const schemaMap = (value: unknown): Readonly<Record<string, unknown>> => {
-  if (!isRecord(value)) {
-    return {};
-  }
-  return value;
-};
+/** The choices of a schema, and the parts that it joins. */
+const listParts = (node: SchemaNode): readonly unknown[] =>
+  [node.anyOf, node.oneOf, node.allOf].flatMap(readList);
 
 /** The schemas directly below a schema, whichever keyword holds them. */
 const childSchemas = (node: SchemaNode): readonly unknown[] => [
-  ...Object.values(schemaMap(node.properties)),
-  ...Object.values(schemaMap(node.patternProperties)),
-  ...Object.values(schemaMap(node.$defs)),
+  ...['properties', 'patternProperties', '$defs'].flatMap((name) => Object.values(readFields(node, name))),
   node.additionalProperties,
   node.additionalItems,
   ...[node.items].flat(),
-  ...schemaList(node.anyOf),
-  ...schemaList(node.oneOf),
-  ...schemaList(node.allOf),
+  ...listParts(node),
 ];
 
 /** A schema's tree: what `$ref` may name in it, and whether it marks anything secret. */
@@ -61,41 +45,34 @@ const getTree = (schema: object): SchemaTree => {
   if (known) {
     return known;
   }
-  const definitions = new Map<string, SchemaNode[]>();
+  const definitions = new Map<string, readonly SchemaNode[]>();
   /** Adds one more definition of a name; two of one name both apply. */
-  const define = (name: string, node: SchemaNode) => {
-    definitions.set(name, [...(definitions.get(name) ?? []), node]);
+  const define = (name: unknown, node: unknown) => {
+    if (typeof name === 'string' && isRecord(node)) {
+      definitions.set(name, [...(definitions.get(name) ?? []), node]);
+    }
   };
-  let secret = false;
-  const seen = new Set<object>();
-  const pending: unknown[] = [schema];
-  while (pending.length > 0) {
-    const node: unknown = pending.pop();
-    if (!isRecord(node) || seen.has(node)) {
-      continue;
+  const nodes = new Set<unknown>([schema]);
+  // A set also visits what is added to it on the way.
+  for (const node of nodes) {
+    for (const child of isRecord(node) ? childSchemas(node) : []) {
+      nodes.add(child);
     }
-    seen.add(node);
-    secret ||= node.secret === true;
-    if (typeof node.$id === 'string') {
-      define(node.$id, node);
-    }
-    for (const [name, definition] of Object.entries(schemaMap(node.$defs))) {
-      if (isRecord(definition)) {
-        define(name, definition);
-      }
-    }
-    pending.push(...childSchemas(node));
   }
-  const tree = { definitions, secret };
+  const schemas = [...nodes].filter(isRecord);
+  for (const node of schemas) {
+    define(node.$id, node);
+    for (const [name, definition] of Object.entries(readFields(node, '$defs'))) {
+      define(name, definition);
+    }
+  }
+  const tree = { definitions, secret: schemas.some((node) => node.secret === true) };
   trees.set(schema, tree);
   return tree;
 };
 
 /** Whether a schema marks any value secret, at any depth. */
-export const holdsSecrets = (schema: TSchema): boolean => {
-  const { secret } = getTree(schema);
-  return secret;
-};
+export const holdsSecrets = (schema: TSchema): boolean => getTree(schema).secret;
 
 /** Adds to `leaves` the schemas a value may match. False when one is secret or unknown: that value is removed. */
 const collectLeaves = (
@@ -108,31 +85,22 @@ const collectLeaves = (
     return true;
   }
   seen.add(schema);
-  const node: SchemaNode = schema;
-  if (node.secret === true) {
-    return false;
-  }
-  const reference = typeof node.$ref === 'string' ? node.$ref.replace('#/$defs/', '') : undefined;
+  const reference = typeof schema.$ref === 'string' ? schema.$ref.replace('#/$defs/', '') : undefined;
   const targets = reference === undefined ? [] : (tree.definitions.get(reference) ?? []);
-  if (reference !== undefined && targets.length === 0) {
+  if (schema.secret === true || (reference !== undefined && targets.length === 0)) {
     return false;
   }
-  const members = [
-    ...targets,
-    ...schemaList(node.anyOf),
-    ...schemaList(node.oneOf),
-    ...schemaList(node.allOf),
-  ];
+  const members = [...targets, ...listParts(schema)];
   if (!members.every((member) => collectLeaves(member, tree, leaves, seen))) {
     return false;
   }
   if (
     members.length === 0 ||
-    node.type !== undefined ||
-    node.properties !== undefined ||
-    node.patternProperties !== undefined
+    schema.type !== undefined ||
+    schema.properties !== undefined ||
+    schema.patternProperties !== undefined
   ) {
-    leaves.push(node);
+    leaves.push(schema);
   }
   return true;
 };
@@ -149,13 +117,7 @@ const TYPE_CHECKS: ReadonlyMap<unknown, (value: unknown) => boolean> = new Map([
 ]);
 
 /** Whether a schema's `type` admits a value. A TypeBox type outside JSON, such as `Date`, admits anything. */
-const typeAdmits = (type: unknown, value: unknown): boolean => {
-  const matchesType = TYPE_CHECKS.get(type);
-  if (!matchesType) {
-    return true;
-  }
-  return matchesType(value);
-};
+const typeAdmits = (type: unknown, value: unknown): boolean => TYPE_CHECKS.get(type)?.(value) ?? true;
 
 /** Whether a schema holds no opinion on what is inside a value: nothing below it can be marked. */
 const describesNothing = (leaf: SchemaNode): boolean =>
@@ -169,13 +131,7 @@ const itemSchemas = (leaf: SchemaNode, position: number): readonly unknown[] => 
   if (!Array.isArray(leaf.items)) {
     return leaf.items === undefined ? [UNDESCRIBED] : [leaf.items];
   }
-  if (position < leaf.items.length) {
-    return [leaf.items[position]];
-  }
-  if (!isRecord(leaf.additionalItems)) {
-    return [];
-  }
-  return [leaf.additionalItems];
+  return position < leaf.items.length ? [leaf.items[position]] : [leaf.additionalItems].filter(isRecord);
 };
 
 /** A copy of an array without what its schemas mark: a list loses the element, a tuple keeps its positions. */
@@ -199,9 +155,10 @@ const visitArray = (
  * additional properties. None when the schema refuses the key: a strict object.
  */
 const fieldSchemas = (leaf: SchemaNode, key: string): readonly unknown[] => {
+  const properties = readFields(leaf, 'properties');
   const declared = [
-    ...(Object.hasOwn(schemaMap(leaf.properties), key) ? [schemaMap(leaf.properties)[key]] : []),
-    ...Object.entries(schemaMap(leaf.patternProperties))
+    ...(Object.hasOwn(properties, key) ? [properties[key]] : []),
+    ...Object.entries(readFields(leaf, 'patternProperties'))
       .filter(([pattern]) => compiled(pattern).test(key))
       .map(([, schema]) => schema),
   ];
@@ -211,10 +168,7 @@ const fieldSchemas = (leaf: SchemaNode, key: string): readonly unknown[] => {
   if (leaf.additionalProperties === false) {
     return [];
   }
-  if (!isRecord(leaf.additionalProperties)) {
-    return [UNDESCRIBED];
-  }
-  return [leaf.additionalProperties];
+  return [isRecord(leaf.additionalProperties) ? leaf.additionalProperties : UNDESCRIBED];
 };
 
 /** A pattern of `patternProperties`, compiled once in unicode mode, as TypeBox compiles it to check a value. */
@@ -257,10 +211,7 @@ const visit = (schemas: readonly unknown[], value: unknown, tree: SchemaTree): u
   if (Array.isArray(value)) {
     return visitArray(admitting, value, tree);
   }
-  if (!isRecord(value)) {
-    return value;
-  }
-  return visitObject(admitting, value, tree);
+  return isRecord(value) ? visitObject(admitting, value, tree) : value;
 };
 
 /**
