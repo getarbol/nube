@@ -1,4 +1,3 @@
-import type { AccessHolder } from '../core/execution/access-check';
 /**
  * WorkOS for a project's tests: an organization, its callers, its accounts and what Fine-Grained
  * Authorization decides. The project's own `auth.ts` and `policy.ts` read signed tokens; only what WorkOS
@@ -9,10 +8,10 @@ import type { Claims } from '../core/identity/principal';
 import { nowMs } from '../core/internal/clock';
 import type { WorkosAuthSettings } from '../workos/auth';
 import type { VerifiedLogin } from '../workos/connections';
-import { createTestFetch, createTestIssuer } from './issuer';
-import type { TestAnswer } from './issuer';
+import { createTestIssuer } from './issuer';
+import { answerQuestion, createTestFetch, findRoute, hasKey } from './service';
+import type { TestAnswer, TestRoutes } from './service';
 import { createTestAuthorization, MEMBER } from './workos-access';
-import type { TestRoutes } from './workos-access';
 
 /** Where `/workos` asks. */
 const API = 'https://api.workos.com';
@@ -108,34 +107,8 @@ interface TestSecret {
   readonly version: number;
 }
 
-/** What answers at an address, with the parts of it that the route names, or undefined when no route is there. */
-const routeAt = (routes: TestRoutes, address: string) => {
-  for (const [route, answer] of Object.entries(routes)) {
-    const named = new RegExp(`^${route.replaceAll(/\{(\w+)\}/gv, String.raw`(?<$1>[^\/]+)`)}$`, 'v').exec(
-      address,
-    );
-    if (named) {
-      const parts = Object.entries(named.groups ?? {});
-      return {
-        answer,
-        parts: Object.fromEntries(parts.map(([name, part]) => [name, decodeURIComponent(part)])),
-      };
-    }
-  }
-  return undefined;
-};
-
 /** The claims that every token of a person who signed in has. */
-const signedIn = (userId: string) => ({ sub: userId, auth_time: Math.floor(nowMs() / 1000) });
-
-/** What a request sends: its JSON, or the form that AuthKit's introspection takes. */
-const sentIn = async (request: Request): Promise<Readonly<Record<string, string>>> => {
-  const text = await request.text();
-  const isForm = request.headers.get('content-type')?.startsWith('application/x-www-form-urlencoded');
-  return isForm
-    ? Object.fromEntries(new URLSearchParams(text))
-    : (JSON.parse(text || '{}') as Record<string, string>);
-};
+const describeSignIn = (userId: string) => ({ sub: userId, auth_time: Math.floor(nowMs() / 1000) });
 
 /**
  * Stands in for WorkOS in a test of a project whose callers sign in there. The project's own `auth.ts` and
@@ -177,7 +150,13 @@ export const createTestWorkos = ({
   };
   const createSession = (userId: string, org_id = organizationId, role?: string): string => {
     const membership = authorization.signIn(userId, org_id, role);
-    return sign(app, { ...signedIn(userId), org_id, client_id: webApp, sid: 'session_TEST', ...membership });
+    return sign(app, {
+      ...describeSignIn(userId),
+      org_id,
+      client_id: webApp,
+      sid: 'session_TEST',
+      ...membership,
+    });
   };
   // The person is a member before any token of theirs is read, since a key of theirs needs none.
   authorization.signIn(PERSON);
@@ -259,23 +238,17 @@ export const createTestWorkos = ({
   /** What WorkOS answers a request, its keys included, or undefined for one that `/workos` does not send. */
   const answer: TestAnswer = async (request) => {
     const { origin: host, pathname, searchParams } = new URL(request.url);
-    const route = routeAt(routes, `${request.method} ${host === API ? '' : host}${pathname}`);
-    if (!route) {
+    const ask = findRoute(routes, `${request.method} ${host === API ? '' : host}${pathname}`);
+    if (!ask) {
       return (await app.answer(request)) ?? (await authkit.answer(request));
     }
-    asked.push(`${request.method} ${pathname}`);
-    if (outage.isDown) {
-      return new Response(null, { status: 503 });
-    }
-    if (host === API && request.headers.get('authorization') !== `Bearer ${env.WORKOS_API_KEY}`) {
-      return new Response(null, { status: 401 });
-    }
-    const sent = await sentIn(request);
-    const held = route.answer({ ...Object.fromEntries(searchParams), ...sent, ...route.parts }, sent);
-    if (Array.isArray(held)) {
-      return Response.json(createPage(held.toReversed(), searchParams));
-    }
-    return typeof held === 'object' ? Response.json(held) : new Response(null, { status: held ?? 404 });
+    return await answerQuestion(request, { asked, outage }, async () => {
+      if (host === API && !hasKey(request, env.WORKOS_API_KEY)) {
+        return 401;
+      }
+      const held = (await ask(request)) ?? 404;
+      return Array.isArray(held) ? createPage(held.toReversed(), searchParams) : held;
+    });
   };
 
   return {
@@ -295,7 +268,7 @@ export const createTestWorkos = ({
       /** An application the person allowed, such as an MCP client, for the resource that `audience` names. */
       get consent(): string {
         const consent = { org_id: organizationId, client_id: clientId, sid: 'app_consent_TEST', scope };
-        return sign(authkit, { ...signedIn(PERSON), ...consent, aud: audience });
+        return sign(authkit, { ...describeSignIn(PERSON), ...consent, aud: audience });
       },
       /** A machine of the organization, with client credentials. */
       get machine(): string {
@@ -349,19 +322,7 @@ export const createTestWorkos = ({
       authorization.register(resource, id, placement);
     },
     /** Gives a person or a group its one role on a resource before the test starts, as `access.grant` does. */
-    grant: (
-      /** The type of the resource, as `policy.ts` names it. */
-      resource: ResourceName,
-      /** The project's own id of the resource. */
-      id: string,
-      /** Who is given the role, `{ user }` or `{ group }`. A person is a member from then on. */
-      grant: AccessHolder & {
-        /** Which of `roles`. */
-        role: string;
-      },
-    ): void => {
-      authorization.grant(resource, id, grant);
-    },
+    grant: authorization.grant,
     /**
      * Makes a group of the organization, which only WorkOS can do, and answers the id that `access.grant`
      * takes.

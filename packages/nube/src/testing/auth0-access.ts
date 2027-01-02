@@ -3,8 +3,8 @@
  * was given on.
  */
 import type { Tuple } from '../auth0/fga';
-import type { AccessHolder } from '../core/execution/access-check';
 import { refuse } from '../core/internal/checks';
+import type { GrantRole } from './service';
 
 /** A resource, by the project's own id. */
 interface Named {
@@ -159,6 +159,30 @@ export const createTestStore = (roles: Readonly<Record<string, readonly string[]
     add({ user: `user:${userId}`, relation: MEMBER, object: `${ORGANIZATION}:${organizationId}` });
   };
 
+  const grant: GrantRole = (type, id, { user, group, role }) => {
+    const name = toName({ type, id });
+    refuse(
+      !collectLineage(name).includes(homeName),
+      `This test has no ${name}: register it before giving a role on it.`,
+    );
+    refuse(
+      !isKnownRole(role),
+      `createTestAuth0 knows no role ${role}: state in roles what it lets people do.`,
+    );
+    refuse(
+      group !== undefined && !collectLineage(`group:${group}`).includes(homeName),
+      `This test has no group ${group}: group() makes one.`,
+    );
+    if (user !== undefined) {
+      join(user);
+    }
+    const holder = user === undefined ? `group:${group}#${MEMBER}` : `user:${user}`;
+    tuples = tuples.filter(
+      (tuple) => tuple.user !== holder || tuple.object !== name || !isKnownRole(tuple.relation),
+    );
+    add({ user: holder, relation: role, object: name });
+  };
+
   return {
     /**
      * What the store answers, or undefined for what it refuses: more than it takes, or what its model does
@@ -179,12 +203,14 @@ export const createTestStore = (roles: Readonly<Record<string, readonly string[]
     register(resource: Named, parent: Named | undefined): void {
       const [name, within] = [toName(resource), parent ? toName(parent) : homeName];
       checkName(name);
-      if (!collectLineage(within).includes(homeName) || collectLineage(within).includes(name)) {
+      const line = collectLineage(within);
+      if (!line.includes(homeName) || line.includes(name)) {
         throw new TypeError(`This test cannot put ${name} in ${within}: register what holds it first.`);
       }
       tuples = tuples.filter((tuple) => tuple.object !== name || !isPlacement(tuple));
       add({ user: within, relation: readType(within), object: name });
     },
+    grant,
     group(id: string, people: readonly string[]): void {
       const group = `group:${id}`;
       checkName(group);
@@ -193,29 +219,6 @@ export const createTestStore = (roles: Readonly<Record<string, readonly string[]
         join(userId);
         add({ user: `user:${userId}`, relation: MEMBER, object: group });
       }
-    },
-    grant(resource: Named, { user, group, role }: AccessHolder & { role: string }): void {
-      const name = toName(resource);
-      refuse(
-        !collectLineage(name).includes(homeName),
-        `This test has no ${name}: register it before giving a role on it.`,
-      );
-      refuse(
-        !isKnownRole(role),
-        `createTestAuth0 knows no role ${role}: state in roles what it lets people do.`,
-      );
-      refuse(
-        group !== undefined && !collectLineage(`group:${group}`).includes(homeName),
-        `This test has no group ${group}: group() makes one.`,
-      );
-      if (user !== undefined) {
-        join(user);
-      }
-      const holder = user === undefined ? `group:${group}#${MEMBER}` : `user:${user}`;
-      tuples = tuples.filter(
-        (tuple) => tuple.user !== holder || tuple.object !== name || !isKnownRole(tuple.relation),
-      );
-      add({ user: holder, relation: role, object: name });
     },
   };
 };

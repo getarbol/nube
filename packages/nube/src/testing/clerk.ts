@@ -7,13 +7,12 @@ import { decodeJwt } from 'jose';
 import { isDevelopment } from '../clerk/api';
 import { toPermission } from '../clerk/permissions';
 import { nowMs } from '../core/internal/clock';
-import { createTestFetch, createTestIssuer } from './issuer';
-import type { TestAnswer } from './issuer';
+import { createTestIssuer } from './issuer';
+import { answerQuestion, createTestFetch, findRoute, hasKey } from './service';
+import type { TestAnswer, TestRoutes } from './service';
 
 /** Where `/clerk` asks. */
 const API = 'https://api.clerk.com';
-/** Where it asks whether a person is a member of an organization, and what their role grants. */
-const MEMBERSHIPS = /^\/v1\/organizations\/(\w+)\/memberships$/v;
 /** The person, at the web app and through the application they allowed. */
 const PERSON = 'user_TEST';
 /** How long Clerk's tokens live, in seconds: a session's, and an application's. */
@@ -82,9 +81,9 @@ const encodeGrants = (permissions: readonly string[]) => {
  * What Clerk answers about an application's token: what the token itself says, and that it stands. It knows
  * no opaque one.
  */
-const describeConsent = (token: string): object | null => {
+const describeConsent = (token: string): object | 404 => {
   if (token.startsWith('oat_')) {
-    return null;
+    return 404;
   }
   const { sub: subject, client_id, org_id, scope, aud } = decodeJwt(token);
   return { ...STANDING, subject, client_id, org_id, scopes: String(scope).split(' '), aud };
@@ -123,27 +122,18 @@ export const createTestClerk = ({
     isDown: false,
   };
 
-  /**
-   * What Clerk holds for a question of `/clerk`: `null` for what it does not know, undefined when it is no
-   * such question.
-   */
-  const heldFor = async (path: string, request: Request): Promise<object | null | undefined> => {
-    if (path === '/v1/api_keys/verify') {
-      const { secret } = (await request.json()) as { secret: string };
-      const key = { ...STANDING, id: 'ak_TEST', subject: organizationId, scopes: permissions };
-      return secret === organizationKey ? key : null;
-    }
-    if (path === '/v1/oauth_applications/access_tokens/verify') {
-      const { access_token: token } = (await request.json()) as { access_token: string };
-      return describeConsent(token);
-    }
-    const [, id] = MEMBERSHIPS.exec(path) ?? [];
-    if (id === undefined) {
-      return undefined;
-    }
-    const person = { user_id: PERSON, banned: false };
-    const membership = { organization: { id }, permissions: granted, public_user_data: person };
-    return id === organizationId ? { data: [membership], total_count: 1 } : null;
+  /** What Clerk answers at each address that `/clerk` asks. */
+  const routes: TestRoutes = {
+    '/v1/api_keys/verify': ({ secret }) =>
+      secret === organizationKey
+        ? { ...STANDING, id: 'ak_TEST', subject: organizationId, scopes: permissions }
+        : 404,
+    '/v1/oauth_applications/access_tokens/verify': ({ access_token: token = '' }) => describeConsent(token),
+    '/v1/organizations/{organization}/memberships': ({ organization: id }) => {
+      const person = { user_id: PERSON, banned: false };
+      const membership = { organization: { id }, permissions: granted, public_user_data: person };
+      return id === organizationId ? { data: [membership], total_count: 1 } : 404;
+    },
   };
 
   /** What Clerk answers a request, its keys included, or undefined for one that `/clerk` does not send. */
@@ -152,15 +142,10 @@ export const createTestClerk = ({
     if (host !== API) {
       return await signer.answer(request);
     }
-    asked.push(`${request.method} ${pathname}`);
-    if (outage.isDown) {
-      return new Response(null, { status: 503 });
-    }
-    const held = await heldFor(pathname, request);
-    if (held !== undefined && request.headers.get('authorization') !== `Bearer ${secretKey}`) {
-      return new Response(null, { status: 401 });
-    }
-    return held === null ? new Response(null, { status: 404 }) : held && Response.json(held);
+    return await answerQuestion(request, { asked, outage }, async () => {
+      const ask = findRoute(routes, pathname);
+      return ask && !hasKey(request, secretKey) ? 401 : await ask?.(request);
+    });
   };
 
   return {

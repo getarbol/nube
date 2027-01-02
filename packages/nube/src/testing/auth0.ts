@@ -3,12 +3,12 @@
  * project's own `auth.ts` and `policy.ts` read signed tokens; only what Auth0 holds is invented.
  */
 import type { Auth0AuthSettings } from '../auth0/auth';
-import type { AccessHolder } from '../core/execution/access-check';
 import type { ResourceName } from '../core/execution/policy';
 import { refuse } from '../core/internal/checks';
 import { createTestStore } from './auth0-access';
-import { createTestFetch, createTestIssuer } from './issuer';
-import type { TestAnswer } from './issuer';
+import { createTestIssuer } from './issuer';
+import { answerQuestion, createTestFetch, hasKey } from './service';
+import type { TestAnswer } from './service';
 
 /** Where `/auth0` asks: the store of a region, and whoever signs the tokens it takes. */
 const FGA = 'https://api.us1.fga.dev';
@@ -131,21 +131,16 @@ export const createTestAuth0 = ({
     if (host !== FGA && href !== FGA_TOKENS) {
       return await signer.answer(request);
     }
-    asked.push(`${request.method} ${pathname}`);
-    if (outage.isDown) {
-      return new Response(null, { status: 503 });
-    }
-    if (href === FGA_TOKENS) {
-      return Response.json({ access_token: FGA_TOKEN, expires_in: 86_400, token_type: 'Bearer' });
-    }
-    if (request.headers.get('authorization') !== `Bearer ${FGA_TOKEN}`) {
-      return new Response(null, { status: 401 });
-    }
-    const held = store.answer(
-      pathname.replace(`/stores/${STORE}/`, ''),
-      JSON.parse((await request.text()) || '{}') as Parameters<typeof store.answer>[1],
-    );
-    return held ? Response.json(held) : new Response(null, { status: 400 });
+    return await answerQuestion(request, { asked, outage }, async () => {
+      if (href === FGA_TOKENS) {
+        return { access_token: FGA_TOKEN, expires_in: 86_400, token_type: 'Bearer' };
+      }
+      if (!hasKey(request, FGA_TOKEN)) {
+        return 401;
+      }
+      const sent = JSON.parse((await request.text()) || '{}') as Parameters<typeof store.answer>[1];
+      return store.answer(pathname.replace(`/stores/${STORE}/`, ''), sent) ?? 400;
+    });
   };
 
   return {
@@ -229,19 +224,7 @@ export const createTestAuth0 = ({
      * Gives a person or a group its one role on a resource before the test starts, as `access.grant` does.
      * The person may be one that another service signs in.
      */
-    grant: (
-      /** The type of the resource, as `policy.ts` names it. */
-      resource: ResourceName,
-      /** The project's own id of the resource. */
-      id: string,
-      /** Who is given the role, `{ user }` or `{ group }`. A person is a member from then on. */
-      grant: AccessHolder & {
-        /** Which of `roles`. */
-        role: string;
-      },
-    ): void => {
-      store.grant({ type: resource, id }, grant);
-    },
+    grant: store.grant,
     /** Makes a group of the organization and answers its id, which `access.grant` takes. */
     group: (
       /** Its id, without spaces: a store knows a group by nothing else. */
