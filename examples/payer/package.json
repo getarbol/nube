@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@arbol-ai/nube": "workspace:*",
-    "libphonenumber-js": "1.13.19"
+    "libphonenumber-js": "1.13.19",
+    "tough-cookie": "6.1.1"
   }
 }
