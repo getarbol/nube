@@ -49,7 +49,7 @@ export { Expand, Expandable } from '../core/schemas/expand';
 export { searchPage, SearchQuery, searchRange, SearchResult } from '../core/schemas/search';
 export { SearchText } from '../core/schemas/search-query';
 export type { SearchCondition, SearchConditions, SearchFields } from '../core/schemas/search-query';
-export { readName } from '../core/schemas/names';
+export { comparableText, readName } from '../core/schemas/names';
 export type { DayOrder } from '../core/schemas/dates';
 export { payerMapping } from '../core/schemas/payer-mapping';
 export type {

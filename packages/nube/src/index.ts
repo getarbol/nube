@@ -141,7 +141,7 @@ export type {
 } from './core/schemas/search-query';
 export type { TBounds } from './core/schemas/bounds';
 export type { TExpand, TExpandable } from './core/schemas/expand';
-export { readName } from './core/schemas/names';
+export { comparableText, readName } from './core/schemas/names';
 export type { DayOrder } from './core/schemas/dates';
 export { payerMapping } from './core/schemas/payer-mapping';
 export type {
