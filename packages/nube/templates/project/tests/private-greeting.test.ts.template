@@ -1,0 +1,20 @@
+import { expect, it } from 'bun:test';
+
+import { callers, privateGreetings } from './fixtures/private-greeting';
+
+for (const { token, allowed } of callers) {
+  it(`reads a private greeting over HTTP as ${token}`, async () => {
+    const response = await privateGreetings()(
+      new Request('https://greetings.example.test/v1/greetings/greeting_1', {
+        headers: { authorization: `Bearer ${token}` },
+      }),
+      {},
+    );
+    expect(response.status).toBe(allowed ? 200 : 403);
+    const body = await response.json();
+    expect(body).toMatchObject(allowed ? { text: 'Private greeting' } : { code: 'FORBIDDEN' });
+    if (!allowed) {
+      expect(body).not.toHaveProperty('text');
+    }
+  });
+}

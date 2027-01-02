@@ -22,6 +22,7 @@ import { dirname, join, resolve } from 'node:path';
 
 import { checkApp, checkService } from './check-app';
 import { checkGrowth } from './check-growth';
+import { checkStarterGreetings } from './starter-greetings';
 
 const directory = mkdtempSync(join(tmpdir(), 'nube-build-'));
 const workspace = join(directory, 'workspace');
@@ -35,11 +36,26 @@ try {
   execFileSync(resolve('node_modules/.bin/attw'), [archive, '--profile', 'esm-only', '--quiet'], {
     stdio: 'inherit',
   });
+  // Install the two release candidates together so the creator also loads the packed framework.
+  const creator = join(directory, 'create-nube.tgz');
+  execFileSync('bun', ['pm', 'pack', '--filename', creator], {
+    cwd: resolve('packages/create-nube'),
+    stdio: 'pipe',
+  });
+  const installer = join(directory, 'installer');
+  mkdirSync(installer);
+  writeFileSync(
+    join(installer, 'package.json'),
+    JSON.stringify({
+      private: true,
+      dependencies: { 'create-nube': `file:${creator}`, '@arbol-ai/nube': `file:${archive}` },
+      overrides: { '@arbol-ai/nube': `file:${archive}` },
+    }),
+  );
+  execFileSync('bun', ['install'], { cwd: installer, stdio: 'inherit' });
   /** Creates a project as a person does, with Nube from the archive. */
   const create = (target: string, manifests: readonly string[], ...flags: string[]) => {
-    execFileSync('node', [resolve('packages/create-nube/dist/index.js'), target, '--yes', ...flags], {
-      stdio: 'inherit',
-    });
+    execFileSync('bun', ['create', 'nube', target, '--yes', ...flags], { cwd: installer, stdio: 'inherit' });
     for (const folder of manifests) {
       const file = join(folder, 'package.json');
       const manifest = JSON.parse(readFileSync(file, 'utf-8'));
@@ -55,8 +71,34 @@ try {
     execFileSync('bun', ['run', 'verify'], { cwd: project, stdio: 'inherit', env });
   };
   create(workspace, [workspace, join(workspace, 'apps/workspace')]);
+  execFileSync('bun', ['install'], { cwd: workspace, stdio: 'inherit' });
+  const checkAtRoot = () =>
+    spawnSync('bun', ['x', 'nube', 'check', '--mode', 'preview', '--json'], {
+      cwd: workspace,
+      encoding: 'utf-8',
+    });
+  const misplaced = checkAtRoot();
+  assert.equal(misplaced.status, 1);
+  const refusal = JSON.parse(misplaced.stdout);
+  assert.equal(refusal.code, 'APP_REQUIRED');
+  assert.equal(refusal.file, 'apps/workspace/nube.config.ts');
+  assert.deepEqual(refusal.commands, [
+    ['bunx', 'nube', 'check', 'apps/workspace', '--mode', 'preview', '--json'],
+  ]);
+  const [[executable, ...checkArgs]] = refusal.commands;
+  const fixed = execFileSync(executable, checkArgs, { cwd: workspace, encoding: 'utf-8' });
+  assert.equal(JSON.parse(fixed).tools[0].name, 'list_greetings');
+  await checkStarterGreetings(workspace, join(workspace, 'apps/workspace'));
   const laboratory = join(workspace, 'apps/laboratory');
   create(laboratory, [laboratory], '--no-web');
+  assert.deepEqual(JSON.parse(checkAtRoot().stdout).apps, ['apps/laboratory', 'apps/workspace']);
+  const choose = spawnSync('bun', ['run', 'dev'], {
+    cwd: workspace,
+    encoding: 'utf-8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  assert.equal(choose.status, 1);
+  assert.match(choose.stderr, /apps\/laboratory, apps\/workspace/v);
   verify(workspace);
   // Workers Builds invokes verify from the app's directory. Its format and lint checks run there too.
   const memberProbe = join(laboratory, 'lib/quality-probe.ts');

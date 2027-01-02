@@ -16,7 +16,8 @@ adds another; see [Keep every app in one repository](guides/monorepo.md). In a t
 include, and `--yes` takes the defaults. `--no-monorepo` creates the project on its own, and the paths below are then at
 its root.
 
-With a global [Vite+](https://viteplus.dev) CLI, `vp dev` and `vp run verify` do the same. `pnpm create nube notebook`
+From the workspace root, `bun run dev` starts the only app. With several it asks in the terminal;
+`bun run dev laboratory` selects one by name in scripts too. Inside an app, `vp dev` starts that app. `pnpm create nube notebook`
 and `npm create nube@latest notebook` create the project for theirs; install it with the one that created it.
 
 `bun run dev` prints a line for everything that runs and the address of Cloudflare's Local Explorer, with the trace of each
@@ -79,6 +80,27 @@ built app signs nobody in. See [authentication and scopes](guides/authentication
 
 Use `--no-web` for an API alone and `--no-mcp` to leave out the agent transport.
 See [project structure](../.agents/skills/nube/references/project.md) for the files to keep under version control.
+
+## Make the first call
+
+Leave the dev server running. From the workspace root in a second terminal, read the first two greetings.
+Use the local address the server printed if it chose another port. In a standalone project the token is in `.dev.vars`.
+
+```sh
+. ./apps/notebook/.dev.vars
+curl -sS -H "Authorization: Bearer $DEVELOPMENT_TOKEN" 'http://localhost:5173/api/v1/greetings?limit=2'
+```
+
+Run the **MCP Inspector** command printed by the server. It opens the official Inspector pointed at this app's
+`/mcp` over Streamable HTTP. In its connection settings add an `Authorization` header with `Bearer ` followed
+by the development token from the app's `.dev.vars`. Connect, open **Tools**, list the tools, select
+`list_greetings` and run it with `{"limit":2}`. The two records in `data` and the value of `hasMore` match HTTP.
+Try `{"limit":0}` to see the `INVALID_INPUT` tool error. [MCP Inspector](https://modelcontextprotocol.io/docs/tools/inspector).
+
+The starter's `tests/fixtures/private-greeting.ts` holds a private resource and three synthetic identities.
+`bun run test` exercises its HTTP route and, in an MCP app, its tool. Only the owner in the record's
+organization receives the text. The same user in another organization and a different member of the owner's
+organization both receive `FORBIDDEN`. The record and the identities live in the tests.
 
 ## Deploy
 

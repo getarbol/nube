@@ -5,6 +5,11 @@ together at one version. Dates are the dates of the release commits.
 
 ## Unreleased
 
+- `bun run dev` starts a workspace's only app or lets you choose among several. Running `nube check --json`
+  at the workspace root gives the commands to check each app.
+- The dev server prints a command to open MCP Inspector when the app serves MCP. The starter guide walks
+  through the same page of greetings over HTTP and MCP, and its tests show who can read a private greeting
+  in two organizations.
 - `nube crons` says which crons of the deployed Worker differ from those of its build, and `nube crons --push` leaves it with those of
   the build. `cf deploy` keeps the crons of a Worker whose last one was deleted, and each call then fails with `Handler does not export
   a scheduled() function`. Nothing changes until a project adds it to its deploy command. See

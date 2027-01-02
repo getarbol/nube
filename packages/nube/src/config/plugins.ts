@@ -95,6 +95,17 @@ const projectPlugin = (options: NubeOptions, deploy: (deployment: PreparedCloudf
         const [local] = server.resolvedUrls?.local ?? [];
         if (local) {
           server.config.logger.info(`  ➜  Traces, logs, crons and data: ${new URL(EXPLORER_PATH, local)}`);
+          if (project.current().prepared.mcp) {
+            server.config.logger.info(
+              `  ➜  MCP Inspector: npx @modelcontextprotocol/inspector --server-url ${new URL('/mcp', local)} --transport http`,
+            );
+            const token = developmentToken(options);
+            if (token) {
+              server.config.logger.info(
+                `     Connect with ${token.binding} as the Bearer token (the starter keeps it in the app's .dev.vars).`,
+              );
+            }
+          }
         }
         if (tokenFiles.length > 0) {
           server.config.logger.info(`  ➜  Wrote a development token to ${tokenFiles.join(' and ')}`);

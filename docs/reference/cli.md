@@ -17,6 +17,7 @@ specified, commands work in the current directory. Pass `--json` for machine-rea
 | `nube gen workflow process-lab-request`            | Write a Workflow, started with `env.PROCESS_LAB_REQUEST`                                                                              |
 | `nube gen durable-object health-records`           | Write a Durable Object, reached with `env.HEALTH_RECORDS`                                                                             |
 | `nube gen email help@example.com`                  | Write what mail to an address does                                                                                                    |
+| `nube dev [app]`                                   | Start the only workspace app, choose one in a terminal, or name its folder explicitly                                                 |
 | `nube skills`                                      | Link the installed skill into `.agents/skills` and `.claude/skills`                                                                   |
 | `nube prepare [--mode <environment>]`              | Generate types, manifests, routes, client and documentation                                                                           |
 | `nube check [--mode <environment>]`                | Validate the contract and descriptions; `bun lint` checks the source                                                                  |
@@ -41,6 +42,10 @@ those two, and nothing that is there changes. A resource that is one file, `lib/
 with the file it is about, `routes/v1/notes/$noteId.get.ts: describe input.noteId.`; set `NUBE_DEBUG=1` to print its
 stack. `nube openapi` fails when no route says
 `openapi: true`, as the Worker then serves no document.
+
+From a workspace root, `nube check --json` reports `code: "APP_REQUIRED"`, the actual app paths, and
+`commands` as argument arrays preserving the requested mode and JSON format. With one app, `file` points
+to its configuration. Run one of those commands with the project's installed CLI.
 
 ## Review source while editing
 
