@@ -20,6 +20,7 @@ import { createDiscovery, METADATA_PATH } from '../documents/discovery';
 import type { DiscoveryOptions } from '../documents/discovery';
 import { answeredData, correctsFields, standardErrors } from '../errors/errors';
 import type { ErrorDefinition, Failure } from '../errors/errors';
+import { errorThrownWith } from '../errors/operation-error';
 import { err } from '../errors/result';
 import type { Result } from '../errors/result';
 import { acceptsEvents, answerWithEvents } from '../execution/events';
@@ -356,6 +357,10 @@ const checkOptions = <E>(options: HttpOptions<E>): void => {
   );
 };
 
+/** The whole seconds a caller waits: those that are left when the failure says them, or the usual ones. */
+const secondsToWait = (left: number | undefined, usual: number): number =>
+  Number.isFinite(left) ? Math.max(0, Math.ceil(left as number)) : usual;
+
 /** Answers failures as RFC 9457 problems with their status, `Retry-After` and challenge. */
 const createProblems = <E, C, O extends Record<string, OperationShape>>(
   manifest: AppManifest<E, C, O>,
@@ -436,10 +441,10 @@ const createProblems = <E, C, O extends Record<string, OperationShape>>(
         headers.set('www-authenticate', challengeHeader);
       }
     }
-    const retry = manifest.errors.retryAfter(error.code);
-    if (retry) {
-      const seconds = error.code === 'RATE_LIMITED' ? (manifest.rateLimit?.retryAfter ?? retry) : retry;
-      headers.set('retry-after', String(seconds));
+    const declared = manifest.errors.retryAfter(error.code);
+    if (declared) {
+      const usual = error.code === 'RATE_LIMITED' ? (manifest.rateLimit?.retryAfter ?? declared) : declared;
+      headers.set('retry-after', String(secondsToWait(errorThrownWith(refusedWith)?.retryAfter, usual)));
     }
     return Response.json(body(error, requestId), { status, headers });
   };

@@ -47,12 +47,7 @@ const claims = t.Object({ claims: t.Array(t.String()) });
 const login = t.Object({ username: t.String(), password: t.String() });
 const scope = defineScopes('notebook', { notes: ['read', 'write'], users: ['read'] });
 const schemas = t;
-const catalog = defineErrors({
-  NOTE_NOT_FOUND: 404,
-  CONNECTION_NOT_FOUND: 404,
-  CONNECTION_REQUIRED: 409,
-  CREDENTIALS_REJECTED: 409,
-});
+const catalog = defineErrors({ NOTE_NOT_FOUND: 404 });
 type Row = Static<typeof noteSchema>;
 interface Database {
   query: { notes: { findMany: (question: object) => Promise<Row[]> } };

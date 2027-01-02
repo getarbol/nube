@@ -30,8 +30,9 @@ before a handler could: `NOT_FOUND`, `HTTP_METHOD_NOT_ALLOWED`, `UNAUTHORIZED`, 
 
 ## Errors of integrations
 
-An integration with an insurer or another portal answers these too. Nube has them, so no `errors.ts` declares them: a route lists
-those it may answer, `errors: ['CONNECTION_NOT_FOUND']`, and only then are they in its contract.
+An integration with an insurer or another portal answers these too, and any service the last two. Nube has them, with one meaning
+in every service, so no `errors.ts` declares them: a route lists those it may answer, `errors: ['CONNECTION_NOT_FOUND']`, and only
+then are they in its contract.
 
 | Code                        | Status | Retryable  | What it says                                                                                    |
 | --------------------------- | ------ | ---------- | ----------------------------------------------------------------------------------------------- |
@@ -49,9 +50,41 @@ those it may answer, `errors: ['CONNECTION_NOT_FOUND']`, and only then are they 
 | `AFFILIATION_UNRESOLVED`    | 502    | Yes        | The answer could not be confirmed as this person's. It never means that they are not affiliated |
 | `AUTHORIZATIONS_UNRESOLVED` | 502    | No         | The same of a list of authorizations: a part of it is never given as the whole                  |
 | `RECORD_INCOMPLETE`         | 409    | No         | The record lacks what a country's guide asks for: `errors` says each field. No route lists it   |
+| `VERSION_CONFLICT`          | 409    | No         | Somebody changed the resource after the caller read it. Read it again before you change it      |
 
-A portal that does not answer is `UPSTREAM_UNAVAILABLE`, and one that takes too long `UPSTREAM_TIMEOUT`. An integration that needs another
-status or data of its own declares the code in `errors.ts`, and its own takes the place of this one.
+### The seconds that are left
+
+The seconds of the table are the usual ones. A service that knows how many are really left gives them with the failure, and
+`Retry-After` says those:
+
+```ts
+throw errors.LOGIN_COOLING_DOWN({ retryAfter: 840 });
+```
+
+An error of your own takes them too once it declares a `retryAfter`, after its data when it has some:
+`errors.NOTE_LOCKED({ minutes: 5 }, { retryAfter: 300 })`. A module outside a handler gives them to the error that it builds:
+`new OperationError(catalog.LOGIN_COOLING_DOWN.create(), { retryAfter: 840 })`.
+
+### Another system that does not answer
+
+A portal that does not answer is `UPSTREAM_UNAVAILABLE`, and one that takes too long `UPSTREAM_TIMEOUT`, whichever system it is: what
+a caller does about it is the same. Which one failed is for whoever runs the service, so the log says it, without what a person
+sent, and the answer does not:
+
+```ts
+console.error('The portal of claims did not answer.', error);
+throw errors.UPSTREAM_UNAVAILABLE();
+```
+
+### What the build refuses
+
+| In `errors.ts`                                                                                                               | Write instead                                                        |
+| ---------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| A code of the table, with another meaning or the same                                                                        | The code in the `errors` of the route, and the wait with the failure |
+| A code that ends in `UNAVAILABLE`, `UNREACHABLE`, `TIMEOUT`, `TIMED_OUT` or `DOWN`, at 502, 503 or 504: `PORTAL_UNAVAILABLE` | `errors.UPSTREAM_UNAVAILABLE()` or `errors.UPSTREAM_TIMEOUT()`       |
+
+A code that says something else stays with its project, such as `SLOT_TAKEN` or a `SLOT_UNAVAILABLE` of 409. Two states that a caller
+answers in different ways keep two codes.
 
 ## Errors of your own
 
@@ -66,12 +99,12 @@ export default defineErrors({
 
 A field it does not know, or one that holds something else, stops the build:
 
-| Field        | Takes                                                                                                      |
-| ------------ | ---------------------------------------------------------------------------------------------------------- |
-| `status`     | The HTTP status of a failure, one of 4xx or 5xx that HTTP registers: `404`, `409`                          |
-| `retryable`  | `true` when the same request may succeed later                                                             |
-| `retryAfter` | The seconds a client waits before it tries again                                                           |
-| `dataSchema` | What the caller gets with it, `{ minutes: t.Integer() }`, which `errors.NOTE_LOCKED({ minutes: 5 })` fills |
+| Field        | Takes                                                                                                             |
+| ------------ | ----------------------------------------------------------------------------------------------------------------- |
+| `status`     | The HTTP status of a failure, one of 4xx or 5xx that HTTP registers: `404`, `409`                                 |
+| `retryable`  | `true` when the same request may succeed later                                                                    |
+| `retryAfter` | The seconds a client usually waits before it tries again. [A failure says those left](#the-seconds-that-are-left) |
+| `dataSchema` | What the caller gets with it, `{ minutes: t.Integer() }`, which `errors.NOTE_LOCKED({ minutes: 5 })` fills        |
 
 ## Show them to people
 

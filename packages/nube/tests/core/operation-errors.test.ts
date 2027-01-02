@@ -12,6 +12,7 @@ import {
   defineMiddleware,
   FieldIssues,
   nube,
+  OperationError,
   t,
 } from '../../src';
 import { bindContext, bindRoute } from '../../src/bind';
@@ -49,7 +50,7 @@ const base = nube({
 type Handler = Parameters<typeof defineHandler>[0]['handler'];
 /** The codes of this catalog, as a project's generated types register them. */
 type Thrown = Record<
-  'NOTE_INCOMPLETE' | 'NOTE_MOVED' | 'NOTE_NOT_FOUND' | 'FORBIDDEN' | 'NOTE_LOCKED',
+  'NOTE_INCOMPLETE' | 'NOTE_MOVED' | 'NOTE_NOT_FOUND' | 'FORBIDDEN' | 'NOTE_LOCKED' | 'UPSTREAM_UNAVAILABLE',
   (details?: object) => Error
 >;
 
@@ -119,6 +120,81 @@ it("lists the fields to correct of an error whose data takes them, and no other 
     throw errors.NOTE_LOCKED({ minutes: 5 });
   });
   expect(locked.body).not.toHaveProperty('errors');
+});
+
+describe('the seconds that a caller waits', () => {
+  const own = defineErrors({
+    NOTE_PRINTING: { status: 409, retryable: true, retryAfter: 30, dataSchema: { copies: t.Integer() } },
+  });
+  const service = nube({
+    name: 'notes',
+    namespace: 'notes',
+    title: 'Notes',
+    version: '1',
+    origin,
+    tokens: {},
+    errors: own,
+  });
+  type Waited = 'LOGIN_COOLING_DOWN' | 'NOTE_PRINTING' | 'RATE_LIMITED' | 'VERSION_CONFLICT';
+  /** What `Retry-After` says when a handler ends with this error. */
+  const retryAfter = async (
+    thrown: (errors: Record<Waited, (...given: object[]) => Error>) => Error,
+  ): Promise<string | null> => {
+    const route = defineHandler({
+      description: 'Look up a note.',
+      permissions: false,
+      errors: ['LOGIN_COOLING_DOWN', 'NOTE_PRINTING', 'VERSION_CONFLICT'],
+      output: { found: t.Boolean() },
+      handler: ({ errors }: { errors: never }) => {
+        throw thrown(errors);
+      },
+    } as never);
+    const app = service
+      .mount(bindRoute(service, route as never, { method: 'GET', path: '/v1/notes', name: 'lookUpNote' }))
+      .build();
+    const dispatch = createTestHandler(app, {
+      verify: async () => ({ sub: 'user_ana', org_id: 'org_acme', client_id: 'client_app' }),
+    });
+    const headers = { authorization: 'Bearer token' };
+    const response = await dispatch(new Request(`${origin}/v1/notes`, { headers }), {});
+    return response.headers.get('retry-after');
+  };
+
+  it('are those really left when the failure says them, in whole seconds', async () => {
+    expect(await retryAfter((errors) => errors.LOGIN_COOLING_DOWN({ retryAfter: 839.2 }))).toBe('840');
+    expect(await retryAfter((errors) => errors.NOTE_PRINTING({ copies: 2 }, { retryAfter: 4 }))).toBe('4');
+    expect(await retryAfter((errors) => errors.RATE_LIMITED({ retryAfter: 12 }))).toBe('12');
+    // The pause ended while the call was on its way.
+    expect(await retryAfter((errors) => errors.LOGIN_COOLING_DOWN({ retryAfter: -3 }))).toBe('0');
+  });
+
+  it('are those its error declares when the failure says none', async () => {
+    expect(await retryAfter((errors) => errors.LOGIN_COOLING_DOWN())).toBe('120');
+    expect(await retryAfter((errors) => errors.NOTE_PRINTING({ copies: 2 }))).toBe('30');
+    expect(await retryAfter((errors) => errors.LOGIN_COOLING_DOWN({ retryAfter: Number.NaN }))).toBe('120');
+  });
+
+  it('go with an error that a module of the project builds itself', async () => {
+    const pause = () => new OperationError(own.LOGIN_COOLING_DOWN.create(), { retryAfter: 60 });
+    expect(await retryAfter(pause)).toBe('60');
+  });
+
+  it('are said of no error that tells nobody to wait', async () => {
+    expect(await retryAfter((errors) => errors.VERSION_CONFLICT())).toBeNull();
+  });
+});
+
+it('says which system did not answer in the log, and never to the caller', async () => {
+  const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  const refused = new Error('connect ECONNREFUSED claims.example.test');
+  const answer = await call(({ errors }) => {
+    console.error('The portal of claims did not answer.', refused);
+    throw errors.UPSTREAM_UNAVAILABLE();
+  });
+  expect(answer.status).toBe(503);
+  expect(answer.body).toMatchObject({ code: 'UPSTREAM_UNAVAILABLE', retryable: true });
+  expect(JSON.stringify(answer.body)).not.toContain('claims');
+  expect(logged).toHaveBeenCalledWith('The portal of claims did not answer.', refused);
 });
 
 describe('the line of a call that failed', () => {

@@ -2,9 +2,18 @@
 import type { Failure } from './errors';
 
 /** The error each failure was thrown with, which the log describes and no caller learns of. */
-const thrownWith = new WeakMap<Failure, Error>();
+const thrownWith = new WeakMap<Failure, OperationError>();
 /** The error a failure was thrown with, or undefined for one that was answered with `err()`. */
-export const errorThrownWith = (failure: Failure): Error | undefined => thrownWith.get(failure);
+export const errorThrownWith = (failure: Failure): OperationError | undefined => thrownWith.get(failure);
+
+/** How long a caller waits, which goes with an error that declares a `retryAfter`. */
+export interface FailureWait {
+  /**
+   * The seconds that are really left, such as what remains of a pause. The answer says them in `Retry-After`;
+   * without them, it says those that the error declares.
+   */
+  retryAfter?: number | undefined;
+}
 
 /**
  * An error of the catalog, which ends the call with its status and code: `throw errors.NOTE_NOT_FOUND()`.
@@ -16,18 +25,21 @@ export class OperationError<Code extends string = string> extends Error {
   readonly code: Code;
   /** What the call answers. */
   readonly failure: Failure;
+  /** The seconds that are left before the same request may succeed, when whoever threw it said them. */
+  readonly retryAfter: number | undefined;
   constructor(
     failure: Failure & {
       /** The code `code` then has. */
       code: Code;
     },
-    /** Its `cause`, which the log names and no caller learns of. */
-    options?: ErrorOptions,
+    /** Its `cause`, which the log names and no caller learns of, and the seconds that are left. */
+    { retryAfter, ...options }: ErrorOptions & FailureWait = {},
   ) {
     super(failure.code, options);
     this.name = 'OperationError';
     this.code = failure.code;
     this.failure = failure;
+    this.retryAfter = retryAfter;
     thrownWith.set(failure, this);
   }
 }

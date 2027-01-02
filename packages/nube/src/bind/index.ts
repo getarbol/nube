@@ -23,8 +23,9 @@ import type {
   OperationHandler,
   OperationShape,
 } from '../core/application/manifest';
-import type { ErrorCatalog, Failure } from '../core/errors/errors';
+import type { ErrorCatalog, ErrorDefinition, Failure } from '../core/errors/errors';
 import { OperationError } from '../core/errors/operation-error';
+import type { FailureWait } from '../core/errors/operation-error';
 import { err, ok } from '../core/errors/result';
 import type { Attachment } from '../core/http/attachment';
 import { isAttachmentSchema } from '../core/http/binary';
@@ -152,18 +153,28 @@ const routeResource = (path: string): string | undefined => {
   return resource;
 };
 
+/** Builds an error of the catalog, with the data it declares, when it has some, and the wait. */
+type ErrorBuilder = (...given: [(object & FailureWait)?, FailureWait?]) => OperationError;
+const createErrorBuilder =
+  ({ dataSchema }: ErrorDefinition, create: (data?: unknown) => Failure): ErrorBuilder =>
+  (...given) => {
+    if (dataSchema) {
+      const [data, wait] = given;
+      return new OperationError(create(data), wait);
+    }
+    // Whatever else is given is data that the error does not declare, which `create` refuses.
+    const { retryAfter, ...undeclared } = given[0] ?? {};
+    return new OperationError(create(undeclared), { retryAfter });
+  };
 /** The `errors` each catalog's declarations receive, built once: every route of an application shares them. */
-const thrownErrors = new WeakMap<
-  ErrorCatalog,
-  Readonly<Record<string, (data?: unknown) => OperationError>>
->();
+const thrownErrors = new WeakMap<ErrorCatalog, Readonly<Record<string, ErrorBuilder>>>();
 /** The errors of a catalog by code, each building one with the data its code declares. */
 const buildErrors = (catalog: ErrorCatalog) =>
   thrownErrors.getOrInsertComputed(catalog, () => {
     const factories = catalog as unknown as Record<string, { create: (data?: unknown) => Failure }>;
-    const builders = Object.entries(catalog.definitions).flatMap(([name, { code }]) => {
+    const builders = Object.entries(catalog.definitions).flatMap(([name, definition]) => {
       const factory = factories[name];
-      return factory ? [[code, (data?: unknown) => new OperationError(factory.create(data))] as const] : [];
+      return factory ? [[definition.code, createErrorBuilder(definition, factory.create)] as const] : [];
     });
     return Object.freeze(Object.fromEntries(builders));
   });

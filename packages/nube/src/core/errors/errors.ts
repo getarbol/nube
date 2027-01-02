@@ -137,7 +137,7 @@ const STANDARD = {
   invalidInput: { ...STANDARD_ERRORS.invalidInput, dataSchema: InputIssues },
   featureNotEnabled: { ...STANDARD_ERRORS.featureNotEnabled, dataSchema: MissingFeatures },
 } as const satisfies Record<string, ErrorDefinition>;
-/** Those that several services share, as a catalog defines them. */
+/** Those that several services share, as every catalog defines them: no project gives one another meaning. */
 const SHARED_ERRORS = {
   ...INTEGRATION_ERRORS,
   RECORD_INCOMPLETE: {
@@ -237,12 +237,9 @@ type Catalog<Definitions extends Record<string, ErrorDefinition>> = Factories<De
     /** The value as one of the catalog's failures; throws a TypeError when it is none of them. */
     validate: (error: unknown) => Static<TCatalog<Definitions>>;
   };
-/**
- * What `defineErrors` returns for an application's own definitions `D`: one of an integration's gives way to
- * its own.
- */
+/** What `defineErrors` returns for an application's own definitions `D`, beside those that Nube has. */
 export type DefinedErrors<D extends Record<string, ErrorDefinition>> = Catalog<
-  typeof STANDARD & Omit<typeof SHARED_ERRORS, keyof D> & D
+  typeof STANDARD & typeof SHARED_ERRORS & D
 >;
 /**
  * The names a domain error cannot take: the standard errors' (every catalog has them) and the catalog's own
@@ -275,6 +272,20 @@ interface StatedError extends Omit<ErrorDefinition, 'code' | 'status' | 'dataSch
 }
 /** The object a definition says its data is, whether it gives its fields or the object. */
 type StatedData<E> = E extends { dataSchema: infer S } ? { dataSchema: ContractSchema<S> } : unknown;
+/** How a code ends when it says that another system did not answer. */
+const NO_ANSWER = ['UNAVAILABLE', 'UNREACHABLE', 'TIMEOUT', 'TIMED_OUT', 'DOWN'] as const;
+/** The statuses of a failure that another system causes. With one of 4xx, such an ending says something else. */
+const UPSTREAM_STATUSES = [502, 503, 504] as const;
+/** A code that says that another system did not answer. */
+type NoAnswerCode = `${'' | `${string}_`}${(typeof NO_ANSWER)[number]}`;
+/** The status of what a project states of an error. */
+type StatedStatus<E> = E extends { status: infer S } ? S : E;
+/** Refuses an error that Nube has for every service, and one that says that another system did not answer. */
+type OwnMeaning<Code, E> = Code extends keyof typeof SHARED_ERRORS
+  ? Mistake<'Nube has this error, the same in every service: delete it here and list it in the errors of its route'>
+  : [Code, StatedStatus<E>] extends [NoAnswerCode, (typeof UPSTREAM_STATUSES)[number]]
+    ? Mistake<'Delete it and throw errors.UPSTREAM_UNAVAILABLE() or errors.UPSTREAM_TIMEOUT(), which no route lists'>
+    : unknown;
 /** What a definition states besides its data: its status alone, or its fields. */
 type StatedFields<E> = E extends number ? { status: E } : Omit<E, 'dataSchema'>;
 /** The definitions a catalog holds: each entry with its key as its `code`. */
@@ -321,6 +332,43 @@ const checkStated = (dictionary: Readonly<Record<string, ErrorStatus | StatedErr
   }
 };
 
+/** What to write instead of an error that is Nube's in every service, or undefined for one of the project. */
+const replacement = (code: string, { status }: StatedError): string | undefined => {
+  const known = (SHARED_ERRORS as Record<string, ErrorDefinition>)[code];
+  if (known) {
+    const meaning = `${known.status}${known.retryable ? ' and retryable' : ''}`;
+    const wait = known.retryAfter
+      ? ` The seconds that are really left go with the failure: errors.${code}({ retryAfter: 840 }).`
+      : '';
+    return `${code} is Nube's, ${meaning}. Delete it here and list it in each route that answers it: errors: ['${code}'].${wait}`;
+  }
+  const isNoAnswer = NO_ANSWER.some((ending) => `_${code}`.endsWith(`_${ending}`));
+  if (!isNoAnswer || !(UPSTREAM_STATUSES as readonly number[]).includes(status)) {
+    return undefined;
+  }
+  const standard =
+    status === 504 || /TIMEOUT$|TIMED_OUT$/v.test(code) ? 'UPSTREAM_TIMEOUT' : 'UPSTREAM_UNAVAILABLE';
+  return `${code} says that another system did not answer. Delete it here and throw errors.${standard}(), which no route lists. The log says which system it was: console.error('The portal did not answer.', error).`;
+};
+
+/**
+ * Refuses the errors that are Nube's in every service. One code with two meanings would make a caller that
+ * reads several services, such as an agent, wait or give up where it should not.
+ */
+const checkMeanings = (dictionary: Readonly<Record<string, ErrorStatus | StatedError>>): void => {
+  const faults = Object.entries(dictionary).flatMap(
+    ([code, stated]) => replacement(code, expandStated(stated)) ?? [],
+  );
+  refuse(
+    faults.length > 0,
+    [
+      'errors.ts declares errors that Nube has, which mean the same in every service:',
+      ...faults.map((fault) => `- ${fault}`),
+      'The reference of standard errors covers this under "Errors of integrations".',
+    ].join('\n'),
+  );
+};
+
 /**
  * A catalog of the application's own errors besides the standard ones, by code. The code says what happened:
  * whoever shows it to people words it.
@@ -338,13 +386,15 @@ export const defineErrors = <const D extends Record<string, ErrorStatus | Stated
   dictionary: D &
     // A name is a code here, so those of the standard errors are taken too.
     WithoutReservedNames<D, ReservedName | StandardCode> & {
-      readonly [K in keyof D]: D[K] extends number
+      readonly [K in keyof D]: (D[K] extends number
         ? ErrorStatus
-        : StatedError & OnlyKnownFields<StatedError, D[K]>;
+        : StatedError & OnlyKnownFields<StatedError, D[K]>) &
+        OwnMeaning<K, D[K]>;
     },
 ): DefinedErrors<Named<D>> => {
   if ((globalThis as BuiltWorker).NUBE_APPLICATION_CHECKED !== true) {
     checkStated(dictionary);
+    checkMeanings(dictionary);
   }
   const entries = Object.entries<ErrorStatus | StatedError>(dictionary).map(
     ([code, stated]) => [code, { ...expandStated(stated), code }] as const,
@@ -405,12 +455,9 @@ export const catalog = <const D extends Record<string, ErrorDefinition>>(
   const own = Object.entries(domain as D).map(
     ([name, definition]) => [name, closedData(definition)] as const,
   );
-  const taken = new Set(own.map(([, { code }]) => code));
-  // One that the application defines itself takes the place of the shared one.
-  const ofIntegrations = Object.entries(SHARED_ERRORS).filter(([code]) => !taken.has(code));
   const definitions = {
     ...standard,
-    ...Object.fromEntries(ofIntegrations),
+    ...SHARED_ERRORS,
     ...Object.fromEntries(own),
   } as unknown as Record<string, ErrorDefinition>;
   const listed = Object.values<ErrorDefinition>(definitions);
