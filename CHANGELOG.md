@@ -17,6 +17,8 @@ together at one version. Dates are the dates of the release commits.
 
 ### Observability
 
+- `observability.redactQueryString` is `false` by default: Cloudflare's logs and traces keep each URL with its query string, so a call can be followed whole. That string can name a person or carry a token;
+  state `redactQueryString: true` to remove it. A service that states it keeps what it says.
 - A call that answers an error of `errors.ts`, an `INVALID_INPUT` or an `UpstreamError` writes a `nube.operation.failed` line: its code and status, the declared fields to correct and where it was
   thrown. It is a line more for each failed call, which Workers Logs counts. See [The `nube.*` lines](docs/guides/observability.md#the-nube-lines).
 - `nube.unexpected` and `describeError` also say the `code` and the `status` of the error or its nearest cause, and the declared `fields` a stored record breaks. Never a message or a value.

@@ -448,8 +448,8 @@ export default defineHandler({
   must hold no personal data, since the caller can read it.
 - **`totalCount`** is a second query, so answer it when `expand` asks for it, and no other time. On a large table, stop the count at a number you document.
 - **The words** need an index to be fast: `pg_trgm` for parts of a word, or `tsvector` for whole ones.
-- `query` is `secret: true`: it may name a person. Nube leaves it out of [captured calls](observability.md#keep-less-or-send-it-elsewhere) and never repeats it in an error. The URL carries it, and
-  Nube [redacts query strings](observability.md#keep-less-or-send-it-elsewhere) from the Worker's logs.
+- `query` is `secret: true`: it may name a person. Nube leaves it out of [captured calls](observability.md#keep-less-or-send-it-elsewhere) and never repeats it in an error. The URL carries it, so
+  the Worker's logs and traces have it unless you set [`redactQueryString`](observability.md#keep-less-or-send-it-elsewhere).
 
 ## Write in a transaction
 

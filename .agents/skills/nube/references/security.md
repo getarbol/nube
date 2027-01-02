@@ -32,8 +32,9 @@ evidence for each decision. A lint rule or a role name alone proves little about
   security policy as narrow as the starter's: the build admits a script written in `index.html` by its
   hash, so none needs `'unsafe-inline'`. Cloudflare applies that file to asset
   responses only. A `VITE_` variable ships in the bundle: never put a secret in one.
-- Redact tokens, sensitive identifiers, cookies, payloads and query strings in both Worker
-  logs and platform diagnostics. Check that failed validation cannot echo a submitted secret.
+- Redact tokens, sensitive identifiers, cookies and payloads in both Worker logs and platform
+  diagnostics. Cloudflare's logs and traces keep each URL with its query string, so a token travels
+  in a header; where it cannot, set `redactQueryString: true`. Check that failed validation cannot echo a submitted secret.
   Use [HTTP problem details](https://www.rfc-editor.org/rfc/rfc9457.html) and the
   [OWASP error handling guidance](https://cheatsheetseries.owasp.org/cheatsheets/Error_Handling_Cheat_Sheet.html).
 - For an ambiguous write, preserve a tenant-scoped receipt. Ensure retry or replay cannot

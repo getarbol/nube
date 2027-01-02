@@ -244,8 +244,8 @@ export type EnvironmentOptions = Partial<Omit<NubeOptions, 'name' | 'namespace' 
 
 /**
  * The Worker's observability, on by default: Workers Logs with invocation logs, which index Nube's `nube.*`
- * lines, Workers traces, whose spans Nube names, and Workers Issues, which groups failures; query strings are
- * redacted.
+ * lines, Workers traces, whose spans Nube names, and Workers Issues, which groups failures. Each address
+ * keeps its query string.
  */
 const observability = (
   own: WorkerConfig['observability'] = {},
@@ -253,7 +253,7 @@ const observability = (
   const enabled = own.enabled ?? true;
   return {
     enabled,
-    redactQueryString: true,
+    redactQueryString: false,
     ...own,
     logs: { enabled, invocationLogs: true, ...own.logs },
     traces: { enabled, ...own.traces },
