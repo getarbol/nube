@@ -46,12 +46,12 @@ export interface AccessSearch {
   };
 }
 /** Which of these actions may this subject do to this resource? */
-export interface AccessActionSearch extends Pick<AccessRequest, 'subject' | 'resource'> {
+interface AccessActionSearch extends Pick<AccessRequest, 'subject' | 'resource'> {
   /** Every action `policy.ts` declares for the type. */
   readonly actions: readonly string[];
 }
 /** Who may do this to this resource? */
-export interface AccessPeopleSearch extends Pick<AccessRequest, 'action' | 'resource'> {
+interface AccessPeopleSearch extends Pick<AccessRequest, 'action' | 'resource'> {
   /** Every role `policy.ts` declares for the type: those that a person may be said to have. */
   readonly roles: readonly string[];
 }
