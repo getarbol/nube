@@ -33,14 +33,8 @@ export const isScopeToken = (scope: string): boolean => SCOPE.test(scope);
 
 /** Whether a value is an HTTPS URL without credentials or a fragment, and, for an issuer, without a query. */
 export const httpsIdentifier = (identifier: string, issuer: boolean): boolean => {
-  try {
-    const url = new URL(identifier);
-    return (
-      url.protocol === 'https:' && !url.username && !url.password && !url.hash && (!issuer || !url.search)
-    );
-  } catch {
-    return false;
-  }
+  const url = URL.parse(identifier);
+  return url?.protocol === 'https:' && !url.username && !url.password && !url.hash && !(issuer && url.search);
 };
 
 /**
@@ -60,13 +54,11 @@ export const protectedResourceMetadata = <E>(resource: OAuthResource<E>, env: E,
       !resource.scopes.every(isScopeToken),
     'OAuth discovery requires HTTPS resource and issuer identifiers and valid scopes.',
   );
-  const authorizationServers = [...new Set(servers)];
-  const scopesSupported = [...new Set(resource.scopes)];
   return {
     resource: audience,
     resource_name: resource.name ?? title,
-    authorization_servers: authorizationServers,
+    authorization_servers: [...new Set(servers)],
     bearer_methods_supported: ['header'],
-    scopes_supported: scopesSupported,
+    scopes_supported: [...new Set(resource.scopes)],
   };
 };

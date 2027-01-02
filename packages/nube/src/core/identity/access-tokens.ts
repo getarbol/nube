@@ -7,7 +7,7 @@ import { createRemoteJWKSet, decodeJwt, decodeProtectedHeader, errors, jwtVerify
 import { err, ok } from '../errors/result';
 import type { Result } from '../errors/result';
 import { readBodyText } from '../http/read-body';
-import { isRecord, ProjectError, refuseMistake } from '../internal/checks';
+import { isRecord, ProjectError, readList, refuseMistake } from '../internal/checks';
 import type { Claims, TokenPrincipal } from './principal';
 
 /** Who issues the tokens a verification accepts, and what they must be issued for. */
@@ -144,9 +144,7 @@ export const checkAccessToken = async (
   try {
     const { payload } = await jwtVerify(token, keys, {
       issuer: policy.issuer,
-      ...(policy.audience === undefined
-        ? {}
-        : { audience: typeof policy.audience === 'string' ? policy.audience : [...policy.audience] }),
+      ...(policy.audience === undefined ? {} : { audience: [policy.audience].flat() }),
       algorithms: ALGORITHMS,
       requiredClaims: ['exp', 'sub'],
     });
@@ -182,15 +180,10 @@ export const verifyAccessToken = async (
 const text = (value: unknown): string | undefined => (typeof value === 'string' && value ? value : undefined);
 
 /** The scopes a claim grants: a space-separated string (RFC 8693) or a list of strings. */
-const granted = (value: unknown): string[] => {
-  if (typeof value === 'string') {
-    return value.split(' ').filter(Boolean);
-  }
-  if (!Array.isArray(value)) {
-    return [];
-  }
-  return value.filter((scope): scope is string => typeof scope === 'string');
-};
+const readGrants = (claim: unknown): string[] =>
+  typeof claim === 'string'
+    ? claim.split(' ').filter(Boolean)
+    : readList(claim).filter((scope) => typeof scope === 'string');
 
 /**
  * The caller a verified token names. A subject that is its own client is a `machine` (RFC 9068, section 2.2).
@@ -202,16 +195,12 @@ export const readPrincipal = (claims: Claims): TokenPrincipal | null => {
   if (!actorId || !clientId) {
     return null;
   }
-  const organizationId = text(claims.org_id) ?? actorId;
-  const scopes = [
-    ...new Set([...granted(claims.scope), ...granted(claims.scp), ...granted(claims.permissions)]),
-  ];
   const isMachine = actorId === clientId;
   return {
     actorId,
     actorKind: isMachine ? 'service' : 'user',
-    organizationId,
-    scopes,
+    organizationId: text(claims.org_id) ?? actorId,
+    scopes: [...new Set([claims.scope, claims.scp, claims.permissions].flatMap(readGrants))],
     clientId,
     ...(isMachine ? { credential: 'machine' as const } : {}),
   };

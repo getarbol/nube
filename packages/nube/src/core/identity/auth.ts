@@ -111,11 +111,10 @@ const hasPermission = (grants: readonly string[], permission: Requirement): bool
 /** What a handler reads of its caller: who it is and what its token grants. */
 export const createAuth = (principal: Principal, authority?: InvocationAuthority): Authorized => {
   const permissions = Object.freeze([...(authority?.scopes ?? [])]);
-  const auth: Authorized = Object.freeze({
+  return Object.freeze({
     userId: principal.actorKind === 'user' ? principal.actorId : null,
     organizationId: principal.organizationId,
     permissions,
     hasPermission: (permission: Permission) => hasPermission(permissions, permission),
   });
-  return auth;
 };

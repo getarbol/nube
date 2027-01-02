@@ -2,6 +2,7 @@
  * Scope names and matching: the namespaced form every scope takes, and whether granted scopes admit a
  * request.
  */
+import type { Intersection } from '../application/manifest';
 import { refuse } from '../internal/checks';
 import type { Mistake } from '../internal/checks';
 
@@ -138,10 +139,6 @@ export type ScopeKey<Resource extends string, Action extends string> = Uppercase
 type EntryScopes<N extends string, K extends string, V> = V extends readonly (infer Action extends string)[]
   ? { readonly [A in Action as ScopeKey<K, A>]: `${N}:${K}:${A}` }
   : Readonly<Record<K, `${N}:${V & string}`>>;
-/** The one object that has the fields of every member of a union. */
-type Intersection<U> = (U extends unknown ? (value: U) => void : never) extends (value: infer I) => void
-  ? I
-  : never;
 /** An object type as the editor shows it: its fields, not how they were computed. */
 type Flat<T> = { readonly [K in keyof T]: T[K] };
 
@@ -170,16 +167,14 @@ const entryScopes = (name: string, value: unknown): (readonly [string, string])[
     `defineScopes: ${name} lists actions, so it names a resource in lowercase kebab-case, such as care-plans.`,
   );
   refuse(value.length === 0, `defineScopes: ${name} lists no action; list one at least, such as ['read'].`);
-  const scopes = value.map((action: unknown) => {
+  return value.map((action: unknown) => {
     if (typeof action !== 'string' || !ACTION.test(action)) {
       throw new TypeError(
         `defineScopes: ${name} lists "${String(action)}"; an action is one lowercase word, such as read.`,
       );
     }
-    const key = scopeKey(name, action);
-    return [key, `${name}:${action}`] as const;
+    return [scopeKey(name, action), `${name}:${action}`] as const;
   });
-  return scopes;
 };
 
 /**
@@ -209,22 +204,20 @@ export const defineScopes = <
     !/^[a-z][a-z0-9\-]{1,63}$/v.test(namespace),
     `defineScopes: "${namespace}" is not a namespace; use the service's, such as notebook.`,
   );
-  const names = new Set<string>();
-  const named = new Set<string>();
-  const entries = Object.entries(scopes)
-    .flatMap(([name, value]) => entryScopes(name, value))
-    .map(([name, value]) => {
-      const scope = `${namespace}:${value}`;
-      refuse(
-        !isNamespacedScope(scope, namespace),
-        `defineScopes: ${name} is "${value}"; a scope is <resource>:<action> in lowercase, such as notes:read.`,
-      );
-      refuse(names.has(name), `defineScopes: ${name} is named twice; name each scope once.`);
-      refuse(named.has(scope), `defineScopes: ${name} repeats ${scope}; name each scope once.`);
-      names.add(name);
-      named.add(scope);
-      return [name, scope] as const;
-    });
-  refuse(entries.length === 0, 'defineScopes: name at least one scope.');
-  return Object.freeze(Object.fromEntries(entries)) as Scopes<N, T>;
+  const named = new Map<string, string>();
+  for (const [name, entry] of Object.entries(scopes).flatMap(([key, stated]) => entryScopes(key, stated))) {
+    const scope = `${namespace}:${entry}`;
+    refuse(
+      !isNamespacedScope(scope, namespace),
+      `defineScopes: ${name} is "${entry}"; a scope is <resource>:<action> in lowercase, such as notes:read.`,
+    );
+    refuse(named.has(name), `defineScopes: ${name} is named twice; name each scope once.`);
+    refuse(
+      named.values().some((other) => other === scope),
+      `defineScopes: ${name} repeats ${scope}; name each scope once.`,
+    );
+    named.set(name, scope);
+  }
+  refuse(named.size === 0, 'defineScopes: name at least one scope.');
+  return Object.freeze(Object.fromEntries(named)) as Scopes<N, T>;
 };
