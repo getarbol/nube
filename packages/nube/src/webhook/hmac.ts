@@ -10,26 +10,20 @@ const MAX_SIGNATURES = 8;
 /** How old a timestamped delivery may be, in seconds, either way. */
 const DEFAULT_TOLERANCE_SECONDS = 300;
 
-/** The bytes a hexadecimal text spells, or undefined when it spells none. */
-const bytesOfHex = (hex: string): Uint8Array<ArrayBuffer> | undefined =>
-  /^(?:[0-9a-f]{2})+$/iv.test(hex)
-    ? Uint8Array.from(hex.match(/../gv) ?? [], (pair) => Number.parseInt(pair, 16))
-    : undefined;
-
 /** Whether `signature`, in hexadecimal, is the HMAC-SHA256 of `message`. */
-const isSignedBy = async (secret: string, message: BufferSource, signature: string): Promise<boolean> => {
+const isSignature = async (secret: string, message: BufferSource, signature: string): Promise<boolean> => {
   if (!secret) {
     throw new ProjectError('A webhook secret is required; check the binding that holds it.');
   }
-  const digest = bytesOfHex(signature.trim());
-  if (!digest) {
+  const digest = signature.trim();
+  if (!/^(?:[0-9a-f]{2})+$/iv.test(digest)) {
     return false;
   }
   const algorithm = { name: 'HMAC', hash: 'SHA-256' };
   const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), algorithm, false, [
     'verify',
   ]);
-  return await crypto.subtle.verify('HMAC', key, digest, message);
+  return await crypto.subtle.verify('HMAC', key, Uint8Array.fromHex(digest), message);
 };
 
 /** What a sender signed and how it says so. */
@@ -61,7 +55,7 @@ interface HmacSignature {
  * @see [docs/guides/webhooks.md](https://github.com/getarbol/nube/blob/main/docs/guides/webhooks.md#senders-with-a-signature-of-their-own)
  */
 export const verifyHmacSignature = async ({ body, secret, signature }: HmacSignature): Promise<boolean> =>
-  signature !== null && (await isSignedBy(secret, body, signature.replace(/^sha256=/v, '')));
+  signature !== null && (await isSignature(secret, body, signature.replace(/^sha256=/v, '')));
 
 /**
  * Whether a header such as `t=1767225600,v1=5257a8…` holds the HMAC-SHA256 of `<t>.<body>` under `label`,
@@ -105,6 +99,6 @@ export const verifyTimestampedSignature = async ({
   }
   const message = await new Blob([`${timestamp}.`, body]).arrayBuffer();
   const signed = parts.filter(([name]) => name === label).slice(0, MAX_SIGNATURES);
-  const checks = await Promise.all(signed.map(([, value = '']) => isSignedBy(secret, message, value)));
+  const checks = await Promise.all(signed.map(([, value = '']) => isSignature(secret, message, value)));
   return checks.includes(true);
 };

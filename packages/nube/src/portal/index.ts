@@ -135,7 +135,7 @@ export const portalSession = (portal: PortalOptions): PortalSession => {
    * What every request to an address sends: the session's headers, the visit's over them and the cookies it
    * is owed.
    */
-  const headersFor = (url: URL, own?: HeadersInit): Headers => {
+  const createHeaders = (url: URL, own?: HeadersInit): Headers => {
     const headers = new Headers(portal.headers);
     for (const [name, value] of new Headers(own)) {
       headers.set(name, value);
@@ -156,7 +156,7 @@ export const portalSession = (portal: PortalOptions): PortalSession => {
       new UpstreamError(signal.aborted ? 'timeout' : 'unreachable', { method, ...detail });
     let response: Response;
     try {
-      const headers = headersFor(url, visit.headers);
+      const headers = createHeaders(url, visit.headers);
       response = await send(url.href, { method, headers, body, redirect: 'manual', signal });
     } catch (error) {
       throw unanswered({ cause: error });
