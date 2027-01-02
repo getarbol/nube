@@ -86,7 +86,7 @@ export class ApplicationBuilder<E, C, Ops extends Record<string, OperationShape>
   ): ApplicationBuilder<E, C & D, Ops> {
     refuse(Object.keys(this.definition.operations).length, 'Derive context before declaring operations.');
     const previous = this.definition.context;
-    const derivedBuilder = new ApplicationBuilder<E, C & D, Ops>(
+    return new ApplicationBuilder<E, C & D, Ops>(
       {
         ...this.definition,
         context: async (invocation) => {
@@ -95,29 +95,24 @@ export class ApplicationBuilder<E, C, Ops extends Record<string, OperationShape>
             return context;
           }
           const derived = await resolve(context.value);
-          if (!derived.ok) {
-            return derived;
-          }
-          return ok({ ...context.value, ...derived.value });
+          return derived.ok ? ok({ ...context.value, ...derived.value }) : derived;
         },
       },
       this,
     );
-    return derivedBuilder;
   }
   /**
    * Wraps every operation declared after it, once the caller is admitted and the context prepared. The
    * middleware calls `next` at most once.
    */
   use(middleware: OperationMiddleware<C>): ApplicationBuilder<E, C, Ops> {
-    const withMiddleware = new ApplicationBuilder<E, C, Ops>(
+    return new ApplicationBuilder<E, C, Ops>(
       {
         ...this.definition,
         middleware: [...(this.definition.middleware ?? []), middleware],
       },
       this,
     );
-    return withMiddleware;
   }
   /** Adds the operations of modules built from the same application. Mount every module in one call. */
   mount<const M extends readonly ResourceModule<E>[]>(
@@ -131,11 +126,7 @@ export class ApplicationBuilder<E, C, Ops extends Record<string, OperationShape>
       this.definition.operations,
       ...modules.map(({ definition }) => definition.operations),
     ) as Ops & MountedOperations<M>;
-    const mounted = new ApplicationBuilder<E, C, Ops & MountedOperations<M>>(
-      { ...this.definition, operations },
-      this,
-    );
-    return mounted;
+    return new ApplicationBuilder<E, C, Ops & MountedOperations<M>>({ ...this.definition, operations }, this);
   }
   /**
    * Checks every rule the application must keep and returns it. A refusal is a TypeError whose message names
@@ -143,11 +134,10 @@ export class ApplicationBuilder<E, C, Ops extends Record<string, OperationShape>
    */
   build(): AppManifest<E, C, WithTaskOperations<Ops>> {
     const { operations, namespace } = this.definition;
-    const manifest: AppManifest<E, C, WithTaskOperations<Ops>> = defineApp<E, C>()({
+    return defineApp<E, C>()({
       ...this.definition,
       operations: withTaskOperations(operations, namespace),
     });
-    return manifest;
   }
 }
 /**
@@ -163,6 +153,11 @@ export const nube = <E>(
     context: (invocation) => Promise.resolve(ok(invocation)),
   });
 
+/** One operation by its name: its definition and what runs it. */
+type WithHandler<C, N extends string, I extends TSchema, O extends TSchema, X> = Record<
+  N,
+  OperationDefinition<I, O, X> & { execute: OperationHandler<C, I, O, X> }
+>;
 /**
  * Declares an operation: a camelCase name of its own, its definition and its handler, which receives the
  * context and the decoded input and answers a Result.
@@ -180,11 +175,7 @@ export const registerOperation = <
   name: N extends keyof Ops ? never : N,
   definition: OperationDefinition<I, O, X> & KnownOperationFields<X>,
   operationHandler: OperationHandler<C, I, O, X>,
-): ApplicationBuilder<
-  E,
-  C,
-  Ops & Record<N, OperationDefinition<I, O, X> & { execute: typeof operationHandler }>
-> => {
+): ApplicationBuilder<E, C, Ops & WithHandler<C, N, I, O, X>> => {
   const operations = composeOperations(base.definition.operations, {
     [name]: {
       ...definition,
@@ -195,15 +186,6 @@ export const registerOperation = <
         middleware: base.definition.middleware ?? [],
       },
     },
-  }) as AppManifest<
-    E,
-    C,
-    Ops & Record<N, OperationDefinition<I, O, X> & { execute: typeof operationHandler }>
-  >['operations'];
-  const extended = new ApplicationBuilder({ ...base.definition, operations }, base) as ApplicationBuilder<
-    E,
-    C,
-    Ops & Record<N, OperationDefinition<I, O, X> & { execute: typeof operationHandler }>
-  >;
-  return extended;
+  }) as Ops & WithHandler<C, N, I, O, X>;
+  return new ApplicationBuilder({ ...base.definition, operations }, base);
 };

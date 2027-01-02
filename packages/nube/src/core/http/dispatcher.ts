@@ -20,7 +20,7 @@ import { createDiscovery, METADATA_PATH } from '../documents/discovery';
 import type { DiscoveryOptions } from '../documents/discovery';
 import { answeredData, correctsFields, standardErrors } from '../errors/errors';
 import type { ErrorDefinition, Failure } from '../errors/errors';
-import { errorThrownWith } from '../errors/operation-error';
+import { findThrownError } from '../errors/operation-error';
 import { err } from '../errors/result';
 import type { Result } from '../errors/result';
 import { acceptsEvents, answerWithEvents } from '../execution/events';
@@ -444,7 +444,7 @@ const createProblems = <E, C, O extends Record<string, OperationShape>>(
     const declared = manifest.errors.retryAfter(error.code);
     if (declared) {
       const usual = error.code === 'RATE_LIMITED' ? (manifest.rateLimit?.retryAfter ?? declared) : declared;
-      headers.set('retry-after', String(secondsToWait(errorThrownWith(refusedWith)?.retryAfter, usual)));
+      headers.set('retry-after', String(secondsToWait(findThrownError(refusedWith)?.retryAfter, usual)));
     }
     return Response.json(body(error, requestId), { status, headers });
   };
@@ -750,7 +750,7 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
     /** Whom the token named when it was last admitted, when a rate limit counts callers: no provider is asked. */
     const knownCaller = async (): Promise<KnownCaller | undefined> => {
       const token = findLimiter(env) && presentedToken(incoming);
-      return token ? await admittedCallers.of(token) : undefined;
+      return token ? await admittedCallers.find(token) : undefined;
     };
 
     /**

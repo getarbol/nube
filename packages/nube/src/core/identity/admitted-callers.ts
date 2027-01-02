@@ -19,7 +19,7 @@ const CAPACITY = 1024;
 export const createAdmittedCallers = () => {
   const callers = new Map<string, KnownCaller>();
   return {
-    of: async (credential: string): Promise<KnownCaller | undefined> =>
+    find: async (credential: string): Promise<KnownCaller | undefined> =>
       callers.get(await sha256Hex(credential)),
     admit: async (credential: string, { actorId, actorKind, organizationId }: KnownCaller): Promise<void> => {
       keepLatest(callers, CAPACITY, await sha256Hex(credential), { actorId, actorKind, organizationId });

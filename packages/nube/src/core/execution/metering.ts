@@ -319,9 +319,10 @@ const billableUsage = (
   if (declared.when && declared.when(output, input) !== true) {
     return undefined;
   }
-  const value = declared.value?.(output, input);
-  const properties = declared.properties?.(output, input);
-  return checkedUsage(meter, declared.feature, { value, properties });
+  return checkedUsage(meter, declared.feature, {
+    value: declared.value?.(output, input),
+    properties: declared.properties?.(output, input),
+  });
 };
 
 /** The usage each answered call is, built once for the meter and capture alike. */
@@ -602,7 +603,8 @@ export const usageTracker = <E>(
       const tracked = checkedUsage(meter, feature, typeof usage === 'object' ? usage : { value: usage });
       call.usage = [...(call.usage ?? []), tracked];
     },
-    check: (feature: string, value = 1) => askVerdict(application, running, operation, { feature, value }),
+    check: (feature: string, units = 1) =>
+      askVerdict(application, running, operation, { feature, value: units }),
   });
 
 /** Whether a message body is a usage event this meter sent. */

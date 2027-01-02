@@ -172,7 +172,7 @@ export interface TokenPolicy<E = unknown> {
 const isFilled = (value: unknown): value is string => typeof value === 'string' && value.trim() !== '';
 
 /** Whether a value is an HTTPS URL; an `issuer` has neither a query nor a fragment. */
-const isHttpsUrl = (value: unknown, issuer = false): boolean =>
+export const isHttpsUrl = (value: unknown, issuer = false): boolean =>
   typeof value === 'string' && httpsIdentifier(value, issuer);
 
 /** Refuses a machine policy without an issuer of its own, an audience or a binding for each client. */
@@ -357,12 +357,12 @@ const expectedAudiences = <E>(
   http: HttpAudiences,
   request: Request,
   surface: TokenResolutionContext<E>['surface'],
-): string | string[] => {
+): string[] => {
   const origin = publicOrigin(new URL(request.url), http.pinned);
   const rest = http.basePath === null ? [] : [`${origin}${http.basePath}`];
   const restAudiences = [...new Set([...rest, ...http.others])];
   if (surface === 'mcp' || restAudiences.length === 0) {
-    return mcpAudience(policy, origin);
+    return [mcpAudience(policy, origin)];
   }
   return restAudiences;
 };
@@ -508,7 +508,7 @@ export const createTokenAuthorization = <E>(
     return issuer
       ? {
           issuer,
-          audience: [expectedAudiences(policy, http, request, surface)].flat(),
+          audience: expectedAudiences(policy, http, request, surface),
           ...(jwksUri ? { jwksUri } : {}),
         }
       : undefined;
@@ -598,9 +598,9 @@ export const createTokenAuthorization = <E>(
       return refused('missing');
     }
     /** Asks the project's own check of a credential who presents it. */
-    const askProject = (check: NonNullable<TokenPolicy<E>['apiKey']>) =>
+    const askProject = (verifier: NonNullable<TokenPolicy<E>['apiKey']>) =>
       admitAnswered(
-        () => check(token, { ...context, expected: readExpected(context) }),
+        () => verifier(token, { ...context, expected: readExpected(context) }),
         strictAdmission(requirement),
       );
     // A credential that is not a JWT is an API key or an opaque token: the application's `apiKey` knows it.

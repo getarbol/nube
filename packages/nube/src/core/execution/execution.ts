@@ -9,7 +9,7 @@ import {
 import type { AppManifest, InvocationAuthority, OperationShape } from '../application/manifest';
 import { INTEGRATION_ERRORS, MAX_FIELD_ISSUES, standardErrors } from '../errors/errors';
 import type { ErrorCatalog, Failure } from '../errors/errors';
-import { errorThrownWith } from '../errors/operation-error';
+import { findThrownError } from '../errors/operation-error';
 import { err, ok } from '../errors/result';
 import type { Result } from '../errors/result';
 import { attachmentProblem, isAttachmentSchema } from '../http/binary';
@@ -311,7 +311,7 @@ const fieldsToCorrect = ({ input }: OperationShape, failure: Failure): string[] 
   const isOfGuide =
     failure.code === INTEGRATION_ERRORS.RECORD_INCOMPLETE.code &&
     // A handler that throws the error itself writes its own paths.
-    errorThrownWith(failure)?.name !== 'OperationError';
+    findThrownError(failure)?.name !== 'OperationError';
   const pointers = asked.flatMap(({ path, code }) =>
     isOfGuide && code === 'MISSING'
       ? [String(path).replaceAll(/\/\d+(?=\/|$)/gv, '/*')]
@@ -334,7 +334,7 @@ const answerFailure = <E, C>(
     httpStatus: manifest.errors.status(failure.code),
     ...(fields.length > 0 ? { fields } : {}),
   };
-  logFailed(call, errorThrownWith(failure));
+  logFailed(call, findThrownError(failure));
   return err(failure);
 };
 

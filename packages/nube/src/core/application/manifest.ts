@@ -111,12 +111,8 @@ export const isPublishedOperation = (declaration: {
 }): boolean => declaration.openapi === true && declaration.http !== undefined;
 
 /** The permissions a caller needs for an operation. */
-export const operationScopes = (declaration: Pick<OperationShape, 'scope'>): readonly string[] => {
-  if (declaration.scope === false) {
-    return [];
-  }
-  return typeof declaration.scope === 'string' ? [declaration.scope] : declaration.scope;
-};
+export const operationScopes = ({ scope }: Pick<OperationShape, 'scope'>): readonly string[] =>
+  scope === false ? [] : [scope].flat();
 
 /**
  * The scopes an operation asks of some calls alone: those its handler checks and those of what a caller may
@@ -317,7 +313,7 @@ export type Intersection<U> = (U extends unknown ? (value: U) => void : never) e
   ? I
   : never;
 /** Where an operation is served, for a refusal that names it: its HTTP route, else its MCP tool. */
-const servedAs = (declared: OperationShape | undefined): string | undefined => {
+const describeAddress = (declared: OperationShape | undefined): string | undefined => {
   if (declared?.http) {
     return `${declared.http.method} ${declared.http.path}`;
   }
@@ -336,8 +332,8 @@ export const composeOperations = <const G extends readonly Record<string, Operat
   for (const group of others) {
     for (const [name, op] of Object.entries(group)) {
       if (Object.hasOwn(composed, name)) {
-        const served = servedAs(composed[name]);
-        const second = servedAs(op);
+        const served = describeAddress(composed[name]);
+        const second = describeAddress(op);
         throw new TypeError(
           served && second
             ? `Duplicate operation: ${name} names both ${served} and ${second}; give one of them its own operationId.`
