@@ -2,24 +2,13 @@
  * How Colombia names people and organizations, by the Ministry of Health's guide for the summary of care
  * (RDA).
  */
-import type { Static } from 'typebox';
-
-import { ColombianDocumentType, createDocumentSchema } from '../core/schemas/documents';
+import type { ColombianDocument, ColombianDocumentType } from '../core/schemas/documents';
 import { IDENTIFIER_TYPES } from './code-systems';
 import type { Country } from './people';
 
 const RDA = 'https://fhir.minsalud.gov.co/rda';
 /** The types of an identity document of Colombia in a coding's `system`. */
 const DOCUMENTS = `${RDA}/CodeSystem/ColombianPersonIdentifier`;
-
-/** A person's identity document in Colombia, as an operation takes it, named `ColombianDocument`. */
-export const ColombianDocument = createDocumentSchema(ColombianDocumentType, {
-  $id: 'ColombianDocument',
-  additionalProperties: false,
-  description: "A person's identity document in Colombia.",
-});
-/** A person's identity document in Colombia, as an operation takes it. */
-export type ColombianDocument = Static<typeof ColombianDocument>;
 
 /** Each type of document, as the Ministry's guide names it. */
 const DOCUMENT_NAMES: Record<ColombianDocumentType, string> = {

@@ -22,7 +22,16 @@ export { Attachment } from '../core/http/attachment';
 export { defineId } from '../core/schemas/ids';
 export type { IdKind, TypeId } from '../core/schemas/ids';
 export { List, ListQuery, ListLimit, listPage, listRange, sliceList } from '../core/schemas/pagination';
-export { DocumentNumber, DocumentType, PayerDocument } from '../core/schemas/documents';
+export {
+  ColombianDocument,
+  ColombianDocumentType,
+  DocumentNumber,
+  DocumentType,
+  IdentityDocument,
+  PayerDocument,
+  UsDocument,
+  UsDocumentType,
+} from '../core/schemas/documents';
 export {
   AffiliateType,
   AffiliationStatus,

@@ -107,7 +107,7 @@ export const refersOutside = (node: JsonSchema, listing: JsonSchema): boolean =>
   typeof node.$ref === 'string' && localDefinition(node, listing) === node;
 
 /** A schema below another, and the path a fault names it by. */
-type SchemaAt = readonly [schema: unknown, path: string];
+export type SchemaAt = readonly [schema: unknown, path: string];
 
 /** The schemas directly below a node, in the order it declares them. */
 const schemasBelow = (node: JsonSchema, path: string): SchemaAt[] => {
@@ -139,7 +139,7 @@ const schemasBelow = (node: JsonSchema, path: string): SchemaAt[] => {
  * A schema, the path a fault names it by, such as `input.filters[]` or `input.kind (choice 2)`, and what
  * holds it.
  */
-interface SchemaPlace {
+export interface SchemaPlace {
   readonly node: unknown;
   readonly path: string;
   readonly parent?: JsonSchema;
@@ -240,6 +240,28 @@ const standardTuple = (node: JsonSchema): JsonSchema => {
     ...(additionalItems === undefined ? {} : { items: additionalItems }),
   };
 };
+
+/** The keywords whose list says the same in any order. */
+const UNORDERED: ReadonlySet<string> = new Set(['required', 'enum', 'anyOf', 'oneOf', 'allOf']);
+/** What a schema admits, in one way of writing it: without its name, its words or the notes of the project. */
+const withoutNames = (schema: unknown): unknown => {
+  if (!isRecord(schema)) {
+    return schema;
+  }
+  const admitted = Object.entries({
+    ...schema,
+    ...schemasIn(schema, (below) => withoutNames(below)),
+  }).filter(([key]) => key !== '$id' && key !== 'secret' && !ANNOTATIONS.has(key) && !key.startsWith('x-'));
+  const standard = standardValues(standardTuple(standardMap(Object.fromEntries(admitted))));
+  return Object.fromEntries(
+    Object.entries(standard).map(([key, held]) => [
+      key,
+      UNORDERED.has(key) && Array.isArray(held) ? held.map(canonical).toSorted() : held,
+    ]),
+  );
+};
+/** What a schema admits, as text: two that differ in names, words or order alone have the same one. */
+export const readShape = (schema: unknown): string => canonical(withoutNames(schema));
 
 /** What was already published of each object: as a schema, and as the schemas of several names. */
 type Published = Readonly<Record<'schema' | 'names', Map<object, unknown>>> & {

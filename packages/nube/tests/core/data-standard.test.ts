@@ -6,14 +6,22 @@ import { describe, expect, it } from 'bun:test';
 
 import type { TProperties, TSchema } from 'typebox';
 
+import * as root from '../../src';
 import { Affiliation, defineHandler, nube, PatientSummary, payerMapping, t } from '../../src';
 import { bindRoute } from '../../src/bind';
 import { defineErrors } from '../../src/core/errors/errors';
+import { sharedSchemas } from '../../src/core/schemas/data-standard';
+import * as fhir from '../../src/fhir';
+import * as schemas from '../../src/schemas';
 
 const ORIGIN = 'https://clinic.example.test';
 
 /** Builds a service with a route for each of these outputs, by the name of its operation. */
-const build = (outputs: Readonly<Record<string, TSchema>>, openapi = false) => {
+const build = (
+  outputs: Readonly<Record<string, TSchema>>,
+  openapi = false,
+  errors: Readonly<Record<string, object>> = {},
+) => {
   const service = nube({
     name: 'clinic',
     namespace: 'clinic',
@@ -21,7 +29,7 @@ const build = (outputs: Readonly<Record<string, TSchema>>, openapi = false) => {
     version: '1',
     origin: ORIGIN,
     tokens: { audience: `${ORIGIN}/mcp` },
-    errors: defineErrors({}),
+    errors: defineErrors(errors as never),
   });
   const routes = Object.entries(outputs).map(([name, output]) => {
     const contract = { description: 'Answer what the clinic has.', permissions: false, openapi, output };
@@ -63,6 +71,14 @@ const typedAddress = {
   use: t.Optional(t.Enum(['work', 'home'], { description: 'De la casa o del trabajo.' })),
 };
 
+/** The refusal of what a service writes again, with a line for each thing. */
+const refusal = (...lines: string[]) =>
+  [
+    'Every service says these alike, with the schemas of Nube, and this one writes its own:',
+    ...lines.map((line) => `- ${line}`),
+    'The guide of schemas covers this under "One schema in every service".',
+  ].join('\n');
+
 describe.each([
   ['private', false],
   ['published in OpenAPI', true],
@@ -75,21 +91,27 @@ describe.each([
     expect(() => build({ getDocument: document }, openapi)).toThrow(/PayerDocument/v);
   });
 
-  it.failing('gives no other shape to a name that every service shares', () => {
+  it('gives no other shape to a name that every service shares', () => {
     const visit = own({ patient: OwnPatientSummary, reason: text('Why they came.') });
     expect(() => build({ getVisit: visit, getReason: own({ reason: text('Why.') }) }, openapi)).toThrow(
-      /PatientSummary/v,
+      refusal(
+        `getVisit.output.patient: "PatientSummary" is a schema of Nube, the same in every service, and this is another. Write PatientSummary, of @arbol-ai/nube, and what only this service says in its details: payerMapping(PatientSummary, { details: { … } }). What is not one takes a name of its own, such as { $id: 'ClinicPatientSummary' }.`,
+      ),
     );
   });
 
-  it.failing('gives no other shape to it beside a route that answers the shared one', () => {
-    expect(() =>
-      build({ getPatient: OwnPatientSummary, getAffiliation: affiliation.schema }, openapi),
-    ).toThrow(/PatientSummary/v);
+  it('gives no other shape to it beside a route that answers the shared one', () => {
+    const outputs = { getPatient: OwnPatientSummary, getAffiliation: affiliation.schema };
+    expect(() => build(outputs, openapi)).toThrow(/^- getPatient\.output: "PatientSummary" is/mv);
+    expect(() => build({ ...outputs, getOther: PatientSummary }, openapi)).toThrow(
+      /^- getPatient\.output: "PatientSummary" is/mv,
+    );
   });
 
-  it.failing('gives no other shape to it when no other route has it', () => {
-    expect(() => build({ getPatient: OwnPatientSummary }, openapi)).toThrow(/PatientSummary/v);
+  it('gives no other shape to it when no other route has it', () => {
+    expect(() => build({ getPatient: OwnPatientSummary }, openapi)).toThrow(
+      /^- getPatient\.output: "PatientSummary" is/mv,
+    );
   });
 
   it.failing('has no copy of a shared schema under another name', () => {
@@ -97,5 +119,66 @@ describe.each([
       /PatientSummary/v,
     );
     expect(() => build({ getAddress: own(typedAddress, 'HomeAddress') }, openapi)).toThrow(/PostalAddress/v);
+  });
+});
+
+describe('the schemas that every service shares', () => {
+  const namesIn = (...entries: object[]) =>
+    new Set(
+      entries
+        .flatMap((entry) => Object.values(entry) as { $id?: unknown }[])
+        .flatMap(({ $id }) => (typeof $id === 'string' ? [$id] : [])),
+    );
+
+  it('are those that Nube exports with a name, and none of FHIR', () => {
+    const names = new Set(sharedSchemas().keys());
+    expect(names).toStrictEqual(namesIn(root, schemas));
+    expect([...names.intersection(namesIn(fhir))].toSorted()).toStrictEqual([
+      'ColombianDocument',
+      'ColombianDocumentType',
+      'IdentityDocument',
+      'UsDocument',
+      'UsDocumentType',
+    ]);
+  });
+
+  it('say each place of each one at once, in what a call takes, answers and fails with', () => {
+    const errors = { SLOT_TAKEN: { status: 409, dataSchema: t.Object({ patient: OwnPatientSummary }) } };
+    const OwnMessage = own({ body: text('What it says.') }, 'Message');
+    const visits = own({ patients: t.Array(OwnPatientSummary), messages: t.Array(OwnMessage) });
+    const outputs = {
+      listVisits: visits,
+      getPatient: OwnPatientSummary,
+      getCompanion: own({ who: OwnPatientSummary }),
+    };
+    expect(() => build(outputs, false, errors)).toThrow(
+      refusal(
+        `listVisits.output.patients[], getPatient.output, getCompanion.output.who and 1 more: "PatientSummary" is a schema of Nube, the same in every service, and this is another. Write PatientSummary, of @arbol-ai/nube, and what only this service says in its details: payerMapping(PatientSummary, { details: { … } }). What is not one takes a name of its own, such as { $id: 'ClinicPatientSummary' }.`,
+        `listVisits.output.messages[]: "Message" is a schema of Nube, the same in every service, and this is another. Write Message, of @arbol-ai/nube. What is not one takes a name of its own, such as { $id: 'ClinicMessage' }.`,
+      ),
+    );
+  });
+
+  it('keep their name with other words, in another order or with a field marked as a secret', () => {
+    const { documentNumber, ...others } = PatientSummary.properties;
+    const Patient = own(
+      { ...others, documentNumber: t.With(documentNumber, { secret: true, description: 'The cédula.' }) },
+      'PatientSummary',
+    );
+    expect(() => build({ getPatient: Patient })).not.toThrow();
+    expect(() =>
+      build({ getPatient: own({ patient: t.With(PatientSummary, { description: 'Who came.' }) }) }),
+    ).not.toThrow();
+  });
+
+  it('leave the names of FHIR to whoever needs them', () => {
+    const Appointment = own(
+      { id: text('Its id.'), startsAt: text('When.'), site: text('Where.'), reason: text('Why.') },
+      'Appointment',
+    );
+    expect(() => build({ getAppointment: Appointment }, true)).not.toThrow();
+    const { resourceType, id, name, gender } = fhir.Patient.properties;
+    const Patient = own({ resourceType, id, name, gender }, 'Patient');
+    expect(() => build({ getPatient: Patient }, true)).not.toThrow();
   });
 });

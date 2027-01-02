@@ -96,7 +96,16 @@ export type {
   TListQuery,
 } from './core/schemas/pagination';
 export type { Page } from './core/schemas/page';
-export { DocumentNumber, DocumentType, PayerDocument } from './core/schemas/documents';
+export {
+  ColombianDocument,
+  ColombianDocumentType,
+  DocumentNumber,
+  DocumentType,
+  IdentityDocument,
+  PayerDocument,
+  UsDocument,
+  UsDocumentType,
+} from './core/schemas/documents';
 export {
   AffiliateType,
   AffiliationStatus,
