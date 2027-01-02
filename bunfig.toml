@@ -24,7 +24,7 @@ options = { printWidth = 180 }
 [lint]
 # Bun's own rules: with vite-plus in package.json it takes oxlint's defaults otherwise.
 flavor = "eslint"
-plugins = ["./packages/nube/config/lint-plugin.js"]
+plugins = ["./packages/nube/config/lint-plugin.js", "./scripts/lint-names.js"]
 ignorePatterns = [".agents/", ".claude/", ".codex/", "*.gen.ts"]
 
 [lint.categories]
@@ -72,6 +72,7 @@ no-restricted-imports = [
 # Code a reader follows once.
 "nube/cognitive-complexity" = "error"
 "nube/no-generic-name" = "error"
+"repository/whole-names" = "error"
 max-depth = ["error", 3]
 max-nested-callbacks = ["error", 3]
 max-params = ["error", 4]
