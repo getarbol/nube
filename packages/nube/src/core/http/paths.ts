@@ -10,6 +10,10 @@ import { refuse } from '../internal/checks';
 const STATIC_SEGMENT = /^[a-zA-Z0-9_\-]+$/v;
 /** A parameter segment of a route template, `{name}`, occupying the whole segment. */
 const PARAMETER_SEGMENT = /^\{([a-zA-Z][a-zA-Z0-9_]*)\}$/v;
+/** Whether a segment of a template is a parameter, `{noteId}`, which takes any value. */
+export const isParameter = (segment = ''): boolean => segment.startsWith('{');
+/** Whether a segment is a version of the API: `v1`. */
+export const isVersion = (segment = ''): boolean => /^v[1-9][0-9]*$/v.test(segment);
 /** Parameter names that would reach an object's prototype. */
 const UNSAFE_PARAMETERS = new Set(['constructor', 'prototype', '__proto__']);
 /** Headers that carry authority or framing: never an operation's input metadata. */
@@ -26,7 +30,7 @@ export const isInputHeaderName = (header: string): boolean =>
 export const operationPathParameters = (path: string): string[] => {
   const segments = path.split('/');
   refuse(
-    segments[0] !== '' || !/^v[1-9][0-9]*$/v.test(segments[1] ?? '') || segments.length < 3,
+    segments[0] !== '' || !isVersion(segments[1]) || segments.length < 3,
     `Operations require a versioned path, such as /v1/tasks: ${path}`,
   );
   return templateParameters(path);
@@ -34,9 +38,8 @@ export const operationPathParameters = (path: string): string[] => {
 
 /** The parameter names of a template whose first segment is a fixed one, as every route's is. */
 export const templateParameters = (path: string): string[] => {
-  const segments = path.split('/');
   const parameters: string[] = [];
-  for (const segment of segments.slice(2)) {
+  for (const segment of path.split('/').slice(2)) {
     const parameter = PARAMETER_SEGMENT.exec(segment)?.[1];
     if (parameter) {
       refuse(
@@ -57,52 +60,35 @@ export const templateParameters = (path: string): string[] => {
  * The path without its one trailing slash, or null when it has none, is the root or ends in more than one
  * slash: `/settings/` is `/settings`, while `/` and `/settings//` have no such form.
  */
-export const withoutTrailingSlash = (path: string): string | null => {
-  if (path === '/' || !path.endsWith('/') || path.endsWith('//')) {
-    return null;
-  }
-  return path.slice(0, -1);
-};
+export const withoutTrailingSlash = (path: string): string | null =>
+  /[^\/]\/$/v.test(path) ? path.slice(0, -1) : null;
 
 /**
  * One path segment, percent-decoded, or null when it does not decode or decodes to a value
  * `isPathParameterValue` refuses, so decoding cannot change which route a path reaches.
  */
-export const decodePathParameter = (segment: string): string | null => {
+const decodePathParameter = (segment: string): string | null => {
   try {
     const decoded = decodeURIComponent(segment);
-    if (!isPathParameterValue(decoded)) {
-      return null;
-    }
-    return decoded;
+    return isPathParameterValue(decoded) ? decoded : null;
   } catch {
     return null;
   }
 };
 
+/** What no segment holds: a slash, a backslash or an ASCII control character. */
+const UNSAFE_CHARACTER = /[\/\\[\p{Cc}--[\u0080-\u009F]]]/v;
+
 /**
  * Whether a value can be a path parameter: a nonempty string other than `.` and `..`, without a slash, a
  * backslash, a control character or a lone surrogate, so it stays one segment when encoded.
  */
-export const isPathParameterValue = (value: unknown): value is string => {
-  if (
-    typeof value !== 'string' ||
-    value.length === 0 ||
-    value === '.' ||
-    value === '..' ||
-    /[\\\/]/v.test(value)
-  ) {
-    return false;
-  }
-  for (const character of value) {
-    // A lone surrogate has no UTF-8 form, so no URL can carry it.
-    const code = character.codePointAt(0) ?? 0;
-    if (code < 32 || code === 127 || (code >= 0xd8_00 && code <= 0xdf_ff)) {
-      return false;
-    }
-  }
-  return true;
-};
+export const isPathParameterValue = (value: unknown): value is string =>
+  typeof value === 'string' &&
+  !['', '.', '..'].includes(value) &&
+  !UNSAFE_CHARACTER.test(value) &&
+  // A lone surrogate has no UTF-8 form, so no URL can carry it.
+  value.isWellFormed();
 
 /** What the router reads of a definition: its method and path template. */
 export interface HttpRouteDefinition {
@@ -133,19 +119,17 @@ interface Route<D> {
 const routeName = ({ definition: { file, http }, path }: Route<HttpRouteDefinition>): string =>
   file ? `${file} (${http?.method} ${path})` : `${http?.method} ${path}`;
 /** A template with parameters, as the overlap refusal compares it with the others of its method. */
-interface Template<D> {
+interface Template {
   /** The route it serves. */
-  route: Route<D>;
+  route: Route<HttpRouteDefinition>;
   /** Its segments after the leading slash. */
   segments: readonly string[];
 }
-/** Whether a segment of a template is a parameter, `{noteId}`, which takes any value. */
-const isParameter = (segment = ''): boolean => segment.startsWith('{');
 /**
  * Whether two templates match a common path. Almost every pair differs in the name of its resource, which
  * settles it.
  */
-const overlap = <D>({ segments }: Template<D>, other: Template<D>): boolean =>
+const overlap = ({ segments }: Template, other: Template): boolean =>
   segments.length === other.segments.length &&
   segments.every((segment, index) => {
     const beside = other.segments[index];
@@ -155,7 +139,7 @@ const overlap = <D>({ segments }: Template<D>, other: Template<D>): boolean =>
  * Refuses two templates of one method that could match the same path. A Worker compares every pair as it
  * starts.
  */
-const refuseOverlaps = <D extends HttpRouteDefinition>(templates: readonly Template<D>[]): void => {
+const refuseOverlaps = (templates: readonly Template[]): void => {
   for (const [index, template] of templates.entries()) {
     const other = templates.slice(0, index).find((earlier) => overlap(earlier, template));
     if (other) {
@@ -187,67 +171,47 @@ export const createHttpRouteResolver = <D extends HttpRouteDefinition>(
   listParameters = operationPathParameters,
 ) => {
   const router = createRouter<Route<D>>();
-  const fixed = new Set<string>();
   const shapes = new Map<string, Route<D>>();
-  const templates = new Map<string, Template<D>[]>();
+  const templates = new Map<string, Template[]>();
   for (const definition of definitions) {
     if (!definition.http) {
       continue;
     }
     const { method, path } = definition.http;
     refuse(!HTTP_METHODS.has(method), `Operation routes require a supported HTTP method: ${method} ${path}`);
-    const names = listParameters(path);
-    const segments = path.slice(1).split('/');
+    const isTemplate = listParameters(path).length > 0;
     const route: Route<D> = { definition, path };
-    if (names.length === 0) {
-      const key = `${method} ${path}`;
-      refuse(fixed.has(key), `Duplicate operation route: ${key}`);
-      fixed.add(key);
-      addRoute(router, method, path, route);
-      continue;
-    }
     // The same template under other parameter names: one tree node, two routes.
     const shape = `${method} ${path.replaceAll(/\{\w+\}/gv, '{}')}`;
     const same = shapes.get(shape);
     if (same) {
-      throw new TypeError(`Ambiguous operation path templates: ${routeName(same)} and ${routeName(route)}`);
+      throw new TypeError(
+        isTemplate
+          ? `Ambiguous operation path templates: ${routeName(same)} and ${routeName(route)}`
+          : `Duplicate operation route: ${shape}`,
+      );
     }
     shapes.set(shape, route);
-    templates.set(method, [...(templates.get(method) ?? []), { route, segments }]);
+    if (isTemplate) {
+      templates.getOrInsert(method, []).push({ route, segments: path.slice(1).split('/') });
+    }
     addRoute(router, method, path.replaceAll(/\{(\w+)\}/gv, ':$1'), route);
   }
   for (const declared of templates.values()) {
     refuseOverlaps(declared);
   }
-  /** The route for a method and the path's segments. */
-  const matchRoute = (method: string, segments: readonly string[], params = false) => {
-    if (segments.some((segment) => !segment)) {
-      return undefined;
-    }
-    return findRoute(router, method, `/${segments.join('/')}`, { params });
-  };
+  /** The route for a method and the path's segments; none when one of them is empty or did not decode. */
+  const matchRoute = (method: string, segments: readonly (string | null)[], params = false) =>
+    segments.every(Boolean) ? findRoute(router, method, `/${segments.join('/')}`, { params }) : undefined;
   /**
    * The route a request reaches, with its parameters. Each segment is decoded first, so `/v1/notes/%61rchive`
    * reaches `/v1/notes/archive`, never `{noteId}`. Null when none matches.
    */
   const match = (method: string, path: string): HttpRouteMatch<D> | null => {
-    if (!path.startsWith('/')) {
-      return null;
-    }
-    const segments: string[] = [];
-    for (const segment of path.slice(1).split('/')) {
-      const decoded = decodePathParameter(segment);
-      if (decoded === null) {
-        return null;
-      }
-      segments.push(decoded);
-    }
-    const found = matchRoute(method, segments, true);
-    if (!found) {
-      return null;
-    }
+    const found =
+      path.startsWith('/') && matchRoute(method, path.slice(1).split('/').map(decodePathParameter), true);
     // The router reads each parameter from the decoded path, one whole segment each.
-    return { ...found.data, parameters: { ...found.params } };
+    return found ? { ...found.data, parameters: { ...found.params } } : null;
   };
   return {
     match,

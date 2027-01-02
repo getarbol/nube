@@ -25,11 +25,12 @@ import {
 import type { ErrorCatalog, ErrorDefinition } from '../errors/errors';
 import { STANDARD_ERRORS } from '../errors/standard';
 import { TASK_GROUP, TASK_GROUP_DESCRIPTION } from '../execution/tasks';
+import { routeGroup } from '../http/names';
 import { operationPathParameters } from '../http/paths';
 import { problemType } from '../http/problems';
 import type { ProblemOwner } from '../http/problems';
 import { queryKind, readsSingleFields } from '../http/query';
-import { pathParameterSchemas, routeGroup } from '../http/routes';
+import { pathParameterSchemas } from '../http/routes';
 import type { TokenPolicy } from '../identity/admission';
 import { refuse } from '../internal/checks';
 import { bundleSchemas, schemaIds } from '../schemas/bundle';

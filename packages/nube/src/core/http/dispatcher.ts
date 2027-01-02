@@ -75,7 +75,7 @@ import { problem } from './problems';
 import { queryKeys } from './query';
 import { readBodyText } from './read-body';
 import type { HttpBodyFailureReason } from './read-body';
-import { composition, httpTransports, nativePaths, ownsPrefix, VERSIONED_PATH } from './routes';
+import { createPlainRouter, httpTransports, nativePaths, ownsPrefix, VERSIONED_PATH } from './routes';
 import type { NativePaths } from './routes';
 
 /** What a transport receives for one admitted request. */
@@ -498,7 +498,7 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
     // An MCP server mounted at the root answers `/` itself.
     paths.reserved.delete('/');
   }
-  const composed = composition(paths, routes, transports, options);
+  const findPlainRoute = createPlainRouter(paths, routes, transports, options);
   const { failure, body: createProblem } = createProblems(manifest, paths);
   const transportScopes = [...transports.byPath.values()].flatMap((transport) => {
     const scope = transport.scope(manifest.namespace);
@@ -651,7 +651,7 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
 
     /** A plain route by its path, or a redirect to one for a GET written with a trailing slash. */
     const plainRoute = async (): Promise<Response | null> => {
-      const found = composed.plainRoute(url.pathname);
+      const found = findPlainRoute(url.pathname);
       if (found) {
         plain = true;
         observed.learn({ name: `${incoming.method} ${found.path}`, surface: 'route' });
@@ -659,7 +659,7 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
       }
       const slashless = withoutTrailingSlash(url.pathname);
       const reads = incoming.method === 'GET' || incoming.method === 'HEAD';
-      const moved = slashless && reads ? composed.plainRoute(slashless) : null;
+      const moved = slashless && reads ? findPlainRoute(slashless) : null;
       if (!moved) {
         return null;
       }
