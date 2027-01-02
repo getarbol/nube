@@ -2,7 +2,7 @@
  * Deterministic module discovery: only ordinary source files inside the convention directories are read, and
  * the project's commands write through no folder linked from elsewhere.
  */
-import { lstatSync, readdirSync } from 'node:fs';
+import { existsSync, lstatSync, readdirSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 
 import { refuse } from '../../core/internal/checks';
@@ -28,7 +28,7 @@ export interface ProjectFile {
 /** A full recipient, `local@domain.tld`: what an email module is named after. */
 const RECIPIENT = /^[^@\/]+@[^@\/]+\.[^@.\/]+$/v;
 /** The convention directories whose module names have no dots, so `.dev` and `.prod` alone name a mode. */
-const UNDOTTED = new Set(['middleware', 'crons', 'queues']);
+const UNDOTTED = new Set(['crons', 'queues']);
 
 /**
  * Whether a `.dev`, `.prod`, `.test` or `.spec` ending is the last label of an email module's recipient,
@@ -36,17 +36,6 @@ const UNDOTTED = new Set(['middleware', 'crons', 'queues']);
  */
 const endsRecipient = (directory: string, name: string, rest: string): boolean =>
   directory === 'email' && RECIPIENT.test(name) && !RECIPIENT.test(rest);
-
-/** Sort by code units so generated imports are identical on every locale and platform. */
-export const compareNames = (a: string, b: string): number => {
-  if (a < b) {
-    return -1;
-  }
-  if (a > b) {
-    return 1;
-  }
-  return 0;
-};
 
 /** The weekdays in the order Cloudflare numbers them, from 1. */
 const WEEKDAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
@@ -80,9 +69,10 @@ export const checkProjectFolder = (root: string, folder: string): void => {
   let current = root;
   for (const segment of relative(root, folder).split(sep).filter(Boolean)) {
     current = join(current, segment);
-    if (lstatSync(current, { throwIfNoEntry: false })?.isSymbolicLink()) {
-      throw new TypeError(`Project directory cannot be a symlink: ${relative(root, current)}`);
-    }
+    refuse(
+      lstatSync(current, { throwIfNoEntry: false })?.isSymbolicLink(),
+      `Project directory cannot be a symlink: ${relative(root, current)}`,
+    );
   }
 };
 
@@ -95,22 +85,18 @@ const isPrivate = (directory: string, name: string): boolean => {
 };
 
 /** Every source file of a folder and below it, refused when one is a symlink. */
-const sourceFiles = (root: string, directory: string, folder: string): string[] => {
-  const entries = readdirSync(folder, { withFileTypes: true }).filter(
-    ({ name }) => !isPrivate(directory, name),
-  );
-  const files = entries.flatMap((entry) => {
+const sourceFiles = (root: string, directory: string, folder: string): string[] =>
+  readdirSync(folder, { withFileTypes: true }).flatMap((entry) => {
     const file = join(folder, entry.name);
-    if (entry.isSymbolicLink()) {
-      throw new TypeError(`Project modules cannot be symlinks: ${relative(root, file)}`);
+    if (isPrivate(directory, entry.name)) {
+      return [];
     }
+    refuse(entry.isSymbolicLink(), `Project modules cannot be symlinks: ${relative(root, file)}`);
     if (entry.isDirectory()) {
       return sourceFiles(root, directory, file);
     }
     return entry.isFile() && /\.(?:[cm]?ts|tsx|[cm]?js|jsx)$/v.test(entry.name) ? [file] : [];
   });
-  return files;
-};
 
 /**
  * Refuses a module name no message, queue or mode would ever reach. `shown` is the file, as the project reads
@@ -119,15 +105,15 @@ const sourceFiles = (root: string, directory: string, folder: string): string[] 
 const checkModuleName = (directory: string, name: string, shown: string): void => {
   const own = name.slice(name.lastIndexOf('/') + 1);
   // A message reaches the module named after its recipient, or `_default`: any other name never would.
-  if (directory === 'email' && own !== '_default' && !RECIPIENT.test(own)) {
-    throw new TypeError(
-      `Name an email module after the recipient it handles, such as help@example.com, or _default: ${shown}`,
-    );
-  }
+  refuse(
+    directory === 'email' && own !== '_default' && !RECIPIENT.test(own),
+    `Name an email module after the recipient it handles, such as help@example.com, or _default: ${shown}`,
+  );
   // A dot left is a misspelled mode, such as `.development` or `.local`, which would join every mode.
-  if (UNDOTTED.has(directory) && own.includes('.')) {
-    throw new TypeError(`Name a module without dots but its mode suffix, .dev or .prod: ${shown}`);
-  }
+  refuse(
+    UNDOTTED.has(directory) && own.includes('.'),
+    `Name a module without dots but its mode suffix, .dev or .prod: ${shown}`,
+  );
 };
 
 /** A name without its last label when that is one of `labels` and not the end of an email recipient. */
@@ -150,31 +136,25 @@ const toModule = (root: string, directory: string, file: string, mode: string): 
     return undefined;
   }
   checkModuleName(directory, name, relative(root, file));
-  const servedIn = suffix === 'dev' ? 'development' : 'production';
-  return suffix && mode !== servedIn ? undefined : { file, name };
+  const ownMode = suffix === 'dev' ? 'development' : 'production';
+  return suffix && mode !== ownMode ? undefined : { file, name };
 };
 
 /** A folder discovery reads, or undefined when the project has none; one linked from elsewhere is refused. */
 export const conventionFolder = (root: string, directory: string): string | undefined => {
   const folder = resolve(root, directory);
-  const found = lstatSync(folder, { throwIfNoEntry: false });
-  if (found?.isSymbolicLink()) {
-    throw new TypeError(`Project directory cannot be a symlink: ${directory}`);
-  }
-  return found ? folder : undefined;
+  checkProjectFolder(root, folder);
+  return existsSync(folder) ? folder : undefined;
 };
 
-/** Discover without following symlinks or importing user code into the build host. */
+/**
+ * Discover without following symlinks or importing user code into the build host. The files are sorted by
+ * code units, so generated imports are identical on every locale and platform.
+ */
 export const projectFiles = (root: string, directory: string, mode: string): ProjectFile[] => {
   const folder = conventionFolder(root, directory);
-  if (!folder) {
-    return [];
-  }
-  const files = sourceFiles(root, directory, folder)
-    .map((file) => toModule(root, directory, file, mode))
-    .filter((module) => module !== undefined)
-    .toSorted((left, right) => compareNames(left.file, right.file));
-  return files;
+  const files = folder ? sourceFiles(root, directory, folder).toSorted() : [];
+  return files.map((file) => toModule(root, directory, file, mode)).filter((module) => module !== undefined);
 };
 
 /** A file name's segments as a path has them: without `(groups)`, and without the `index` of its folder. */
@@ -189,35 +169,32 @@ export const isVersioned = (name: string): boolean => /^v[1-9][0-9]*$/v.test(pat
 /** A file name's segments as a path template has them: `$taskId` and `[taskId]` are `{taskId}`. */
 const templateSegments = (name: string): string[] =>
   pathSegments(name).map((segment) => {
-    const [, bracketed, dollar] =
-      /^(?:\[([a-zA-Z][a-zA-Z0-9_]*)\]|\$([a-zA-Z][a-zA-Z0-9_]*))$/v.exec(segment) ?? [];
-    const parameter = bracketed ?? dollar;
-    if (parameter) {
-      return `{${parameter}}`;
-    }
-    if (!/^[a-zA-Z0-9_\-]+$/v.test(segment)) {
-      throw new TypeError(`Unsupported route segment: ${segment}. A parameter is $name or [name].`);
-    }
-    return segment;
+    const { parameter } =
+      /^(?:\[(?<parameter>[a-zA-Z]\w*)\]|\$(?<parameter>[a-zA-Z]\w*))$/v.exec(segment)?.groups ?? {};
+    refuse(
+      !parameter && !/^[\w\-]+$/v.test(segment),
+      `Unsupported route segment: ${segment}. A parameter is $name or [name].`,
+    );
+    return parameter ? `{${parameter}}` : segment;
   });
 
 /** The path of an API route from its file's name: `v1/tasks/$taskId` is `/v1/tasks/{taskId}`. */
 export const routePath = (name: string): string => {
-  const parts = templateSegments(name);
-  if (parts.length < 2 || !isVersioned(name)) {
-    throw new TypeError(`An API route lives below routes/v1/ (or another version): ${name}`);
-  }
-  return `/${parts.join('/')}`;
+  const segments = templateSegments(name);
+  refuse(
+    segments.length < 2 || !isVersioned(name),
+    `An API route lives below routes/v1/ (or another version): ${name}`,
+  );
+  return `/${segments.join('/')}`;
 };
 
 /** The path of a plain route from its file's name: `webhooks/$provider` is `/webhooks/{provider}`. */
 export const plainPath = (name: string): string => {
   const segments = templateSegments(name);
-  if (segments[0]?.startsWith('{')) {
-    throw new TypeError(
-      `routes/${name}: a route outside a version starts with a fixed segment, such as routes/webhooks/$provider.post.ts. An API route lives below routes/v1/.`,
-    );
-  }
+  refuse(
+    segments[0]?.startsWith('{'),
+    `routes/${name}: a route outside a version starts with a fixed segment, such as routes/webhooks/$provider.post.ts. An API route lives below routes/v1/.`,
+  );
   return `/${segments.join('/')}`;
 };
 
@@ -226,10 +203,7 @@ export const routeShape = (path: string): string => path.replaceAll(/\{[^\}]+\}/
 
 /** The name a module's class is exported under: `session-store.ts` exports `SessionStore`. */
 export const exportedClass = (name: string): string =>
-  name
-    .split('-')
-    .map((part) => part[0]?.toUpperCase() + part.slice(1))
-    .join('');
+  name.replaceAll(/(?:^|-)(\w)/gv, (_, initial: string) => initial.toUpperCase());
 
 /**
  * The binding `env` holds for a class the Worker exports: `durable-objects/day-schedule.ts` is `DAY_SCHEDULE`

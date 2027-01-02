@@ -22,7 +22,7 @@ import { holdsData } from '../core/schemas/bundle';
 import { wireInput } from '../core/schemas/input';
 import { workersStandIn } from './create';
 import type { PreparedProject } from './prepare';
-import { relativeModule } from './prepare/discover';
+import { quotedSource } from './prepare/discover';
 import { namesModule } from './prepare/modules';
 
 /** Writes a generated file, unless it already says the same: Vite reloads what changes. */
@@ -337,7 +337,7 @@ const resourceLines = (routes: readonly CalledRoute[], depth: number): string[] 
  */
 const clientModule = (contract: string, routes: readonly CalledRoute[]): string => {
   const imports = routes.flatMap(({ file }, index) =>
-    file ? [`import type route_${index} from ${relativeModule(file)};`] : [],
+    file ? [`import type route_${index} from ${quotedSource('.nube', file)};`] : [],
   );
   const typed = routes.map(({ operation, path, file }, index) => {
     const declared = file ? `typeof route_${index}` : `AddedRoutes[${quote(operation)}]`;
