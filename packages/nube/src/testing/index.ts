@@ -13,6 +13,8 @@ export { createTestClerk } from './clerk';
 export type { TestClerkOptions } from './clerk';
 export { documentCases } from './document-cases';
 export type { DocumentCase } from './document-cases';
+export { verifyIntegration } from './integration';
+export type { IntegrationCases, IntegrationReport } from './integration';
 export { createTestIssuer } from './issuer';
 export { createTestWorkos } from './workos';
 export type { TestLogins, TestWorkosOptions } from './workos';

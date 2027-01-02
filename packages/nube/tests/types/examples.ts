@@ -146,6 +146,16 @@ declare global {
   const handler: ReturnType<
     typeof createTestHandler<Partial<ExampleEnv>, object, Record<string, OperationShape>>
   >;
+  // What the tests of an integration have: its service, over an invented portal.
+  type PortalPage = (account: string) => Response;
+  const ana: Readonly<Record<string, string>>;
+  const shows: (...people: (typeof ana)[]) => PortalPage;
+  const refuses: (status: number, then?: PortalPage) => PortalPage;
+  const loses: PortalPage;
+  const openService: (site: Readonly<Record<string, PortalPage>>) => {
+    ask: () => Promise<Response>;
+    passwordsSent: () => number;
+  };
   // What a page has: the client, and what a route of the project says of the person.
   const MutationCache: typeof QueryMutationCache;
   const api: { notes: { update: ScopedMethod } };

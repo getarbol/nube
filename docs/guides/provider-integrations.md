@@ -398,6 +398,72 @@ It reads the contract, not what a provider answers at run time: project each ans
   `writeOnly`.
 - Real records, logins and tokens never enter the repository, a fixture or a log.
 
+### The tests that every integration shares
+
+An agent and a product read every payer in the same way only when each integration answers the same cases alike. `verifyIntegration`, of
+`@arbol-ai/nube/testing`, holds those cases. Prepare your service over a portal that does what each one says, and Nube asks it, judges the
+answer and says what to answer instead:
+
+```ts
+// tests/integration.test.ts
+import { it } from 'bun:test';
+
+import { verifyIntegration } from '@arbol-ai/nube/testing';
+
+import { ana, loses, openService, refuses, shows } from './support/service';
+
+it('answers as every integration does', async () => {
+  await verifyIntegration({
+    person: { documentType: 'CC', documentNumber: '1020304050' },
+    active: () => openService({ '/people': shows(ana) }),
+    inactive: () => openService({ '/people': shows({ ...ana, Estado: 'RETIRADO' }) }),
+    notFound: () => openService({ '/people': shows() }),
+    unknownWord: (word) => openService({ '/people': shows({ ...ana, Estado: word }) }),
+    unknownField: ({ title, value }) => openService({ '/people': shows({ ...ana, [title]: value }) }),
+    blankFields: () => openService({ '/people': shows({ ...ana, Teléfono: '' }) }),
+    severalResults: () => openService({ '/people': shows({ ...ana, Tipo: 'TI' }, ana) }),
+    portalDown: () => openService({ '/people': refuses(503) }),
+    credentialsRefused: () => openService({ '/login': refuses(401) }),
+    pageChanged: () => openService({ '/people': () => new Response('<h1>Nuevo portal</h1>') }),
+    sessionExpired: () => openService({ '/people': refuses(401, shows(ana)) }),
+    passwordUnanswered: () => openService({ '/login': loses }),
+    twoOrganizations: () =>
+      openService({ '/people': (account) => shows(...(account === 'org_1' ? [ana] : []))() }),
+    bookingUnanswered: { doesNotApply: 'It reads, and never books.' },
+    sameSlot: { doesNotApply: 'It reads, and never books.' },
+  });
+});
+```
+
+`openService` is yours. It answers `{ ask }`, which calls your route as any caller does and gives its `Response`, and it starts from nothing: no case keeps
+a session or a cache of another. The cases that count need one thing more, `passwordsSent`, `askAsAnother`, `bookingsSent` or `bookingsMade`.
+
+| Case                 | The portal                                                | The service answers                                                                               |
+| -------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `active`             | Says that it covers the person today                      | `active`                                                                                          |
+| `inactive`           | Knows the person, and does not cover them today           | `inactive`, `withdrawn` or another that says why                                                  |
+| `notFound`           | Knows nobody with the document                            | `not_found`, or an empty list of authorizations                                                   |
+| `unknownWord`        | Says a word that nobody has mapped                        | `custom`, with the word in `payerStatus`. Never `active`                                          |
+| `unknownField`       | Shows a field that nobody has mapped                      | The field in `customFields`, under its title                                                      |
+| `blankFields`        | Leaves some fields of the person of `active` blank        | Their names in `blankFields`, with no `null` and no empty text                                    |
+| `severalResults`     | Lists several people                                      | The one with the document, or `AFFILIATION_UNRESOLVED`                                            |
+| `portalDown`         | Does not answer                                           | `UPSTREAM_UNAVAILABLE` or `UPSTREAM_TIMEOUT`                                                      |
+| `credentialsRefused` | Refuses the login                                         | `CREDENTIALS_REJECTED`, or `LOGIN_FORM_RETURNED`                                                  |
+| `pageChanged`        | Shows a page that the service cannot read                 | `PROVIDER_PROTOCOL_CHANGED`, or another failure that is as true, such as `AFFILIATION_UNRESOLVED` |
+| `sessionExpired`     | Forgot the session that the service keeps                 | The person, or `SESSION_EXPIRED` and then the person                                              |
+| `passwordUnanswered` | Receives the password, and its answer is lost             | `SIGN_IN_OUTCOME_UNKNOWN`. The next call sends no password and answers `LOGIN_COOLING_DOWN`       |
+| `twoOrganizations`   | Knows the person in the account of one organization alone | To the other, what its own account says                                                           |
+| `bookingUnanswered`  | Takes the booking, and its answer is lost                 | `OUTCOME_UNKNOWN`, and sends no other                                                             |
+| `sameSlot`           | Is asked for one slot three times, twice at once          | One booking, and to the others an error of yours, such as `SLOT_TAKEN`                            |
+
+- **Every case is declared.** One that does not apply says why, and the output shows it. One that is left out does not compile.
+- **A portal that fails says nothing of the person.** In `portalDown`, `credentialsRefused` and `pageChanged`, `ask` may give several responses, one for
+  each operation that reads the portal. None is `not_found`, an inactive person or an empty list.
+- **Everything wrong is said at once**, each with what to answer: `portalDown: the portal did not answer, and the service answered "not_found". Answer
+  UPSTREAM_UNAVAILABLE: a failure says what happened, and nothing of the person.`
+
+[`examples/payer`](../../examples/payer/tests/payer.test.ts) passes them, with the cases of a portal that has no login.
+
 ## Previews
 
 A build of a Preview is refused until the project declares `environments.preview`: without it, a branch would run with production's
