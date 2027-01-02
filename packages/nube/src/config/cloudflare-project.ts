@@ -7,6 +7,7 @@ import { pathToFileURL } from 'node:url';
 import type { CloudflareConfig, ConfigContext } from 'cf/config';
 import type { Plugin } from 'vite';
 
+import { refuse } from '../core/internal/checks';
 import type { selectDeployment } from './options';
 import { checkPreviewMode, defaultMode, loadOptions } from './options-file';
 
@@ -32,11 +33,10 @@ export const hasCloudflareProject = async (root: string): Promise<boolean> => {
   const url = pathToFileURL(file);
   url.searchParams.set('mtime', String(statSync(file).mtimeMs));
   const bridge = (await import(url.href)) as { default?: { [PROJECT]?: string } };
-  if (bridge.default?.[PROJECT] !== realpathSync(root)) {
-    throw new TypeError(
-      'nube.config.ts configures the Worker: use cloudflareConfig(import.meta.dirname) in cloudflare.config.ts.',
-    );
-  }
+  refuse(
+    bridge.default?.[PROJECT] !== realpathSync(root),
+    'nube.config.ts configures the Worker: use cloudflareConfig(import.meta.dirname) in cloudflare.config.ts.',
+  );
   return true;
 };
 
