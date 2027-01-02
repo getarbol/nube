@@ -36,20 +36,20 @@ const scheduledHandler = <E>(
   return {
     async scheduled(controller, env, context) {
       const matched = schedules.get(controller.cron);
-      if (!matched) {
-        if (fallback.scheduled) {
-          await fallback.scheduled.call(this, controller, env, context);
-          return;
-        }
+      if (matched) {
+        await Promise.all(
+          matched.map(({ name, handler }) =>
+            inSpan(`cron ${name}`, async () => {
+              await handler.call(this, controller, env, context);
+            }),
+          ),
+        );
+        return;
+      }
+      if (!fallback.scheduled) {
         throw new Error('No module handles this cron trigger.');
       }
-      await Promise.all(
-        matched.map(({ name, handler }) =>
-          inSpan(`cron ${name}`, async () => {
-            await handler.call(this, controller, env, context);
-          }),
-        ),
-      );
+      await fallback.scheduled.call(this, controller, env, context);
     },
   };
 };

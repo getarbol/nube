@@ -53,9 +53,8 @@ export type {
 export { Type, Type as t } from 'typebox';
 export { Value } from './core/schemas/typebox';
 export type { TSchema } from 'typebox';
-export type { StaticDecode as Static, StaticEncode } from './core/schemas/json-schema';
+export type { SchemaKeywords, StaticDecode as Static, StaticEncode } from './core/schemas/json-schema';
 export type { ContractSchema, SchemaOrFields } from './core/schemas/contract';
-export type { SchemaKeywords } from './core/schemas/json-schema';
 export { EmptyInput, OrganizationId, Uuid } from './schemas';
 export { defineId } from './core/schemas/ids';
 export type { IdKind, TypeId } from './core/schemas/ids';

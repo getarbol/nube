@@ -60,29 +60,29 @@ export type PlainRouteMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 /** What answers one path: a native response handler for each method, `{ POST: receive }`. */
 export type PlainRoute<E> = Readonly<Partial<Record<PlainRouteMethod, HttpRoute<E>>>>;
 
-/** The methods a plain route may name. */
-const METHODS: ReadonlySet<string> = new Set<PlainRouteMethod>(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']);
-/** The order an `allow` header lists a path's methods in: `HEAD` beside the `GET` that answers it. */
-const ALLOW_ORDER = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'];
+/** The methods a plain route may name, in the order an `allow` header lists them. */
+const METHODS: readonly string[] = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] satisfies PlainRouteMethod[];
 
 /**
  * One path as the Worker answers it: by the handler of each method its files declare, `HEAD` as the `GET`
  * without its body, and `405` with an `allow` header for any other.
  */
 const answeredPath = <E>(path: string, declared: PlainRoute<E>): HttpRoute<E> => {
-  const methods = new Map<string, HttpRoute<E>>();
-  for (const [method, route] of Object.entries(declared)) {
-    if (!METHODS.has(method) || typeof route !== 'function') {
+  const methods = new Map(Object.entries(declared));
+  for (const [method, route] of methods) {
+    if (!METHODS.includes(method) || typeof route !== 'function') {
       throw new TypeError(
         `${method} ${path} is outside a version, so its file default-exports a function of the request, or webhook({ … }).`,
       );
     }
-    methods.set(method, route);
   }
   if (methods.size === 0) {
     throw new TypeError(`${path} must answer at least one method.`);
   }
-  const allow = ALLOW_ORDER.filter((method) => methods.has(method === 'HEAD' ? 'GET' : method)).join(', ');
+  // `HEAD` goes beside the `GET` that answers it.
+  const allow = METHODS.filter((method) => methods.has(method))
+    .join(', ')
+    .replace('GET', 'GET, HEAD');
   return async (request, env, context) => {
     const isHead = request.method === 'HEAD';
     const route = methods.get(isHead ? 'GET' : request.method);
@@ -100,13 +100,9 @@ export const projectRoutes = <E>(
   tokens: Parameters<typeof checkPlainPaths<E>>[1],
   options: Parameters<typeof checkPlainPaths<E>>[2],
 ): Record<string, HttpRoute<E>> => {
-  const routes = Object.entries(declared ?? {}).map(
-    ([path, route]) => [path, answeredPath(path, route)] as const,
+  const routes = Object.fromEntries(
+    Object.entries(declared ?? {}).map(([path, route]) => [path, answeredPath(path, route)]),
   );
-  checkPlainPaths(
-    routes.map(([path]) => path),
-    tokens,
-    options,
-  );
-  return { ...options.routes, ...Object.fromEntries(routes) };
+  checkPlainPaths(Object.keys(routes), tokens, options);
+  return { ...options.routes, ...routes };
 };
