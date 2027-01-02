@@ -75,7 +75,7 @@ observers and no switch of Nube's own: the Worker's `observability` settings in 
   `traces.destinations` (OTLP) in `nube.config.ts`.
 - For a metric queried with SQL, declare an Analytics Engine dataset and call `writeDataPoint` in
   the code that knows the fact, with constant names, ids and numbers only.
-- An error is logged with its message. Never put a credential in one, and never log the principal, payload, URLs or token claims.
+- Logs can include an error message. Traces receive only the exception class from Nube. Never put a credential in one, and never log the principal, payload, URLs or token claims.
 - For a sensitive service that must not keep diagnostics, set `observability: { enabled: false }`
   for that mode, or lower `logs.headSamplingRate`. Check invocation logs, traces, request URLs,
   query redaction and exporter settings too. A URL path

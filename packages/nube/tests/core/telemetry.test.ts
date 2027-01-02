@@ -53,8 +53,34 @@ describe('reportUnexpected', () => {
     const thrown = new RangeError('parcel 7 is not there');
     reportUnexpected(thrown, 'operation', REQUEST_ID);
     expect(errors[0]).toBe(thrown);
-    expect(recorded[0]).toBe(thrown);
+    expect(recorded[0]?.name).toBe(thrown.name);
+    expect(recorded[0]?.message).toBe(thrown.name);
+    expect(recorded[0]?.stack).not.toContain(thrown.message);
     expect(lines).toEqual([{ event: 'nube.unexpected', surface: 'operation', requestId: REQUEST_ID }]);
+  });
+
+  it('keeps credentials and attached data out of the error and its trace', () => {
+    const { errors } = logged();
+    const { recorded, observed } = runtime();
+    observeThrough(observed);
+    const thrown = Object.assign(new Error('refused 401', { cause: new Error('password=synthetic') }), {
+      refusal: { token: 'synthetic' },
+    });
+    reportUnexpected(thrown);
+    reportUnexpected(new TypeError('Authorization: Bearer synthetic'));
+    reportUnexpected({ cookie: 'synthetic' });
+    reportUnexpected('postgres://worker:synthetic@db.example.test');
+    expect(errors.map(String)).toEqual([
+      'Error: refused 401',
+      'TypeError: [withheld]',
+      'Error: A non-error value was thrown.',
+      '[withheld]',
+    ]);
+    expect(errors[0]?.cause).toBeUndefined();
+    expect(errors[0]).not.toHaveProperty('refusal');
+    expect(thrown.refusal.token).toBe('synthetic');
+    expect([...errors, ...recorded].map((error) => error.stack).join(' ')).not.toContain('synthetic');
+    expect(recorded.map((error) => error.message)).toEqual(['Error', 'TypeError']);
   });
 
   it('logs the error alone under vp dev', () => {

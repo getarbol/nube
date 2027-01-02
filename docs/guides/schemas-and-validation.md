@@ -280,6 +280,11 @@ make that report:
 
 `report` is `'rda'` or `'rips'`. `undefined` is a type that the report has no code for: a person decides what to do with it, and it never goes out as another type.
 
+Check RIPS codes against the SISPRO tables
+[TipoIdPISIS](https://web.sispro.gov.co/WebPublico/Consultas/ConsultarDetalleReferenciaBasica.aspx?Code=TipoIdPISIS)
+and [ZonaVersion2](https://web.sispro.gov.co/WebPublico/Consultas/ConsultarDetalleReferenciaBasica.aspx?Code=ZonaVersion2).
+Each report can limit the codes it accepts for a particular field.
+
 ### Compare words
 
 `comparableText('Peña, José María')` is `PENA JOSE MARIA`: no accents, no punctuation, no double spaces, and capitals. Compare two texts by it, such as a city or a

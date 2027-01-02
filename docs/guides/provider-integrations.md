@@ -358,7 +358,7 @@ Each one is a test, not a sentence in a guide.
   installations writes it.
 - **One try at an uncertain sign-in.** A sign-in that neither clearly succeeded nor clearly failed is
   reported, not repeated: repeating it can lock the provider's account.
-- **Logs carry no credential.** An error goes to `console.error` as it was thrown, and a line of your own says stages,
+- **Logs carry no credential.** Nube logs an error without its attached fields, and a line of your own says stages,
   counts and fixed reasons. Never a credential, a cookie, a header or a page body.
 - **Bounded reads.** An upstream response is read as a stream and abandoned past a size limit.
 - **An unclear answer is a failure.** Only a correlated, complete answer becomes a result. Anything else

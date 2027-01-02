@@ -37,10 +37,11 @@ export class OperationError<Code extends string = string> extends Error {
       message = failure.code,
       retryAfter,
       ...options
-    }: ErrorOptions & FailureWait & {
-      /** What the log shows instead of the code. */
-      message?: string;
-    } = {},
+    }: ErrorOptions &
+      FailureWait & {
+        /** What the log shows instead of the code. */
+        message?: string;
+      } = {},
   ) {
     super(message, options);
     this.name = 'OperationError';

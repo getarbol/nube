@@ -112,8 +112,8 @@ why.
   validation happen once, in the shared execution path. Never replace a check with a cast or a trust
   flag.
 - Middleware cannot bypass authentication; annotations and visibility never authorize.
-- Diagnostics carry no request or response bodies, credentials, cookies or error text, and never an
-  invented trace id.
+- Keep request and response bodies, credentials and cookies out of diagnostics. Workers Logs
+  can show exception messages. Traces and structured events omit them. Never invent a trace id.
 - Failures never become successful empty data.
 - A project costs in proportion to its size. A page pays for the types of the routes it names, never for all of them, and
   a command evaluates the application once: `verify` counts both in a project that grows to 60 pages.

@@ -105,15 +105,55 @@ export const showFinished = (name: string, outcome: string, startedAt: number): 
   }
 };
 
+/** A credential assignment, an authorization header, a URL with user info or the parameters of a query. */
+const SENSITIVE =
+  /(?:password|passwd|passphrase|pwd|clave|contrase[ñn]a|token|secret|api[_\-]?key|signature|cookie|authorization|params)["']?\s*[:=]|\b(?:bearer|basic)\s+\S|:\/\/[^\/\s@]+@|-----BEGIN .*PRIVATE KEY|\beyJ[\w\-]+\.[\w\-]+\./iv;
+
+/** A short diagnostic without a recognizable credential. Unknown formats still need care at the source. */
+const logMessage = (text: string): string =>
+  text.length > 8192 || SENSITIVE.test(text) ? '[withheld]' : text;
+
+/** A trace can be exported separately from the logs. Only the exception class belongs there. */
+const exceptionClass = (error: Error): string =>
+  /^(?:Error|[A-Z][a-zA-Z]{0,60}(?:Error|Exception))$/v.test(error.name) ? error.name : 'Error';
+
+/** Preserve the original stack without sending a provider response, a cause or other attached fields. */
+const forConsole = (thrown: unknown): Error | string => {
+  if (typeof thrown === 'string') {
+    return logMessage(thrown);
+  }
+  if (!(thrown instanceof Error)) {
+    return new Error('A non-error value was thrown.');
+  }
+  const name = exceptionClass(thrown);
+  const message = logMessage(thrown.message);
+  const stack = thrown.stack ?? '';
+  const clean = name === thrown.name && message === thrown.message && logMessage(stack) === stack;
+  if (clean && !('cause' in thrown) && !('errors' in thrown) && Object.keys(thrown).length === 0) {
+    return thrown;
+  }
+  const copy = new Error(message);
+  copy.name = name;
+  copy.stack = clean ? stack : String(copy);
+  return copy;
+};
+
 /**
  * Logs a failure the call survives or answers: the error, which Workers Issues groups, then the line with its
  * fields, which `vp dev` leaves out.
  */
 export const logFailure = (event: string, fields: LogFields = {}, error?: unknown): void => {
   const thrown = error ?? new Error(event);
-  console.error(thrown);
-  if (thrown instanceof Error) {
-    recordException(thrown);
+  try {
+    console.error(forConsole(thrown));
+    if (current && thrown instanceof Error) {
+      const exception = new Error(exceptionClass(thrown));
+      exception.name = exception.message;
+      exception.stack = exception.name;
+      recordException(exception);
+    }
+  } catch {
+    // A thrown object may have a getter that throws too. Reporting it must never break the response.
   }
   if (error === undefined || !inDevelopment()) {
     logEvent(event, fields);
@@ -202,7 +242,7 @@ export const reportUnexpected = (
  */
 export const reportThrown = (error: unknown, surface: string): void => {
   if (inDevelopment()) {
-    console.error(error);
+    console.error(forConsole(error));
     return;
   }
   logEvent('nube.unexpected', { surface });

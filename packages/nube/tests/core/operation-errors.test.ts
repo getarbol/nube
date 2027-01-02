@@ -175,7 +175,10 @@ describe('the seconds that a caller waits', () => {
   });
 
   it('go with an error that a module of the project builds itself', async () => {
-    const pause = () => new OperationError(own.LOGIN_COOLING_DOWN.create(), { retryAfter: 60 });
+    const cause = new Error('not ready');
+    const pause = () =>
+      new OperationError(own.LOGIN_COOLING_DOWN.create(), { retryAfter: 60, message: 'wait', cause });
+    expect(pause()).toMatchObject({ message: 'wait', cause, retryAfter: 60 });
     expect(await retryAfter(pause)).toBe('60');
   });
 
@@ -331,7 +334,7 @@ it('answers a thrown error with its status, code and data, however deep it was t
 });
 
 it('keeps an undeclared error and any other exception out of the answer', async () => {
-  vi.spyOn(console, 'error').mockImplementation(() => {});
+  const diagnostics = vi.spyOn(console, 'error').mockImplementation(() => {});
   const log = vi.spyOn(console, 'warn').mockImplementation(() => {});
   const undeclared = await call(
     ({ errors }) => {
@@ -345,6 +348,7 @@ it('keeps an undeclared error and any other exception out of the answer', async 
   });
   expect(unexpected).toMatchObject({ status: 500, body: { code: 'INTERNAL_ERROR' } });
   expect(JSON.stringify([unexpected.body, log.mock.calls])).not.toContain('secret');
+  expect(diagnostics.mock.calls.flat().map(String)).toContain('Error: [withheld]');
 });
 
 it('says in the log what to correct when a call answers what it did not declare, and never the data', async () => {

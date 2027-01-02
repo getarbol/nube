@@ -118,7 +118,10 @@ An error nobody expected answers `INTERNAL_ERROR` to the caller and is logged tw
    groups it and maps the stack to your source lines.
 2. **A `nube.unexpected` line**, which says which request it was: `surface`, `operation` and `requestId`.
 
-The message is logged as it came, so it can quote a record. Never put a credential in one.
+An error message can quote a record. Never put a credential in one. Nube withholds messages longer
+than 8,192 characters and ones with recognizable credentials or SQL parameters. It leaves out
+attached fields and nested errors. A credential in free text can still reach the log. Nube sends
+only the exception class to the active span.
 
 A `ProjectError` is a mistake of the project that only a call shows, and its message says what to correct:
 
@@ -147,7 +150,7 @@ try {
 }
 ```
 
-Without a request to name, `console.error(error)` is enough.
+Use `reportUnexpected(error)` even without a request id. Direct calls to `console.error` bypass Nube’s credential checks.
 
 ## The `nube.*` lines
 
@@ -178,8 +181,8 @@ input that cannot be read, such as a body that is no JSON. `reason` says [why a 
 learns. An input its schema refuses is the operation's own `INVALID_INPUT`, on its span and in `nube.operation.failed`. Under `vp dev` the request's own
 line says it all.
 
-No `nube.*` line or span name holds a body, an input or output, a header, a URL, a query string, a token or a cookie. An error
-is logged whole, so its message can hold what the code that threw it wrote there. Cloudflare's own record of each request has its whole URL, with the query string, unless
+No `nube.*` line or span name holds a body, an input or output, a header, a URL, a query string, a token or a cookie. Cloudflare's
+own record of each request includes the query string unless
 [`redactQueryString`](#keep-less-or-send-it-elsewhere) is `true`.
 
 ## Request ids

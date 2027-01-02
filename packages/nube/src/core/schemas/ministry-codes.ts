@@ -15,8 +15,7 @@ export type ResidenceZone = 'urban' | 'rural';
 /**
  * What each report writes for a type of document. One with no code has none there. The RDA: the lists
  * `ColombianPersonIdentifier` and `ColombianResidenceZone` of its guide. RIPS: the tables `TipoIdPISIS` and
- * `ZonaVersion2` of SISPRO, which the technical document of July 15, 2026 refers to, as a public copy of
- * October 2026 has them.
+ * `ZonaVersion2` of SISPRO, checked on January 2, 2027. See the links in the schema guide.
  */
 const DOCUMENT_TYPES: Readonly<
   Partial<Record<DocumentType, Readonly<Partial<Record<MinistryReport, string>>>>>
