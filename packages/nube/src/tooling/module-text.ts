@@ -4,14 +4,16 @@ import { parseSync } from 'vite';
 /** The widest line the project's formatter writes, in characters. */
 export const PRINT_WIDTH = 110;
 
+/** An object literal of these entries on one line, `{ a: b }`, or `{}` without any. */
+export const objectLiteral = (entries: readonly string[]): string =>
+  entries.length > 0 ? `{ ${entries.join(', ')} }` : '{}';
+
 /** `head{ a, b }tail`, as the formatter writes it: on one line when it fits, otherwise one entry per line. */
 export const braces = (indent: string, head: string, entries: readonly string[], tail: string): string[] => {
-  const line = `${indent}${head}{ ${entries.join(', ')} }${tail}`;
-  if (line.length <= PRINT_WIDTH) {
-    return [line];
-  }
-  const entryLines = entries.map((entry) => `${indent}  ${entry},`);
-  return [`${indent}${head}{`, ...entryLines, `${indent}}${tail}`];
+  const line = `${indent}${head}${objectLiteral(entries)}${tail}`;
+  return line.length <= PRINT_WIDTH
+    ? [line]
+    : [`${indent}${head}{`, ...entries.map((entry) => `${indent}  ${entry},`), `${indent}}${tail}`];
 };
 
 /** Names that a module takes from another. */
@@ -92,16 +94,12 @@ const withImport = (text: string, wanted: Import): string => {
   }
   const line = importLine({ ...wanted, names });
   const next = imports.find((one) => importOrder(one) > importOrder(wanted));
-  if (next) {
-    const gap = importGroup(next.from) === importGroup(wanted.from) ? '\n' : '\n\n';
-    return `${text.slice(0, next.start)}${line}${gap}${text.slice(next.start)}`;
-  }
-  const last = imports.at(-1);
-  if (last) {
-    const gap = importGroup(last.from) === importGroup(wanted.from) ? '\n' : '\n\n';
-    return `${text.slice(0, last.end)}${gap}${line}${text.slice(last.end)}`;
-  }
-  return text ? `${line}\n\n${text}` : `${line}\n`;
+  const neighbor = next ?? imports.at(-1);
+  const gap = neighbor && importGroup(neighbor.from) === importGroup(wanted.from) ? '\n' : '\n\n';
+  const at = next?.start ?? neighbor?.end ?? 0;
+  return next || !neighbor
+    ? `${text.slice(0, at)}${line}${gap}${text.slice(at)}`
+    : `${text.slice(0, at)}${gap}${line}${text.slice(at)}`;
 };
 
 /** A module with more at its end, and the imports that asks for. What it already says stays as it is. */

@@ -12,6 +12,7 @@ import { createHttpRouteResolver, operationPathParameters } from '../../core/htt
 import { isKebabCase, isRecord, refuse } from '../../core/internal/checks';
 import { checkPlainPaths } from '../../project/plain-routes';
 import type { RouteNeighbors } from '../../project/plain-routes';
+import { objectLiteral } from '../module-text';
 import { exportBinding, exportedClass, plainPath, routePath, routeShape } from './files';
 import type { ProjectFile } from './files';
 import { declarationExports, declaresOperation, reexportedModule } from './source';
@@ -51,7 +52,7 @@ export const rootModule = (root: string, name: string): string | undefined => {
 };
 
 /** The HTTP methods a route file's suffix names: `index.get.ts` answers GET. */
-const FILE_METHODS: readonly HttpMethod[] = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
+export const FILE_METHODS: readonly HttpMethod[] = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
 
 /** The method a route file's name ends in, and the name before it: `index.get` is GET and `index`. */
 const fileMethod = (root: string, { name, file }: ProjectFile): { method: HttpMethod; stem: string } => {
@@ -223,10 +224,6 @@ export const discoverPlainRoutes = (
   );
   return { paths: Object.keys(byPath), entries };
 };
-
-/** A generated object literal of these entries, `{ a: b }`, or `{}` without any. */
-export const objectLiteral = (entries: readonly string[]): string =>
-  entries.length > 0 ? `{ ${entries.join(', ')} }` : '{}';
 
 /** The queue consumers or email recipients a folder declares, each a top-level module named after its key. */
 export const discoverEvents = (kind: 'queues' | 'email', files: readonly ProjectFile[], imports: Imports) => {

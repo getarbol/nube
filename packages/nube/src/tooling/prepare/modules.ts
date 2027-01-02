@@ -6,7 +6,8 @@ import { dirname, join } from 'node:path';
 
 import type { ProjectOptions, RootModule } from '.';
 import type { McpConfiguration, OperationShape } from '../../core/application/manifest';
-import { objectLiteral, quotedSource } from './discover';
+import { objectLiteral } from '../module-text';
+import { quotedSource } from './discover';
 import type { BoundOperation } from './discover';
 
 /**
