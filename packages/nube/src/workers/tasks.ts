@@ -43,8 +43,8 @@ export const tasksObject = <E, C, O extends Record<string, OperationShape>>(
     }
     /** The task's input and its caller's claims, in memory alone, until the task starts. */
     #call: TaskCall | undefined;
-    /** Answer the calls waiting for the task to settle. */
-    readonly #waiting = new Set<() => void>();
+    /** Aborted once the task settles, for the calls waiting for it. */
+    readonly #ending = new AbortController();
     /** Whether this instance is running the task: a task found started otherwise was interrupted. */
     #running = false;
 
@@ -52,50 +52,27 @@ export const tasksObject = <E, C, O extends Record<string, OperationShape>>(
     async run(task: TaskRecord, call: TaskCall, waitMs: number): Promise<TaskRecord> {
       this.#call = call;
       await this.ctx.storage.put(KEY, task);
-      const latest = await this.#waitingFor(async (settled) => {
-        await this.ctx.storage.setAlarm(nowMs());
-        await delay(waitMs, settled);
-        const stored = await this.ctx.storage.get<TaskRecord>(KEY);
-        return stored ?? task;
-      });
-      return latest;
-    }
-
-    /** Runs `work` with a signal aborted when the task settles, from before its first step. */
-    async #waitingFor<R>(work: (settled: AbortSignal) => Promise<R>): Promise<R> {
-      const settled = new AbortController();
-      const wake = () => settled.abort();
-      this.#waiting.add(wake);
-      try {
-        return await work(settled.signal);
-      } finally {
-        this.#waiting.delete(wake);
-      }
+      await this.ctx.storage.setAlarm(nowMs());
+      await delay(waitMs, this.#ending.signal);
+      return (await this.ctx.storage.get<TaskRecord>(KEY)) ?? task;
     }
 
     /** The task, when the reader started it and it has not expired. */
     async get(taskId: string, principal: Principal): Promise<TaskRecord | undefined> {
       const task = await this.ctx.storage.get<TaskRecord>(KEY);
-      if (task?.taskId !== taskId || task.createdAt + task.ttlMs <= nowMs()) {
-        return undefined;
-      }
-      if (!owns(task, principal)) {
-        return undefined;
-      }
-      return task;
+      const isTheirs =
+        task?.taskId === taskId && task.createdAt + task.ttlMs > nowMs() && owns(task, principal);
+      return isTheirs ? task : undefined;
     }
 
     /** The task, once it settles or `waitMs` passes: how a subscription hears of its end without asking again. */
     async settled(taskId: string, principal: Principal, waitMs: number): Promise<TaskRecord | undefined> {
-      const settledTask = await this.#waitingFor(async (settled) => {
-        const task = await this.get(taskId, principal);
-        if (task?.status !== 'working') {
-          return task;
-        }
-        await delay(Math.min(waitMs, task.createdAt + task.ttlMs - nowMs()), settled);
-        return await this.get(taskId, principal);
-      });
-      return settledTask;
+      const task = await this.get(taskId, principal);
+      if (task?.status !== 'working') {
+        return task;
+      }
+      await delay(Math.min(waitMs, task.createdAt + task.ttlMs - nowMs()), this.#ending.signal);
+      return await this.get(taskId, principal);
     }
 
     /** Cancels a task the reader started that has not started running; one that has runs to its end. */
@@ -107,7 +84,7 @@ export const tasksObject = <E, C, O extends Record<string, OperationShape>>(
       this.#call = undefined;
       const cancelled = { ...task, status: 'cancelled' as const, lastUpdatedAt: nowMs() };
       await this.ctx.storage.put(KEY, cancelled);
-      this.#wake();
+      this.#ending.abort();
       return cancelled;
     }
 
@@ -142,62 +119,49 @@ export const tasksObject = <E, C, O extends Record<string, OperationShape>>(
           pending.push(promise);
         },
       };
+      const { operation: name, principal, authority } = task;
       this.#running = true;
       try {
         await this.ctx.storage.put(KEY, { ...task, started: true });
-        const operation = manifest.operations[task.operation];
-        const surface = task.authority?.surface ?? 'http';
-        const answers = callerAnswers(manifest, { principal: task.principal, claims, env: this.env });
+        const operation = manifest.operations[name];
+        const surface = authority?.surface ?? 'http';
+        const answers = callerAnswers(manifest, { principal, claims, env: this.env });
         const call: ExecutionCall = { taskId: task.taskId, answers };
         const started = performance.now();
-        const { organizationId, requestId } = task.principal;
+        const { organizationId, requestId } = principal;
         const outcome = await observeCall(
           manifest.name,
-          { name: `task ${task.operation}`, operation: task.operation, surface, requestId, organizationId },
+          { name: `task ${name}`, operation: name, surface, requestId, organizationId },
           async () =>
             operation
               ? await executeOperation({
                   manifest,
                   operation,
                   env: this.env,
-                  principal: task.principal,
+                  principal,
                   input,
-                  authority: task.authority && { ...task.authority, claims },
+                  authority: authority && { ...authority, claims },
                   background,
                   call,
                 })
               : err(standardErrors.notFound.create()),
           (answer) => describeOutcome(manifest.errors, answer),
         );
+        const executed = { operation: name, principal, result: outcome, call };
         recordCapture(manifest, this.env, background, {
-          operation: task.operation,
+          ...executed,
           surface,
           requestId,
-          principal: task.principal,
           requestStarted: started,
           executionStarted: started,
-          result: outcome,
-          call,
         });
-        recordMeter(manifest, this.env, background, {
-          operation: task.operation,
-          principal: task.principal,
-          result: outcome,
-          call,
-        });
+        recordMeter(manifest, this.env, background, executed);
         await this.#settle(task, outcome);
       } finally {
         // A run that could not keep its result leaves its task started: the next alarm settles it.
         this.#running = false;
       }
       await Promise.allSettled(pending);
-    }
-
-    /** Answers the calls waiting for the task. */
-    #wake(): void {
-      for (const wake of this.#waiting) {
-        wake();
-      }
     }
 
     /** Keeps how the task ended and answers the calls waiting for it. */
@@ -210,6 +174,6 @@ export const tasksObject = <E, C, O extends Record<string, OperationShape>>(
         result: outcome,
         lastUpdatedAt: nowMs(),
       });
-      this.#wake();
+      this.#ending.abort();
     }
   };

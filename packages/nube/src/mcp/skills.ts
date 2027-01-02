@@ -78,17 +78,8 @@ export const readSkill = (skills: readonly McpSkill[], input: Record<string, unk
   const skill = skills.find((candidate) => candidate.name === input.name);
   if (!skill) {
     const known = skills.map((entry) => entry.name).join(', ');
-    return {
-      isError: true,
-      content: [
-        {
-          type: 'text',
-          text: `Unknown skill. Read one of: ${known}.`,
-        },
-      ],
-    };
+    return { isError: true, content: [{ type: 'text', text: `Unknown skill. Read one of: ${known}.` }] };
   }
   const summary = { name: skill.name, description: skill.description, instructions: skill.text.trim() };
-  const text = JSON.stringify(summary);
-  return { content: [{ type: 'text', text }], structuredContent: summary };
+  return { content: [{ type: 'text', text: JSON.stringify(summary) }], structuredContent: summary };
 };

@@ -84,11 +84,10 @@ export const createProjectWorker = <E, C, O extends Record<string, OperationShap
     annotateSpan({ name: `GET ${base}${match.path}` });
     return match.definition.handler(request, env, match.parameters);
   };
-  const worker = createWorker(app, {
+  return createWorker(app, {
     ...options,
     handlers: projectHandlers(withUsageQueue(app, modules), options.handlers),
     http: { ...options.http, ...(sockets.length > 0 ? { upgrade } : {}) },
     routes,
   });
-  return worker;
 };
