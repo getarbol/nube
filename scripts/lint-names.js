@@ -5,9 +5,10 @@
  */
 
 /** The prepositions that leave a name waiting for the next word. */
-const HALF = /[a-z](?:Of|Off|In|Into|On|At|By|For|From|To|With|Within|Without|Beside|Under)$/v;
+const HALF =
+  /[a-z](?:Of|Off|In|Into|On|At|By|For|From|To|With|Within|Without|Beside|Under|Over|As|Between|Against)$/v;
 /** Names that end in one and are whole: a verb of two words, and what the package already publishes. */
-const WHOLE = /(?:[sS]ignIn|^referenceTo)$/v;
+const WHOLE = /(?:[sS]ignIn|^handOver|^referenceTo)$/v;
 
 const FUNCTION = /^(?:ArrowFunctionExpression|FunctionExpression)$/v;
 

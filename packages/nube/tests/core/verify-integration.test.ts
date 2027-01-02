@@ -201,7 +201,7 @@ const createService = (changes: Partial<Site> = {}, flaw?: Flaw) => {
     verify: async (token) => ({ sub: 'user_1', client_id: 'client_web', org_id: token }),
   });
   const headers = { authorization: 'Bearer org_1', 'content-type': 'application/json' };
-  const lookupAs = async (organization: string) =>
+  const askLookup = async (organization: string) =>
     await handler(
       new Request(`${origin}/v1/affiliations/lookup?documentType=CC&documentNumber=1020304050`, {
         headers: { authorization: `Bearer ${organization}` },
@@ -209,8 +209,8 @@ const createService = (changes: Partial<Site> = {}, flaw?: Flaw) => {
       {},
     );
   return {
-    ask: () => lookupAs('org_1'),
-    askAsAnother: () => lookupAs('org_2'),
+    ask: () => askLookup('org_1'),
+    askAsAnother: () => askLookup('org_2'),
     passwordsSent: () => times('/login'),
     booking: {
       ask: async () =>

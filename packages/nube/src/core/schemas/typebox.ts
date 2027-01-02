@@ -7,7 +7,7 @@ import { Type } from 'typebox';
 import type { TSchema } from 'typebox';
 import { Format } from 'typebox/format';
 import { Settings } from 'typebox/system';
-import { HasCodec, Value } from 'typebox/value';
+import { DecodeUnsafe, HasCodec, UnionPrioritySort, Value } from 'typebox/value';
 
 import { isRecord } from '../internal/checks';
 import { changeSchemas, readMap } from './bundle';
@@ -79,6 +79,42 @@ const toFill = (schema: unknown): unknown => {
 export const fillDefaults = (schema: TSchema, copy: unknown): unknown =>
   declaresDefault(schema) ? Value.Default(toFill(schema) as TSchema, copy) : copy;
 
+/** Each schema with the choices of its unions from the narrowest to the widest, as TypeBox reads them. */
+const sorted = new WeakMap<TSchema, TSchema>();
+const sortUnions = (schema: TSchema): TSchema => {
+  const answer = sorted.get(schema) ?? UnionPrioritySort(schema);
+  sorted.set(schema, answer);
+  return answer;
+};
+/** Whether TypeBox is reading a sorted schema now: a codec may read another one with `readSchema`. */
+let isReadingSorted = false;
+/**
+ * Gives a reader of TypeBox a schema whose unions are sorted once. By itself TypeBox sorts them in every
+ * call, which took longer than all the rest of a request. A project that turned the sorting off keeps it
+ * off.
+ */
+const readSorted = (schema: TSchema, callTypeBox: (schema: TSchema) => unknown): unknown => {
+  if (isReadingSorted) {
+    return callTypeBox(sortUnions(schema));
+  }
+  if (!Settings.Get().unionPrioritySort) {
+    return callTypeBox(schema);
+  }
+  const ready = sortUnions(schema);
+  isReadingSorted = true;
+  Settings.Set({ unionPrioritySort: false });
+  try {
+    return callTypeBox(ready);
+  } finally {
+    Settings.Set({ unionPrioritySort: true });
+    isReadingSorted = false;
+  }
+};
+
+/** Runs the codecs of a schema over a value that it admits, in place. */
+export const runCodecs = (schema: TSchema, value: unknown): unknown =>
+  readSorted(schema, (ready) => DecodeUnsafe({}, ready, value));
+
 /**
  * A copy of a value without the keys its schema does not admit. TypeBox 1.4 throws where a map holds a list,
  * which is how PHP writes an empty one. The value stays as it came then, so the check refuses it and names
@@ -86,7 +122,7 @@ export const fillDefaults = (schema: TSchema, copy: unknown): unknown =>
  */
 export const withoutUnknownKeys = (schema: TSchema, input: unknown): unknown => {
   try {
-    return Value.Clean(schema, Value.Clone(input));
+    return readSorted(schema, (ready) => Value.Clean(ready, Value.Clone(input)));
   } catch {
     return Value.Clone(input);
   }
@@ -134,4 +170,4 @@ export const writeAnswer = (schema: TSchema, value: unknown): { json: unknown; i
 export const admitsValue = (schema: TSchema, value: unknown): boolean =>
   Value.Check(preparedSchema(schema), value);
 
-export { DecodeUnsafe, AssertError } from 'typebox/value';
+export { AssertError } from 'typebox/value';
