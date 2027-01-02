@@ -157,7 +157,7 @@ export const checkSchema = <S extends TSchema>(
     if (!issues) {
       throw error;
     }
-    const validationError = new SchemaValidationError(issues);
+    const validationError = new SchemaValidationError(issues, schema);
     return { success: false, error: validationError };
   }
 };

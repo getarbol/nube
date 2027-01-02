@@ -7,8 +7,9 @@ import {
   STANDARD_CODES,
 } from '../application/manifest';
 import type { AppManifest, InvocationAuthority, OperationShape } from '../application/manifest';
-import { MAX_FIELD_ISSUES, standardErrors } from '../errors/errors';
+import { INTEGRATION_ERRORS, MAX_FIELD_ISSUES, standardErrors } from '../errors/errors';
 import type { ErrorCatalog, Failure } from '../errors/errors';
+import { errorThrownWith } from '../errors/operation-error';
 import { err, ok } from '../errors/result';
 import type { Result } from '../errors/result';
 import { attachmentProblem, isAttachmentSchema } from '../http/binary';
@@ -19,10 +20,11 @@ import { createAuth } from '../identity/auth';
 import { takesCredential } from '../identity/principal';
 import { matchesScopes } from '../identity/scopes';
 import { isRecord, refuseMistake } from '../internal/checks';
-import { logUnexpected } from '../observability/telemetry';
+import { logFailed, logUnexpected } from '../observability/telemetry';
 import type { BackgroundContext } from '../observability/telemetry';
 import { askedScopes } from '../schemas/expand';
-import { refuseMismatch } from '../schemas/issues';
+import { declaredPointers, refuseMismatch } from '../schemas/issues';
+import { pointerSegments } from '../schemas/json-schema';
 import { saysUrl } from '../schemas/pagination';
 import { writtenIn } from '../schemas/typebox';
 import { admitInput } from '../schemas/validation';
@@ -325,6 +327,43 @@ const runOperation = async <E, C, O extends Record<string, OperationShape>>(
 };
 
 /**
+ * The declared fields a failure asks to correct, whichever code carries them: names, never a value. Those
+ * that a guide misses in an answer are the guide's own names, which the input does not declare.
+ */
+const fieldsToCorrect = ({ input }: OperationShape, failure: Failure): string[] => {
+  const { issues } = failure.data as { issues?: readonly { path?: unknown; code?: unknown }[] };
+  const asked = Array.isArray(issues) ? issues : [];
+  const isOfGuide =
+    failure.code === INTEGRATION_ERRORS.RECORD_INCOMPLETE.code &&
+    // A handler that throws the error itself writes its own paths.
+    errorThrownWith(failure)?.name !== 'OperationError';
+  const pointers = asked.flatMap(({ path, code }) =>
+    isOfGuide && code === 'MISSING'
+      ? [String(path).replaceAll(/\/\d+(?=\/|$)/gv, '/*')]
+      : declaredPointers(input, [pointerSegments(String(path ?? ''))]),
+  );
+  return [...new Set(pointers)];
+};
+
+/** Logs the failure a call answers, and gives it back. */
+const answerFailure = <E, C, O extends Record<string, OperationShape>>(
+  { manifest, operation, principal, authority }: Execution<E, C, O>,
+  failure: Failure,
+): Answer => {
+  const fields = fieldsToCorrect(operation, failure);
+  const call = {
+    operation: operationName(manifest.operations, operation),
+    surface: authority?.surface,
+    requestId: principal.requestId,
+    errorCode: failure.code,
+    httpStatus: manifest.errors.status(failure.code),
+    ...(fields.length > 0 ? { fields } : {}),
+  };
+  logFailed(call, errorThrownWith(failure));
+  return err(failure);
+};
+
+/**
  * The path every call takes: scopes, features, input, access and meter, then the context, the middleware and
  * the handler, then the check of the answer. It never throws: an unexpected error is `INTERNAL_ERROR`, and
  * the log explains it.
@@ -334,19 +373,17 @@ export const executeOperation = async <E, C, O extends Record<string, OperationS
 ): Promise<Answer> => {
   const { manifest, env, principal, authority, call } = execution;
   if (!takesCredential(execution.operation, authority)) {
-    return err(forbiddenFor('credential'));
+    return answerFailure(execution, forbiddenFor('credential'));
   }
   if (!mayRun(execution)) {
-    return err(standardErrors.forbidden.create());
+    return answerFailure(execution, standardErrors.forbidden.create());
   }
   const answers =
     call?.answers ?? callerAnswers(manifest, { principal, claims: authority?.claims ?? {}, env });
   try {
     const admitted = await admitCall(execution, answers);
-    if (!admitted.ok) {
-      return admitted;
-    }
-    return await runOperation(execution, answers, admitted.value);
+    const answer = admitted.ok ? await runOperation(execution, answers, admitted.value) : admitted;
+    return answer.ok ? answer : answerFailure(execution, answer.error);
   } catch (error) {
     // Features or an access that cannot be decided fail the call closed, whoever asked; the question logged why.
     if (error instanceof UnansweredError) {

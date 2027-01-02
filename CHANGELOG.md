@@ -10,6 +10,18 @@ together at one version. Dates are the dates of the release commits.
 - The dev server prints a command to open MCP Inspector when the app serves MCP. The starter guide walks
   through the same page of greetings over HTTP and MCP, and its tests show who can read a private greeting
   in two organizations.
+- `nube crons` says which crons of the deployed Worker differ from those of its build, and `nube crons --push` leaves it with those of
+  the build. `cf deploy` keeps the crons of a Worker whose last one was deleted, and each call then fails with `Handler does not export
+  a scheduled() function`. Nothing changes until a project adds it to its deploy command. See
+  [Remove the last cron](docs/guides/background-work.md#remove-the-last-cron).
+
+### Observability
+
+- A call that answers an error of `errors.ts`, an `INVALID_INPUT` or an `UpstreamError` writes a `nube.operation.failed` line: its code and status, the declared fields to correct and where it was
+  thrown. It is a line more for each failed call, which Workers Logs counts. See [The `nube.*` lines](docs/guides/observability.md#the-nube-lines).
+- `nube.unexpected` and `describeError` also say the `code` and the `status` of the error or its nearest cause, and the declared `fields` a stored record breaks. Never a message or a value.
+- An `UpstreamError` keeps its `cause`, and its `reason` tells apart an answer too large, one that is no JSON and one of another shape, in `createFetch` and `portalSession`.
+- The span of a query says the constraint it broke, and the class of an error that never reached Postgres, which was always `Error`.
 
 ## 4.4.0 - 2027-01-01
 

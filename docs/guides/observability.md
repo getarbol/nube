@@ -93,8 +93,8 @@ does not. An MCP request that carries several calls is a failure when one of the
 Cloudflare traces D1, KV, R2 and the calls to a Durable Object. Of Postgres it traces the connection, so Nube adds a span for
 each query of a project that has `pg` in its `dependencies`: through Drizzle, a pool or a client, with nothing to write. Its
 name is what the query does and its tables, `SELECT notes authors`, also as `db.query.summary`. It says how many rows came,
-as `db.response.returned_rows`, or the code Postgres refused it with, `23505`, as `error.type`. It never holds the query's
-text, its values or the message of its error, which may name a person. A cursor has no span.
+as `db.response.returned_rows`, or the code Postgres refused it with, `23505`, as `error.type`, and the constraint it broke, as
+`db.constraint`. A query that never reached Postgres has the class of its error. It never holds the query's text, its values or the message of its error, which may name a person. A cursor has no span.
 
 Name a step of your own with [Cloudflare's tracing](https://developers.cloudflare.com/workers/observability/traces/custom-spans/).
 Give it a constant name, and ids or counts as attributes:
@@ -120,7 +120,9 @@ An error nobody expected answers `INTERNAL_ERROR` to the caller and is logged tw
    record, a URL or a query parameter, so it reads
    `Unexpected in operation. Its message is withheld, since it may hold data.`
 2. **A `nube.unexpected` line**, which says which request it was: `surface`, `operation`, `requestId`, the error's
-   `name`, its `causes`, its `issueCount` and `locations`.
+   `name`, its `causes`, its `issueCount` and `locations`. When the error or one of its causes has them, it also says the
+   `code` (`ECONNRESET`, or `23505` of Postgres), the `status` another service answered, and the declared `fields` that a
+   stored record breaks.
 
 A `ProjectError` is a mistake of the project that only a call shows, and its message says what to correct:
 
@@ -160,7 +162,8 @@ One JSON line per event, whose fields Workers Logs indexes: query `event = "nube
 
 | `event`                        | Fields besides `event`                                                                                           |
 | ------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
-| `nube.unexpected`              | `surface`, `operation` and `requestId` when known, `name`, `causes`, `issueCount`, `locations`                   |
+| `nube.unexpected`              | `surface`, `operation` and `requestId` when known, `name`, `code`, `status`, `causes`, `fields`, `locations`, …  |
+| `nube.operation.failed`        | `operation`, `surface`, `requestId`, `errorCode`, `httpStatus`, `fields`, and the error's own, as above          |
 | `nube.admission.rejected`      | `service`, `operation`, `requestId`, `traceId`, `surface`, `occurredAt`, `durationMicros`, `errorCode`, `reason` |
 | `nube.webhook.rejected`        | `requestId`, `reason`. See [webhooks](webhooks.md#when-a-delivery-is-refused)                                    |
 | `nube.access.*`                | `requestId`, `verb`, `resource` (its type, never its id), `action` for a question, `reason`, `error`             |
@@ -169,10 +172,16 @@ One JSON line per event, whose fields Workers Logs indexes: query `event = "nube
 | `nube.capture.*`               | `requestId`; none for `switch_failed`                                                                            |
 | `nube.meter.*`                 | The operation and request id, or the queue's name; never the usage. See [metering](metering.md)                  |
 
+`nube.operation.failed` is written for each call that answered a failure it may answer: an error of `errors.ts`, an
+`INVALID_INPUT`, or an `UpstreamError` nobody caught. It says where it was thrown, in `locations`, and the declared `fields` to
+correct, where `*` stands for an index or a key that may be data. A `RECORD_INCOMPLETE` says those that the guide misses. For an `UpstreamError` it also says what the caller never
+learns: its `fault`, its `reason`, the `status` the service answered and the class of its `causes`. Count them by
+`errorCode`, or find one by its `requestId`. Under `vp dev` only a 5xx writes it.
+
 `nube.admission.rejected` is written for each request refused before its operation runs: an unknown path, a missing or
 refused token, a missing scope, a credential its `credentials` does not list, the rate limit, a body over its limit, or an
 input that cannot be read, such as a body that is no JSON. `reason` says [why a credential was refused](identity-providers.md#troubleshooting), which its caller never
-learns. An input its schema refuses is the operation's own `INVALID_INPUT`, on its span. Under `vp dev` the request's own
+learns. An input its schema refuses is the operation's own `INVALID_INPUT`, on its span and in `nube.operation.failed`. Under `vp dev` the request's own
 line says it all.
 
 No line, span or error holds a body, an input or output, a header, a URL, a query string, a token or a cookie. Hold your
