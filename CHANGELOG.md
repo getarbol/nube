@@ -14,6 +14,10 @@ together at one version. Dates are the dates of the release commits.
 - `portalSession` loads `tough-cookie` with the first visit, so a Worker starts without its list of public domains. Until that visit `cookies()` answers what you gave, and
   `cookies` that are not a cookie jar are refused in it, and not when the session is made.
 - `ABSENT`, `REQUIRED` and `fixed`, of `/fhir`, write the rules of a profile of your own. See [Add a country](docs/guides/interoperability.md#add-a-country).
+- **`withoutSecrets`, and so capture, could keep a field marked `secret: true`** when its schema is written by hand with `t.Unsafe` in keywords that `t` has no function for: `prefixItems`,
+  `contains`, `if`/`then`/`else`, `dependentSchemas`, `unevaluatedItems` and `unevaluatedProperties`. A position of `prefixItems` is now left out as that of a `t.Tuple` is. A secret in any of
+  the others takes the whole value it speaks of with it. Nothing changes for a schema made with `t`.
+- A field called `example`, `examples`, `enum`, `const`, `default` or `x-…` gets its default like any other. It was refused as missing.
 - The list of MCP tools says the type of a field called `constructor`, `toString` or `valueOf` that one member of a union has. It listed `null` beside it, which no host reads.
 
 ## 4.5.0 - 2027-01-02

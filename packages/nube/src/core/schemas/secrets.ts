@@ -30,13 +30,28 @@ const patterns = new Map<string, RegExp>();
 const listParts = (node: SchemaNode): readonly unknown[] =>
   [node.anyOf, node.oneOf, node.allOf].flatMap(readList);
 
+/** The schemas of a rule that depends on the rest of the value, which `visit` does not follow. */
+const dependentParts = (node: SchemaNode): readonly unknown[] => [
+  node.if,
+  node.then,
+  node.else,
+  node.not,
+  node.contains,
+  node.propertyNames,
+  node.unevaluatedItems,
+  node.unevaluatedProperties,
+  ...Object.values(readFields(node, 'dependentSchemas')),
+];
+
 /** The schemas directly below a schema, whichever keyword holds them. */
 const childSchemas = (node: SchemaNode): readonly unknown[] => [
   ...['properties', 'patternProperties', '$defs'].flatMap((name) => Object.values(readFields(node, name))),
   node.additionalProperties,
   node.additionalItems,
   ...[node.items].flat(),
+  ...readList(node.prefixItems),
   ...listParts(node),
+  ...dependentParts(node),
 ];
 
 /** A schema's tree: what `$ref` may name in it, and whether it marks anything secret. */
@@ -74,7 +89,32 @@ const getTree = (schema: object): SchemaTree => {
 /** Whether a schema marks any value secret, at any depth. */
 export const holdsSecrets = (schema: TSchema): boolean => getTree(schema).secret;
 
-/** Adds to `leaves` the schemas a value may match. False when one is secret or unknown: that value is removed. */
+/** The schemas that a `$ref` names, none without one, and undefined when it names none of the tree. */
+const findTargets = ({ $ref: reference }: SchemaNode, tree: SchemaTree): readonly SchemaNode[] | undefined =>
+  typeof reference === 'string' ? tree.definitions.get(reference.replace('#/$defs/', '')) : [];
+
+/** Whether one of these schemas, or any below them, marks a value secret or names a schema that is not there. */
+const marksSecret = (schemas: readonly unknown[], tree: SchemaTree): boolean => {
+  const nodes = new Set(schemas);
+  for (const node of nodes) {
+    if (!isRecord(node)) {
+      continue;
+    }
+    const targets = findTargets(node, tree);
+    if (node.secret === true || !targets) {
+      return true;
+    }
+    for (const below of [...targets, ...childSchemas(node)]) {
+      nodes.add(below);
+    }
+  }
+  return false;
+};
+
+/**
+ * Adds to `leaves` the schemas a value may match. False when one is secret or unknown, or when a rule that
+ * depends on the rest of the value marks something: that value is removed.
+ */
 const collectLeaves = (
   schema: unknown,
   tree: SchemaTree,
@@ -85,9 +125,8 @@ const collectLeaves = (
     return true;
   }
   seen.add(schema);
-  const reference = typeof schema.$ref === 'string' ? schema.$ref.replace('#/$defs/', '') : undefined;
-  const targets = reference === undefined ? [] : (tree.definitions.get(reference) ?? []);
-  if (schema.secret === true || (reference !== undefined && targets.length === 0)) {
+  const targets = findTargets(schema, tree);
+  if (schema.secret === true || !targets || marksSecret(dependentParts(schema), tree)) {
     return false;
   }
   const members = [...targets, ...listParts(schema)];
@@ -124,14 +163,23 @@ const describesNothing = (leaf: SchemaNode): boolean =>
   leaf.properties === undefined &&
   leaf.patternProperties === undefined &&
   leaf.items === undefined &&
+  leaf.prefixItems === undefined &&
   (leaf.additionalProperties === undefined || leaf.additionalProperties === true);
+
+/** The schemas of a tuple's positions: `prefixItems`, or the list in `items` that TypeBox writes. */
+const listPositions = ({ prefixItems, items }: SchemaNode): readonly unknown[] | undefined =>
+  [prefixItems, items].find(Array.isArray);
 
 /** The schemas of an array's element at `position`: a tuple's position, or a list's one schema of items. */
 const itemSchemas = (leaf: SchemaNode, position: number): readonly unknown[] => {
-  if (!Array.isArray(leaf.items)) {
-    return leaf.items === undefined ? [UNDESCRIBED] : [leaf.items];
+  const positions = listPositions(leaf) ?? [];
+  if (position < positions.length) {
+    return [positions[position]];
   }
-  return position < leaf.items.length ? [leaf.items[position]] : [leaf.additionalItems].filter(isRecord);
+  if (Array.isArray(leaf.items)) {
+    return [leaf.additionalItems].filter(isRecord);
+  }
+  return leaf.items === false ? [] : [leaf.items ?? UNDESCRIBED];
 };
 
 /** A copy of an array without what its schemas mark: a list loses the element, a tuple keeps its positions. */
@@ -140,7 +188,7 @@ const visitArray = (
   elements: readonly unknown[],
   tree: SchemaTree,
 ): unknown[] => {
-  const isTuple = leaves.some((leaf) => Array.isArray(leaf.items));
+  const isTuple = leaves.some(listPositions);
   return elements
     .map((element, position) => {
       const schemas = leaves.flatMap((leaf) => itemSchemas(leaf, position));

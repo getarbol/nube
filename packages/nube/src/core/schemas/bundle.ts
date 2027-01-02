@@ -24,7 +24,7 @@ export const JSON_TYPES: ReadonlySet<unknown> = new Set([
 /** Where a standalone schema keeps the definitions its `$ref`s name. */
 const DEFINITIONS = '#/$defs/';
 /** The keywords that hold one schema for each name, and how a path names what each holds. */
-const SCHEMA_MAPS = {
+export const SCHEMA_MAPS = {
   properties: (path: string, name: string) => `${path}.${name}`,
   patternProperties: (path: string) => `${path}[]`,
   $defs: (path: string, name: string) => `${name} (a definition of ${path})`,
@@ -378,8 +378,8 @@ const componentWords = (nodes: readonly JsonSchema[], own: ReadonlyMap<string, J
     );
   return new Map([...uses].map(([id, held]) => [id, own.get(id) ?? wordsInAll(held)]));
 };
-/** A copy of a value where a reference says only what its component does not. */
-const withoutRepeats = (value: unknown, words: ReadonlyMap<string, JsonSchema>): unknown => {
+/** A copy of a value where a reference says only what its component does not. `named` is as in `published`. */
+const withoutRepeats = (value: unknown, words: ReadonlyMap<string, JsonSchema>, named = false): unknown => {
   if (Array.isArray(value)) {
     return value.map((element) => withoutRepeats(element, words));
   }
@@ -392,7 +392,14 @@ const withoutRepeats = (value: unknown, words: ReadonlyMap<string, JsonSchema>):
     Object.entries(value).flatMap(([key, held]) =>
       said && key in said && canonical(said[key]) === canonical(held)
         ? []
-        : [[key, holdsData(key) ? held : withoutRepeats(held, words)]],
+        : [
+            [
+              key,
+              !named && holdsData(key)
+                ? held
+                : withoutRepeats(held, words, !named && Object.hasOwn(SCHEMA_MAPS, key)),
+            ],
+          ],
     ),
   );
 };

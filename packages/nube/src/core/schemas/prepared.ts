@@ -1,7 +1,7 @@
 import type { TSchema } from 'typebox';
 
 import { isRecord } from '../internal/checks';
-import { ANNOTATIONS, changeSchemas, holdsData } from './bundle';
+import { ANNOTATIONS, changeSchemas, holdsData, SCHEMA_MAPS } from './bundle';
 import type { JsonSchema } from './bundle';
 /**
  * A schema in the form TypeBox checks fastest: names, `$id`s and `$ref`s are resolved once, not for every
@@ -37,13 +37,21 @@ const sameRules = (one: JsonSchema, other: JsonSchema): boolean =>
     (keyword) => ANNOTATIONS.has(keyword) || one[keyword] === other[keyword],
   );
 
-/** Every object a schema is made of, once: the schemas, and the maps and lists that hold them. */
+/** The schemas below a keyword, whose maps have names for keys: a field may have that of a keyword. */
+const schemasBelow = (keyword: string, held: unknown): unknown[] => {
+  if (Object.hasOwn(SCHEMA_MAPS, keyword) && isRecord(held)) {
+    return Object.values(held);
+  }
+  return holdsData(keyword) ? [] : [held];
+};
+
+/** Every object a schema is made of, once: the schemas, and the lists that hold them. */
 const collectNodes = (schema: object): ReadonlySet<JsonSchema> => {
   const nodes = new Set([schema as JsonSchema]);
   // A set also visits what is added to it on the way.
   for (const node of nodes) {
-    for (const [keyword, held] of Object.entries(node)) {
-      if (typeof held === 'object' && held !== null && !holdsData(keyword)) {
+    for (const held of Object.entries(node).flatMap(([keyword, below]) => schemasBelow(keyword, below))) {
+      if (typeof held === 'object' && held !== null) {
         nodes.add(held as JsonSchema);
       }
     }

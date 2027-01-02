@@ -11,6 +11,7 @@ import { Ajv2020 } from 'ajv/dist/2020.js';
 import { createOpenApi, defineErrors, defineHandler, List, ListQuery, nube, t } from '../../src';
 import { bindRoute } from '../../src/bind';
 import { isRecord } from '../../src/core/internal/checks';
+import { bundleSchemas } from '../../src/core/schemas/bundle';
 import { defineId, withDefault } from '../../src/schemas';
 
 const NoteId = defineId('note');
@@ -126,4 +127,17 @@ it('publishes a tuple as a schema for each position and nothing after them', () 
   const text = JSON.stringify(createDocument());
   expect(text).toContain('"minItems":2,"prefixItems":[{"type":"number"}');
   expect(text).not.toContain('additionalItems');
+});
+
+it('says once what a shared schema says, also in a field that is called as a keyword that holds data', () => {
+  const Described = t.Object(
+    { id: NoteId.schema },
+    { $id: 'Described', description: 'A note, once.', additionalProperties: false },
+  );
+  const { values, components } = bundleSchemas([
+    t.Object({ example: Described, enum: Described, note: Described }),
+  ]);
+  const reference = { $ref: '#/components/schemas/Described' };
+  expect(values).toMatchObject([{ properties: { example: reference, enum: reference, note: reference } }]);
+  expect(JSON.stringify([values, components]).split('A note, once.')).toHaveLength(2);
 });
