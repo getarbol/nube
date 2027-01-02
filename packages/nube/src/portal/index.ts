@@ -7,6 +7,7 @@ import type { SerializedCookieJar } from 'tough-cookie';
 
 import { readBodyBytes } from '../core/http/read-body';
 import { UpstreamError } from '../fetch';
+import type { UpstreamReason } from '../fetch';
 
 /** How long a request waits and how much it reads, unless the session or the visit says otherwise. */
 const DEFAULTS = { timeoutMs: 15_000, maxBytes: 4 * 1024 * 1024 };
@@ -125,7 +126,7 @@ export const portalSession = (portal: PortalOptions): PortalSession => {
   /** The address of a request, refused before anything is sent when the project does not admit it. */
   const admitted = (url: URL | null, status?: number): URL => {
     if (!url || url.username || url.password || !admits(url)) {
-      throw new UpstreamError('refused', { status });
+      throw new UpstreamError('refused', { status, reason: 'not_admitted' });
     }
     return url;
   };
@@ -151,13 +152,14 @@ export const portalSession = (portal: PortalOptions): PortalSession => {
     const { body = null, method = body === null ? 'GET' : 'POST' } = visit;
     const deadline = AbortSignal.timeout(visit.timeoutMs ?? portal.timeoutMs ?? DEFAULTS.timeoutMs);
     const signal = portal.signal ? AbortSignal.any([deadline, portal.signal]) : deadline;
-    const unanswered = () => new UpstreamError(signal.aborted ? 'timeout' : 'unreachable', { method });
+    const unanswered = (detail: { cause: unknown } | { reason: UpstreamReason }) =>
+      new UpstreamError(signal.aborted ? 'timeout' : 'unreachable', { method, ...detail });
     let response: Response;
     try {
       const headers = headersFor(url, visit.headers);
       response = await send(url.href, { method, headers, body, redirect: 'manual', signal });
-    } catch {
-      throw unanswered();
+    } catch (error) {
+      throw unanswered({ cause: error });
     }
     const { status, headers } = response;
     for (const cookie of headers.getSetCookie()) {
@@ -179,8 +181,10 @@ export const portalSession = (portal: PortalOptions): PortalSession => {
     const maxBytes = visit.maxBytes ?? portal.maxBytes ?? DEFAULTS.maxBytes;
     const content = await readBodyBytes(response, { maxBytes, signal });
     if (!content.ok) {
-      const isTooLarge = content.error.data.reason === 'too_large';
-      throw isTooLarge ? new UpstreamError('unreadable', { method, status }) : unanswered();
+      const { reason } = content.error.data;
+      throw reason === 'too_large'
+        ? new UpstreamError('unreadable', { method, status, reason })
+        : unanswered({ reason });
     }
     const bytes = content.value;
     return {
@@ -200,7 +204,11 @@ export const portalSession = (portal: PortalOptions): PortalSession => {
       let page = await request(admitted(URL.parse(path, home)), first);
       if (follow > 0 && first.body !== undefined && REPEATS_BODY.has(page.status)) {
         // A password is sent once, to the address it was written for.
-        throw new UpstreamError('refused', { method: 'POST', status: page.status });
+        throw new UpstreamError('refused', {
+          method: 'POST',
+          status: page.status,
+          reason: 'form_redirected',
+        });
       }
       const { body: _body, method: _method, headers: _headers, ...limits } = first;
       for (let left = follow; left > 0 && page.redirect; left -= 1) {

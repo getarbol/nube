@@ -167,6 +167,28 @@ export const logUnexpected = (error: unknown, call: LogFields & { surface: strin
 };
 
 /**
+ * Logs a call that answered a failure it may answer, `nube.operation.failed`: its code and status, the
+ * declared fields to correct and, when an error was thrown with it, that error's safe description. Under `vp
+ * dev` the call's own line says the code, so only a failure of the server's has this one.
+ */
+export const logFailed = (
+  call: {
+    operation: string;
+    surface: string | undefined;
+    requestId: string;
+    errorCode: string;
+    httpStatus: number;
+    fields?: string[];
+  },
+  thrown: Error | undefined,
+): void => {
+  if (inDevelopment() && call.httpStatus < 500) {
+    return;
+  }
+  logEvent('nube.operation.failed', { ...(thrown ? describeError(thrown) : {}), ...call });
+};
+
+/**
  * Logs an unexpected error, `nube.unexpected`: the error with its stack, which opens or joins an issue in
  * Workers Issues, and a line with its surface, the request's id and the error's safe description.
  */
