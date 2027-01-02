@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { canonical, dateTime, decimal, many, one, oneOf, string, uri } from '../fields';
+import { canonical, choice, dateTime, decimal, many, one, oneOf, required, string, uri } from '../fields';
 import { domainResource } from '../resource';
 import { Annotation, CodeableConcept, Identifier, Money, Period, Quantity, Reference, Timing } from './datatypes';
 
@@ -12,8 +12,8 @@ import { Annotation, CodeableConcept, Identifier, Money, Period, Quantity, Refer
 export type ChargeItemPerformer = R4.ChargeItemPerformer;
 export const ChargeItemPerformer: FhirSchema<ChargeItemPerformer> = backbone("ChargeItemPerformer", "Who performed charged service.", () => ({
   function: one(CodeableConcept, "What type of performance was done."),
-  actor: one(Reference, "Individual who was performing. Refers to: Practitioner, PractitionerRole, Organization, CareTeam, Patient, Device, RelatedPerson."),
-}), { required: ["actor"] });
+  actor: required(one(Reference, "Individual who was performing. Refers to: Practitioner, PractitionerRole, Organization, CareTeam, Patient, Device, RelatedPerson.")),
+}));
 
 /** The resource ChargeItem describes the provision of healthcare provider products for a certain patient, therefore referring not only to the product, but containing in addition details of the provision, like date, time, amounts and participating organizations and persons. */
 export type ChargeItem = R4.ChargeItem;
@@ -21,15 +21,13 @@ export const ChargeItem: FhirSchema<ChargeItem> = domainResource("ChargeItem", "
   identifier: many(Identifier, "Business Identifier for item."),
   definitionUri: many(uri, "Defining information about the code of this charge item."),
   definitionCanonical: many(canonical, "Resource defining the code of this ChargeItem. Refers to: ChargeItemDefinition."),
-  status: one(oneOf("planned", "billable", "not-billable", "aborted", "billed", "entered-in-error", "unknown"), "The current state of the ChargeItem."),
+  status: required(one(oneOf("planned", "billable", "not-billable", "aborted", "billed", "entered-in-error", "unknown"), "The current state of the ChargeItem.")),
   partOf: many(Reference, "Part of referenced ChargeItem. Refers to: ChargeItem."),
-  code: one(CodeableConcept, "A code that identifies the charge, like a billing code."),
-  subject: one(Reference, "Individual service was done for/to. Refers to: Patient, Group."),
+  code: required(one(CodeableConcept, "A code that identifies the charge, like a billing code.")),
+  subject: required(one(Reference, "Individual service was done for/to. Refers to: Patient, Group.")),
   context: one(Reference, "Encounter / Episode associated with event. Refers to: Encounter, EpisodeOfCare."),
-  occurrenceDateTime: one(dateTime, "When the charged service was applied."),
-  occurrencePeriod: one(Period, "When the charged service was applied."),
-  occurrenceTiming: one(Timing, "When the charged service was applied."),
-  performer: many(ChargeItemPerformer, "Who performed charged service."),
+  occurrence: choice({ dateTime, Period, Timing }, "When the charged service was applied."),
+  performer: many(ChargeItemPerformer),
   performingOrganization: one(Reference, "Organization providing the charged service. Refers to: Organization."),
   requestingOrganization: one(Reference, "Organization requesting the charged service. Refers to: Organization."),
   costCenter: one(Reference, "Organization that has ownership of the (potential, future) revenue. Refers to: Organization."),
@@ -42,10 +40,9 @@ export const ChargeItem: FhirSchema<ChargeItem> = domainResource("ChargeItem", "
   enteredDate: one(dateTime, "Date the charge item was entered."),
   reason: many(CodeableConcept, "Why was the charged service rendered?"),
   service: many(Reference, "Which rendered service is being charged? Refers to: DiagnosticReport, ImagingStudy, Immunization, MedicationAdministration, MedicationDispense, Observation, Procedure, SupplyDelivery."),
-  productReference: one(Reference, "Product charged. Refers to: Device, Medication, Substance."),
-  productCodeableConcept: one(CodeableConcept, "Product charged. Refers to: Device, Medication, Substance."),
+  product: choice({ Reference, CodeableConcept }, "Product charged. Refers to: Device, Medication, Substance."),
   account: many(Reference, "Account to place this charge. Refers to: Account."),
   note: many(Annotation, "Comments made about the ChargeItem."),
   supportingInformation: many(Reference, "Further information supporting this charge."),
-}), { required: ["status", "code", "subject"], choices: { "occurrence[x]": ["occurrenceDateTime", "occurrencePeriod", "occurrenceTiming"], "product[x]": ["productReference", "productCodeableConcept"] } });
+}));
 

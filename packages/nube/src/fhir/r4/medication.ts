@@ -4,18 +4,17 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { boolean, dateTime, many, one, oneOf, string } from '../fields';
+import { boolean, choice, dateTime, many, one, oneOf, required, string } from '../fields';
 import { domainResource } from '../resource';
 import { CodeableConcept, Identifier, Ratio, Reference } from './datatypes';
 
 /** Active or inactive ingredient. */
 export type MedicationIngredient = R4.MedicationIngredient;
 export const MedicationIngredient: FhirSchema<MedicationIngredient> = backbone("MedicationIngredient", "Active or inactive ingredient.", () => ({
-  itemCodeableConcept: one(CodeableConcept, "The actual ingredient or content. Refers to: Substance, Medication."),
-  itemReference: one(Reference, "The actual ingredient or content. Refers to: Substance, Medication."),
+  item: required(choice({ CodeableConcept, Reference }, "The actual ingredient or content. Refers to: Substance, Medication.")),
   isActive: one(boolean, "Active ingredient indicator."),
   strength: one(Ratio, "Quantity of ingredient present."),
-}), { requiredChoices: { "item[x]": ["itemCodeableConcept", "itemReference"] } });
+}));
 
 /** Details about packaged medications. */
 export type MedicationBatch = R4.MedicationBatch;
@@ -33,7 +32,7 @@ export const Medication: FhirSchema<Medication> = domainResource("Medication", "
   manufacturer: one(Reference, "Manufacturer of the item. Refers to: Organization."),
   form: one(CodeableConcept, "Describes the form of the item."),
   amount: one(Ratio, "Amount of drug in package."),
-  ingredient: many(MedicationIngredient, "Active or inactive ingredient."),
-  batch: one(MedicationBatch, "Details about packaged medications."),
+  ingredient: many(MedicationIngredient),
+  batch: one(MedicationBatch),
 }));
 

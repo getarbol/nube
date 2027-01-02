@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { canonical, dateTime, many, one, oneOf, string, uri } from '../fields';
+import { canonical, choice, dateTime, many, one, oneOf, required, string, uri } from '../fields';
 import { domainResource } from '../resource';
 import { Annotation, CodeableConcept, Identifier, Period, Quantity, Range, Reference } from './datatypes';
 
@@ -12,16 +12,16 @@ import { Annotation, CodeableConcept, Identifier, Period, Quantity, Range, Refer
 export type ProcedurePerformer = R4.ProcedurePerformer;
 export const ProcedurePerformer: FhirSchema<ProcedurePerformer> = backbone("ProcedurePerformer", "The people who performed the procedure.", () => ({
   function: one(CodeableConcept, "Type of performance."),
-  actor: one(Reference, "The reference to the practitioner. Refers to: Practitioner, PractitionerRole, Organization, Patient, RelatedPerson, Device."),
+  actor: required(one(Reference, "The reference to the practitioner. Refers to: Practitioner, PractitionerRole, Organization, Patient, RelatedPerson, Device.")),
   onBehalfOf: one(Reference, "Organization the device or practitioner was acting for. Refers to: Organization."),
-}), { required: ["actor"] });
+}));
 
 /** Manipulated, implanted, or removed device. */
 export type ProcedureFocalDevice = R4.ProcedureFocalDevice;
 export const ProcedureFocalDevice: FhirSchema<ProcedureFocalDevice> = backbone("ProcedureFocalDevice", "Manipulated, implanted, or removed device.", () => ({
   action: one(CodeableConcept, "Kind of change to device."),
-  manipulated: one(Reference, "Device that was changed. Refers to: Device."),
-}), { required: ["manipulated"] });
+  manipulated: required(one(Reference, "Device that was changed. Refers to: Device.")),
+}));
 
 /** An action that is or was performed on or for a patient. */
 export type Procedure = R4.Procedure;
@@ -31,20 +31,16 @@ export const Procedure: FhirSchema<Procedure> = domainResource("Procedure", "An 
   instantiatesUri: many(uri, "Instantiates external protocol or definition."),
   basedOn: many(Reference, "A request for this procedure. Refers to: CarePlan, ServiceRequest."),
   partOf: many(Reference, "Part of referenced event. Refers to: Procedure, Observation, MedicationAdministration."),
-  status: one(oneOf("preparation", "in-progress", "not-done", "on-hold", "stopped", "completed", "entered-in-error", "unknown"), "A code specifying the state of the procedure."),
+  status: required(one(oneOf("preparation", "in-progress", "not-done", "on-hold", "stopped", "completed", "entered-in-error", "unknown"), "A code specifying the state of the procedure.")),
   statusReason: one(CodeableConcept, "Reason for current status."),
   category: one(CodeableConcept, "Classification of the procedure."),
   code: one(CodeableConcept, "Identification of the procedure."),
-  subject: one(Reference, "Who the procedure was performed on. Refers to: Patient, Group."),
+  subject: required(one(Reference, "Who the procedure was performed on. Refers to: Patient, Group.")),
   encounter: one(Reference, "Encounter created as part of. Refers to: Encounter."),
-  performedDateTime: one(dateTime, "When the procedure was performed."),
-  performedPeriod: one(Period, "When the procedure was performed."),
-  performedString: one(string, "When the procedure was performed."),
-  performedAge: one(Quantity, "When the procedure was performed."),
-  performedRange: one(Range, "When the procedure was performed."),
+  performed: choice({ dateTime, Period, string, Age: Quantity, Range }, "When the procedure was performed."),
   recorder: one(Reference, "Who recorded the procedure. Refers to: Patient, RelatedPerson, Practitioner, PractitionerRole."),
   asserter: one(Reference, "Person who asserts this procedure. Refers to: Patient, RelatedPerson, Practitioner, PractitionerRole."),
-  performer: many(ProcedurePerformer, "The people who performed the procedure."),
+  performer: many(ProcedurePerformer),
   location: one(Reference, "Where the procedure happened. Refers to: Location."),
   reasonCode: many(CodeableConcept, "Coded reason procedure performed."),
   reasonReference: many(Reference, "The justification that the procedure was performed. Refers to: Condition, Observation, Procedure, DiagnosticReport, DocumentReference."),
@@ -55,8 +51,8 @@ export const Procedure: FhirSchema<Procedure> = domainResource("Procedure", "An 
   complicationDetail: many(Reference, "A condition that is a result of the procedure. Refers to: Condition."),
   followUp: many(CodeableConcept, "Instructions for follow up."),
   note: many(Annotation, "Additional information about the procedure."),
-  focalDevice: many(ProcedureFocalDevice, "Manipulated, implanted, or removed device."),
+  focalDevice: many(ProcedureFocalDevice),
   usedReference: many(Reference, "Items used during procedure. Refers to: Device, Medication, Substance."),
   usedCode: many(CodeableConcept, "Coded items used during the procedure."),
-}), { required: ["status", "subject"], choices: { "performed[x]": ["performedDateTime", "performedPeriod", "performedString", "performedAge", "performedRange"] } });
+}));
 

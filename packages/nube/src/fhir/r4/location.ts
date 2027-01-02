@@ -4,17 +4,17 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { boolean, decimal, many, one, oneOf, string, time } from '../fields';
+import { boolean, decimal, many, one, oneOf, required, string, time } from '../fields';
 import { domainResource } from '../resource';
 import { Address, CodeableConcept, Coding, ContactPoint, Identifier, Reference } from './datatypes';
 
 /** The absolute geographic location. */
 export type LocationPosition = R4.LocationPosition;
 export const LocationPosition: FhirSchema<LocationPosition> = backbone("LocationPosition", "The absolute geographic location.", () => ({
-  longitude: one(decimal, "Longitude with WGS84 datum."),
-  latitude: one(decimal, "Latitude with WGS84 datum."),
+  longitude: required(one(decimal, "Longitude with WGS84 datum.")),
+  latitude: required(one(decimal, "Latitude with WGS84 datum.")),
   altitude: one(decimal, "Altitude with WGS84 datum."),
-}), { required: ["longitude", "latitude"] });
+}));
 
 /** What days/times during a week is this location usually open. */
 export type LocationHoursOfOperation = R4.LocationHoursOfOperation;
@@ -39,10 +39,10 @@ export const Location: FhirSchema<Location> = domainResource("Location", "Detail
   telecom: many(ContactPoint, "Contact details of the location."),
   address: one(Address, "Physical location."),
   physicalType: one(CodeableConcept, "Physical form of the location."),
-  position: one(LocationPosition, "The absolute geographic location."),
+  position: one(LocationPosition),
   managingOrganization: one(Reference, "Organization responsible for provisioning and upkeep. Refers to: Organization."),
   partOf: one(Reference, "Another Location this one is physically a part of. Refers to: Location."),
-  hoursOfOperation: many(LocationHoursOfOperation, "What days/times during a week is this location usually open."),
+  hoursOfOperation: many(LocationHoursOfOperation),
   availabilityExceptions: one(string, "Description of availability exceptions."),
   endpoint: many(Reference, "Technical endpoints providing access to services operated for the location. Refers to: Endpoint."),
 }));

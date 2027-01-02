@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { dateTime, itself, many, one } from '../fields';
+import { choice, dateTime, itself, many, one, required } from '../fields';
 import { domainResource } from '../resource';
 import { CodeableConcept, Identifier, Period, Reference } from './datatypes';
 
@@ -22,11 +22,10 @@ export const MedicinalProductAuthorizationJurisdictionalAuthorization: FhirSchem
 export type MedicinalProductAuthorizationProcedure = R4.MedicinalProductAuthorizationProcedure;
 export const MedicinalProductAuthorizationProcedure: FhirSchema<MedicinalProductAuthorizationProcedure> = backbone("MedicinalProductAuthorizationProcedure", "The regulatory procedure for granting or amending a marketing authorization.", () => ({
   identifier: one(Identifier, "Identifier for this procedure."),
-  type: one(CodeableConcept, "Type of procedure."),
-  datePeriod: one(Period, "Date of procedure."),
-  dateDateTime: one(dateTime, "Date of procedure."),
+  type: required(one(CodeableConcept, "Type of procedure.")),
+  date: choice({ Period, dateTime }, "Date of procedure."),
   application: many(itself("MedicinalProductAuthorizationProcedure"), "Applcations submitted to obtain a marketing authorization."),
-}), { required: ["type"], choices: { "date[x]": ["datePeriod", "dateDateTime"] } });
+}));
 
 /** The regulatory authorization of a medicinal product. */
 export type MedicinalProductAuthorization = R4.MedicinalProductAuthorization;
@@ -43,9 +42,9 @@ export const MedicinalProductAuthorization: FhirSchema<MedicinalProductAuthoriza
   dateOfFirstAuthorization: one(dateTime, "The date when the first authorization was granted by a Medicines Regulatory Agency."),
   internationalBirthDate: one(dateTime, "Date of first marketing authorization for a company's new medicinal product in any country in the World."),
   legalBasis: one(CodeableConcept, "The legal framework against which this authorization is granted."),
-  jurisdictionalAuthorization: many(MedicinalProductAuthorizationJurisdictionalAuthorization, "Authorization in areas within a country."),
+  jurisdictionalAuthorization: many(MedicinalProductAuthorizationJurisdictionalAuthorization),
   holder: one(Reference, "Marketing Authorization Holder. Refers to: Organization."),
   regulator: one(Reference, "Medicines Regulatory Agency. Refers to: Organization."),
-  procedure: one(MedicinalProductAuthorizationProcedure, "The regulatory procedure for granting or amending a marketing authorization."),
+  procedure: one(MedicinalProductAuthorizationProcedure),
 }));
 

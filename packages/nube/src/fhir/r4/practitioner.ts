@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { boolean, date, many, one, oneOf } from '../fields';
+import { boolean, date, many, one, oneOf, required } from '../fields';
 import { domainResource } from '../resource';
 import { Address, Attachment, CodeableConcept, ContactPoint, HumanName, Identifier, Period, Reference } from './datatypes';
 
@@ -12,10 +12,10 @@ import { Address, Attachment, CodeableConcept, ContactPoint, HumanName, Identifi
 export type PractitionerQualification = R4.PractitionerQualification;
 export const PractitionerQualification: FhirSchema<PractitionerQualification> = backbone("PractitionerQualification", "Certification, licenses, or training pertaining to the provision of care.", () => ({
   identifier: many(Identifier, "An identifier for this qualification for the practitioner."),
-  code: one(CodeableConcept, "Coded representation of the qualification."),
+  code: required(one(CodeableConcept, "Coded representation of the qualification.")),
   period: one(Period, "Period during which the qualification is valid."),
   issuer: one(Reference, "Organization that regulates and issues the qualification. Refers to: Organization."),
-}), { required: ["code"] });
+}));
 
 /** A person who is directly or indirectly involved in the provisioning of healthcare. */
 export type Practitioner = R4.Practitioner;
@@ -28,7 +28,7 @@ export const Practitioner: FhirSchema<Practitioner> = domainResource("Practition
   gender: one(oneOf("male", "female", "other", "unknown"), "Administrative Gender - the gender that the person is considered to have for administration and record keeping purposes."),
   birthDate: one(date, "The date on which the practitioner was born."),
   photo: many(Attachment, "Image of the person."),
-  qualification: many(PractitionerQualification, "Certification, licenses, or training pertaining to the provision of care."),
+  qualification: many(PractitionerQualification),
   communication: many(CodeableConcept, "A language the practitioner can use in patient communication."),
 }));
 

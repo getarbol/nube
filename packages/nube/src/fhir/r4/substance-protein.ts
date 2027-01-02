@@ -27,6 +27,6 @@ export const SubstanceProtein: FhirSchema<SubstanceProtein> = domainResource("Su
   sequenceType: one(CodeableConcept, "The SubstanceProtein descriptive elements will only be used when a complete or partial amino acid sequence is available or derivable from a nucleic acid sequence."),
   numberOfSubunits: one(integer, "Number of linear sequences of amino acids linked through peptide bonds."),
   disulfideLinkage: many(string, "The disulphide bond between two cysteine residues either on the same subunit or on two different subunits shall be described."),
-  subunit: many(SubstanceProteinSubunit, "This subclause refers to the description of each subunit constituting the SubstanceProtein."),
+  subunit: many(SubstanceProteinSubunit),
 }));
 

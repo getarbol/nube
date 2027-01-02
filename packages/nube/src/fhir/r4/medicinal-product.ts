@@ -4,32 +4,32 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { dateTime, many, one, string } from '../fields';
+import { choice, dateTime, many, one, required, string } from '../fields';
 import { domainResource } from '../resource';
 import { CodeableConcept, Coding, Identifier, MarketingStatus, Reference } from './datatypes';
 
 /** Coding words or phrases of the name. */
 export type MedicinalProductNameNamePart = R4.MedicinalProductNameNamePart;
 export const MedicinalProductNameNamePart: FhirSchema<MedicinalProductNameNamePart> = backbone("MedicinalProductNameNamePart", "Coding words or phrases of the name.", () => ({
-  part: one(string, "A fragment of a product name."),
-  type: one(Coding, "Idenifying type for this part of the name (e.g. strength part)."),
-}), { required: ["part", "type"] });
+  part: required(one(string, "A fragment of a product name.")),
+  type: required(one(Coding, "Idenifying type for this part of the name (e.g. strength part).")),
+}));
 
 /** Country where the name applies. */
 export type MedicinalProductNameCountryLanguage = R4.MedicinalProductNameCountryLanguage;
 export const MedicinalProductNameCountryLanguage: FhirSchema<MedicinalProductNameCountryLanguage> = backbone("MedicinalProductNameCountryLanguage", "Country where the name applies.", () => ({
-  country: one(CodeableConcept, "Country code for where this name applies."),
+  country: required(one(CodeableConcept, "Country code for where this name applies.")),
   jurisdiction: one(CodeableConcept, "Jurisdiction code for where this name applies."),
-  language: one(CodeableConcept, "Language code for this name."),
-}), { required: ["country", "language"] });
+  language: required(one(CodeableConcept, "Language code for this name.")),
+}));
 
 /** The product's name, including full name and possibly coded parts. */
 export type MedicinalProductName = R4.MedicinalProductName;
 export const MedicinalProductName: FhirSchema<MedicinalProductName> = backbone("MedicinalProductName", "The product's name, including full name and possibly coded parts.", () => ({
-  productName: one(string, "The full product name."),
-  namePart: many(MedicinalProductNameNamePart, "Coding words or phrases of the name."),
-  countryLanguage: many(MedicinalProductNameCountryLanguage, "Country where the name applies."),
-}), { required: ["productName"] });
+  productName: required(one(string, "The full product name.")),
+  namePart: many(MedicinalProductNameNamePart),
+  countryLanguage: many(MedicinalProductNameCountryLanguage),
+}));
 
 /** An operation applied to the product, for manufacturing or adminsitrative purpose. */
 export type MedicinalProductManufacturingBusinessOperation = R4.MedicinalProductManufacturingBusinessOperation;
@@ -48,12 +48,11 @@ export const MedicinalProductSpecialDesignation: FhirSchema<MedicinalProductSpec
   identifier: many(Identifier, "Identifier for the designation, or procedure number."),
   type: one(CodeableConcept, "The type of special designation, e.g. orphan drug, minor use."),
   intendedUse: one(CodeableConcept, "The intended use of the product, e.g. prevention, treatment."),
-  indicationCodeableConcept: one(CodeableConcept, "Condition for which the medicinal use applies. Refers to: MedicinalProductIndication."),
-  indicationReference: one(Reference, "Condition for which the medicinal use applies. Refers to: MedicinalProductIndication."),
+  indication: choice({ CodeableConcept, Reference }, "Condition for which the medicinal use applies. Refers to: MedicinalProductIndication."),
   status: one(CodeableConcept, "For example granted, pending, expired or withdrawn."),
   date: one(dateTime, "Date when the designation was granted."),
   species: one(CodeableConcept, "Animal species for which this applies."),
-}), { choices: { "indication[x]": ["indicationCodeableConcept", "indicationReference"] } });
+}));
 
 /** Detailed definition of a medicinal product, typically for uses other than direct patient care (e.g. regulatory use). */
 export type MedicinalProduct = R4.MedicinalProduct;
@@ -74,9 +73,9 @@ export const MedicinalProduct: FhirSchema<MedicinalProduct> = domainResource("Me
   masterFile: many(Reference, "A master file for to the medicinal product (e.g. Pharmacovigilance System Master File). Refers to: DocumentReference."),
   contact: many(Reference, "A product specific contact, person (in a role), or an organization. Refers to: Organization, PractitionerRole."),
   clinicalTrial: many(Reference, "Clinical trials or studies that this product is involved in. Refers to: ResearchStudy."),
-  name: many(MedicinalProductName, "The product's name, including full name and possibly coded parts."),
+  name: required(many(MedicinalProductName)),
   crossReference: many(Identifier, "Reference to another product, e.g. for linking authorised to investigational product."),
-  manufacturingBusinessOperation: many(MedicinalProductManufacturingBusinessOperation, "An operation applied to the product, for manufacturing or adminsitrative purpose."),
-  specialDesignation: many(MedicinalProductSpecialDesignation, "Indicates if the medicinal product has an orphan designation for the treatment of a rare disease."),
-}), { required: ["name"] });
+  manufacturingBusinessOperation: many(MedicinalProductManufacturingBusinessOperation),
+  specialDesignation: many(MedicinalProductSpecialDesignation),
+}));
 

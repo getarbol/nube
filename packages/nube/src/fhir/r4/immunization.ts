@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { boolean, date, dateTime, many, one, oneOf, positiveInt, string, uri } from '../fields';
+import { boolean, choice, date, dateTime, many, one, oneOf, positiveInt, required, string, uri } from '../fields';
 import { domainResource } from '../resource';
 import { Annotation, CodeableConcept, Identifier, Quantity, Reference } from './datatypes';
 
@@ -12,8 +12,8 @@ import { Annotation, CodeableConcept, Identifier, Quantity, Reference } from './
 export type ImmunizationPerformer = R4.ImmunizationPerformer;
 export const ImmunizationPerformer: FhirSchema<ImmunizationPerformer> = backbone("ImmunizationPerformer", "Who performed event.", () => ({
   function: one(CodeableConcept, "What type of performance was done."),
-  actor: one(Reference, "Individual or organization who was performing. Refers to: Practitioner, PractitionerRole, Organization."),
-}), { required: ["actor"] });
+  actor: required(one(Reference, "Individual or organization who was performing. Refers to: Practitioner, PractitionerRole, Organization.")),
+}));
 
 /** Educational material presented to patient. */
 export type ImmunizationEducation = R4.ImmunizationEducation;
@@ -38,23 +38,20 @@ export const ImmunizationProtocolApplied: FhirSchema<ImmunizationProtocolApplied
   series: one(string, "Name of vaccine series."),
   authority: one(Reference, "Who is responsible for publishing the recommendations. Refers to: Organization."),
   targetDisease: many(CodeableConcept, "Vaccine preventatable disease being targetted."),
-  doseNumberPositiveInt: one(positiveInt, "Dose number within series."),
-  doseNumberString: one(string, "Dose number within series."),
-  seriesDosesPositiveInt: one(positiveInt, "Recommended number of doses for immunity."),
-  seriesDosesString: one(string, "Recommended number of doses for immunity."),
-}), { choices: { "seriesDoses[x]": ["seriesDosesPositiveInt", "seriesDosesString"] }, requiredChoices: { "doseNumber[x]": ["doseNumberPositiveInt", "doseNumberString"] } });
+  doseNumber: required(choice({ positiveInt, string }, "Dose number within series.")),
+  seriesDoses: choice({ positiveInt, string }, "Recommended number of doses for immunity."),
+}));
 
 /** Describes the event of a patient being administered a vaccine or a record of an immunization as reported by a patient, a clinician or another party. */
 export type Immunization = R4.Immunization;
 export const Immunization: FhirSchema<Immunization> = domainResource("Immunization", "Describes the event of a patient being administered a vaccine or a record of an immunization as reported by a patient, a clinician or another party.", () => ({
   identifier: many(Identifier, "Business identifier."),
-  status: one(oneOf("completed", "entered-in-error", "not-done"), "Indicates the current status of the immunization event."),
+  status: required(one(oneOf("completed", "entered-in-error", "not-done"), "Indicates the current status of the immunization event.")),
   statusReason: one(CodeableConcept, "Reason not done."),
-  vaccineCode: one(CodeableConcept, "Vaccine product administered."),
-  patient: one(Reference, "Who was immunized. Refers to: Patient."),
+  vaccineCode: required(one(CodeableConcept, "Vaccine product administered.")),
+  patient: required(one(Reference, "Who was immunized. Refers to: Patient.")),
   encounter: one(Reference, "Encounter immunization was part of. Refers to: Encounter."),
-  occurrenceDateTime: one(dateTime, "Vaccine administration date."),
-  occurrenceString: one(string, "Vaccine administration date."),
+  occurrence: required(choice({ dateTime, string }, "Vaccine administration date.")),
   recorded: one(dateTime, "When the immunization was first captured in the subject's record."),
   primarySource: one(boolean, "Indicates context the data was recorded in."),
   reportOrigin: one(CodeableConcept, "Indicates the source of a secondarily reported record."),
@@ -65,16 +62,16 @@ export const Immunization: FhirSchema<Immunization> = domainResource("Immunizati
   site: one(CodeableConcept, "Body site vaccine was administered."),
   route: one(CodeableConcept, "How vaccine entered body."),
   doseQuantity: one(Quantity, "Amount of vaccine administered."),
-  performer: many(ImmunizationPerformer, "Who performed event."),
+  performer: many(ImmunizationPerformer),
   note: many(Annotation, "Additional immunization notes."),
   reasonCode: many(CodeableConcept, "Why immunization occurred."),
   reasonReference: many(Reference, "Why immunization occurred. Refers to: Condition, Observation, DiagnosticReport."),
   isSubpotent: one(boolean, "Dose potency."),
   subpotentReason: many(CodeableConcept, "Reason for being subpotent."),
-  education: many(ImmunizationEducation, "Educational material presented to patient."),
+  education: many(ImmunizationEducation),
   programEligibility: many(CodeableConcept, "Patient eligibility for a vaccination program."),
   fundingSource: one(CodeableConcept, "Funding source for the vaccine."),
-  reaction: many(ImmunizationReaction, "Details of a reaction that follows immunization."),
-  protocolApplied: many(ImmunizationProtocolApplied, "Protocol followed by the provider."),
-}), { required: ["status", "vaccineCode", "patient"], requiredChoices: { "occurrence[x]": ["occurrenceDateTime", "occurrenceString"] } });
+  reaction: many(ImmunizationReaction),
+  protocolApplied: many(ImmunizationProtocolApplied),
+}));
 

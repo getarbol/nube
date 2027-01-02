@@ -49,9 +49,9 @@ export const SubstanceSourceMaterialOrganism: FhirSchema<SubstanceSourceMaterial
   species: one(CodeableConcept, "The species of an organism shall be specified; refers to the Latin epithet of the species of the plant/animal; it is present in names for species and infraspecies."),
   intraspecificType: one(CodeableConcept, "The Intraspecific type of an organism shall be specified."),
   intraspecificDescription: one(string, "The intraspecific description of an organism shall be specified based on a controlled vocabulary."),
-  author: many(SubstanceSourceMaterialOrganismAuthor, "4.9.13.6.1 Author type (Conditional)."),
-  hybrid: one(SubstanceSourceMaterialOrganismHybrid, "4.9.13.8.1 Hybrid species maternal organism ID (Optional)."),
-  organismGeneral: one(SubstanceSourceMaterialOrganismOrganismGeneral, "4.9.13.7.1 Kingdom (Conditional)."),
+  author: many(SubstanceSourceMaterialOrganismAuthor),
+  hybrid: one(SubstanceSourceMaterialOrganismHybrid),
+  organismGeneral: one(SubstanceSourceMaterialOrganismOrganismGeneral),
 }));
 
 /** To do. */
@@ -74,8 +74,8 @@ export const SubstanceSourceMaterial: FhirSchema<SubstanceSourceMaterial> = doma
   countryOfOrigin: many(CodeableConcept, "The country where the plant material is harvested or the countries where the plasma is sourced from as laid down in accordance with the Plasma Master File."),
   geographicalLocation: many(string, "The place/region where the plant is harvested or the places/regions where the animal source material has its habitat."),
   developmentStage: one(CodeableConcept, "Stage of life for animals, plants, insects and microorganisms."),
-  fractionDescription: many(SubstanceSourceMaterialFractionDescription, "Many complex materials are fractions of parts of plants, animals, or minerals."),
-  organism: one(SubstanceSourceMaterialOrganism, "This subclause describes the organism which the substance is derived from."),
-  partDescription: many(SubstanceSourceMaterialPartDescription, "To do."),
+  fractionDescription: many(SubstanceSourceMaterialFractionDescription),
+  organism: one(SubstanceSourceMaterialOrganism),
+  partDescription: many(SubstanceSourceMaterialPartDescription),
 }));
 

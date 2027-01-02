@@ -3,7 +3,7 @@
 import type * as R4 from 'fhir/r4';
 
 import type { FhirSchema } from '../fhir-object';
-import { boolean, canonical, dateTime, many, one, oneOf, string, uri } from '../fields';
+import { boolean, canonical, choice, dateTime, many, one, oneOf, required, string, uri } from '../fields';
 import { domainResource } from '../resource';
 import { Annotation, CodeableConcept, Identifier, Period, Quantity, Range, Ratio, Reference, Timing } from './datatypes';
 
@@ -16,23 +16,18 @@ export const ServiceRequest: FhirSchema<ServiceRequest> = domainResource("Servic
   basedOn: many(Reference, "What request fulfills. Refers to: CarePlan, ServiceRequest, MedicationRequest."),
   replaces: many(Reference, "What request replaces. Refers to: ServiceRequest."),
   requisition: one(Identifier, "Composite Request ID."),
-  status: one(oneOf("draft", "active", "on-hold", "revoked", "completed", "entered-in-error", "unknown"), "The status of the order."),
-  intent: one(oneOf("proposal", "plan", "directive", "order", "original-order", "reflex-order", "filler-order", "instance-order", "option"), "Whether the request is a proposal, plan, an original order or a reflex order."),
+  status: required(one(oneOf("draft", "active", "on-hold", "revoked", "completed", "entered-in-error", "unknown"), "The status of the order.")),
+  intent: required(one(oneOf("proposal", "plan", "directive", "order", "original-order", "reflex-order", "filler-order", "instance-order", "option"), "Whether the request is a proposal, plan, an original order or a reflex order.")),
   category: many(CodeableConcept, "Classification of service."),
   priority: one(oneOf("routine", "urgent", "asap", "stat"), "Indicates how quickly the ServiceRequest should be addressed with respect to other requests."),
   doNotPerform: one(boolean, "True if service/procedure should not be performed."),
   code: one(CodeableConcept, "What is being requested/ordered."),
   orderDetail: many(CodeableConcept, "Additional order information."),
-  quantityQuantity: one(Quantity, "Service amount."),
-  quantityRatio: one(Ratio, "Service amount."),
-  quantityRange: one(Range, "Service amount."),
-  subject: one(Reference, "Individual or Entity the service is ordered for. Refers to: Patient, Group, Location, Device."),
+  quantity: choice({ Quantity, Ratio, Range }, "Service amount."),
+  subject: required(one(Reference, "Individual or Entity the service is ordered for. Refers to: Patient, Group, Location, Device.")),
   encounter: one(Reference, "Encounter in which the request was created. Refers to: Encounter."),
-  occurrenceDateTime: one(dateTime, "When service should occur."),
-  occurrencePeriod: one(Period, "When service should occur."),
-  occurrenceTiming: one(Timing, "When service should occur."),
-  asNeededBoolean: one(boolean, "Preconditions for service."),
-  asNeededCodeableConcept: one(CodeableConcept, "Preconditions for service."),
+  occurrence: choice({ dateTime, Period, Timing }, "When service should occur."),
+  asNeeded: choice({ boolean, CodeableConcept }, "Preconditions for service."),
   authoredOn: one(dateTime, "Date request signed."),
   requester: one(Reference, "Who/what is requesting service. Refers to: Practitioner, PractitionerRole, Organization, Patient, RelatedPerson, Device."),
   performerType: one(CodeableConcept, "Performer role."),
@@ -48,5 +43,5 @@ export const ServiceRequest: FhirSchema<ServiceRequest> = domainResource("Servic
   note: many(Annotation, "Comments."),
   patientInstruction: one(string, "Patient or consumer-oriented instructions."),
   relevantHistory: many(Reference, "Request provenance. Refers to: Provenance."),
-}), { required: ["status", "intent", "subject"], choices: { "quantity[x]": ["quantityQuantity", "quantityRatio", "quantityRange"], "occurrence[x]": ["occurrenceDateTime", "occurrencePeriod", "occurrenceTiming"], "asNeeded[x]": ["asNeededBoolean", "asNeededCodeableConcept"] } });
+}));
 

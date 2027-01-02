@@ -3,7 +3,7 @@
 import type * as R4 from 'fhir/r4';
 
 import type { FhirSchema } from '../fhir-object';
-import { boolean, date, dateTime, many, markdown, one, oneOf, string, uri } from '../fields';
+import { boolean, choice, date, dateTime, many, markdown, one, oneOf, required, string, uri } from '../fields';
 import { domainResource } from '../resource';
 import { Attachment, CodeableConcept, ContactDetail, DataRequirement, Identifier, ParameterDefinition, Period, Reference, RelatedArtifact, UsageContext } from './datatypes';
 
@@ -16,11 +16,10 @@ export const Library: FhirSchema<Library> = domainResource("Library", "The Libra
   name: one(string, "Name for this library (computer friendly)."),
   title: one(string, "Name for this library (human friendly)."),
   subtitle: one(string, "Subordinate title of the library."),
-  status: one(oneOf("draft", "active", "retired", "unknown"), "The status of this library."),
+  status: required(one(oneOf("draft", "active", "retired", "unknown"), "The status of this library.")),
   experimental: one(boolean, "For testing purposes, not real usage."),
-  type: one(CodeableConcept, "Identifies the type of library such as a Logic Library, Model Definition, Asset Collection, or Module Definition."),
-  subjectCodeableConcept: one(CodeableConcept, "Type of individual the library content is focused on. Refers to: Group."),
-  subjectReference: one(Reference, "Type of individual the library content is focused on. Refers to: Group."),
+  type: required(one(CodeableConcept, "Identifies the type of library such as a Logic Library, Model Definition, Asset Collection, or Module Definition.")),
+  subject: choice({ CodeableConcept, Reference }, "Type of individual the library content is focused on. Refers to: Group."),
   date: one(dateTime, "Date last changed."),
   publisher: one(string, "Name of the publisher (organization or individual)."),
   contact: many(ContactDetail, "Contact details for the publisher."),
@@ -42,5 +41,5 @@ export const Library: FhirSchema<Library> = domainResource("Library", "The Libra
   parameter: many(ParameterDefinition, "Parameters defined by the library."),
   dataRequirement: many(DataRequirement, "What data is referenced by this library."),
   content: many(Attachment, "Contents of the library, either embedded or referenced."),
-}), { required: ["status", "type"], choices: { "subject[x]": ["subjectCodeableConcept", "subjectReference"] } });
+}));
 

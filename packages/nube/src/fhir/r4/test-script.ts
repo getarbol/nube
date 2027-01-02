@@ -4,62 +4,62 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { boolean, canonical, code, dateTime, id, integer, many, markdown, one, oneOf, string, uri } from '../fields';
+import { boolean, canonical, code, dateTime, id, integer, many, markdown, one, oneOf, required, string, uri } from '../fields';
 import { domainResource } from '../resource';
 import { CodeableConcept, Coding, ContactDetail, Identifier, Reference, UsageContext } from './datatypes';
 
 /** An abstract server representing a client or sender in a message exchange. */
 export type TestScriptOrigin = R4.TestScriptOrigin;
 export const TestScriptOrigin: FhirSchema<TestScriptOrigin> = backbone("TestScriptOrigin", "An abstract server representing a client or sender in a message exchange.", () => ({
-  index: one(integer, "The index of the abstract origin server starting at 1."),
-  profile: one(Coding, "The type of origin profile the test system supports."),
-}), { required: ["index", "profile"] });
+  index: required(one(integer, "The index of the abstract origin server starting at 1.")),
+  profile: required(one(Coding, "The type of origin profile the test system supports.")),
+}));
 
 /** An abstract server representing a destination or receiver in a message exchange. */
 export type TestScriptDestination = R4.TestScriptDestination;
 export const TestScriptDestination: FhirSchema<TestScriptDestination> = backbone("TestScriptDestination", "An abstract server representing a destination or receiver in a message exchange.", () => ({
-  index: one(integer, "The index of the abstract destination server starting at 1."),
-  profile: one(Coding, "The type of destination profile the test system supports."),
-}), { required: ["index", "profile"] });
+  index: required(one(integer, "The index of the abstract destination server starting at 1.")),
+  profile: required(one(Coding, "The type of destination profile the test system supports.")),
+}));
 
 /** Links to the FHIR specification. */
 export type TestScriptMetadataLink = R4.TestScriptMetadataLink;
 export const TestScriptMetadataLink: FhirSchema<TestScriptMetadataLink> = backbone("TestScriptMetadataLink", "Links to the FHIR specification.", () => ({
-  url: one(uri, "URL to the specification."),
+  url: required(one(uri, "URL to the specification.")),
   description: one(string, "Short description."),
-}), { required: ["url"] });
+}));
 
 /** Capabilities that are assumed to function correctly on the FHIR server being tested. */
 export type TestScriptMetadataCapability = R4.TestScriptMetadataCapability;
 export const TestScriptMetadataCapability: FhirSchema<TestScriptMetadataCapability> = backbone("TestScriptMetadataCapability", "Capabilities that are assumed to function correctly on the FHIR server being tested.", () => ({
-  required: one(boolean, "Are the capabilities required?"),
-  validated: one(boolean, "Are the capabilities validated?"),
+  required: required(one(boolean, "Are the capabilities required?")),
+  validated: required(one(boolean, "Are the capabilities validated?")),
   description: one(string, "The expected capabilities of the server."),
   origin: many(integer, "Which origin server these requirements apply to."),
   destination: one(integer, "Which server these requirements apply to."),
   link: many(uri, "Links to the FHIR specification."),
-  capabilities: one(canonical, "Required Capability Statement. Refers to: CapabilityStatement."),
-}), { required: ["required", "validated", "capabilities"] });
+  capabilities: required(one(canonical, "Required Capability Statement. Refers to: CapabilityStatement.")),
+}));
 
 /** Required capability that is assumed to function correctly on the FHIR server being tested. */
 export type TestScriptMetadata = R4.TestScriptMetadata;
 export const TestScriptMetadata: FhirSchema<TestScriptMetadata> = backbone("TestScriptMetadata", "Required capability that is assumed to function correctly on the FHIR server being tested.", () => ({
-  link: many(TestScriptMetadataLink, "Links to the FHIR specification."),
-  capability: many(TestScriptMetadataCapability, "Capabilities that are assumed to function correctly on the FHIR server being tested."),
-}), { required: ["capability"] });
+  link: many(TestScriptMetadataLink),
+  capability: required(many(TestScriptMetadataCapability)),
+}));
 
 /** Fixture in the test script - by reference (uri). */
 export type TestScriptFixture = R4.TestScriptFixture;
 export const TestScriptFixture: FhirSchema<TestScriptFixture> = backbone("TestScriptFixture", "Fixture in the test script - by reference (uri).", () => ({
-  autocreate: one(boolean, "Whether or not to implicitly create the fixture during setup."),
-  autodelete: one(boolean, "Whether or not to implicitly delete the fixture during teardown."),
+  autocreate: required(one(boolean, "Whether or not to implicitly create the fixture during setup.")),
+  autodelete: required(one(boolean, "Whether or not to implicitly delete the fixture during teardown.")),
   resource: one(Reference, "Reference of the resource."),
-}), { required: ["autocreate", "autodelete"] });
+}));
 
 /** Placeholder for evaluated elements. */
 export type TestScriptVariable = R4.TestScriptVariable;
 export const TestScriptVariable: FhirSchema<TestScriptVariable> = backbone("TestScriptVariable", "Placeholder for evaluated elements.", () => ({
-  name: one(string, "Descriptive name for this variable."),
+  name: required(one(string, "Descriptive name for this variable.")),
   defaultValue: one(string, "Default, hard-coded, or user-defined value for this variable."),
   description: one(string, "Natural language description of the variable."),
   expression: one(string, "The FHIRPath expression against the fixture body."),
@@ -67,14 +67,14 @@ export const TestScriptVariable: FhirSchema<TestScriptVariable> = backbone("Test
   hint: one(string, "Hint help text for default value to enter."),
   path: one(string, "XPath or JSONPath against the fixture body."),
   sourceId: one(id, "Fixture Id of source expression or headerField within this variable."),
-}), { required: ["name"] });
+}));
 
 /** Each operation can have one or more header elements. */
 export type TestScriptSetupActionOperationRequestHeader = R4.TestScriptSetupActionOperationRequestHeader;
 export const TestScriptSetupActionOperationRequestHeader: FhirSchema<TestScriptSetupActionOperationRequestHeader> = backbone("TestScriptSetupActionOperationRequestHeader", "Each operation can have one or more header elements.", () => ({
-  field: one(string, "HTTP header field name."),
-  value: one(string, "HTTP headerfield value."),
-}), { required: ["field", "value"] });
+  field: required(one(string, "HTTP header field name.")),
+  value: required(one(string, "HTTP headerfield value.")),
+}));
 
 /** The setup operation to perform. */
 export type TestScriptSetupActionOperation = R4.TestScriptSetupActionOperation;
@@ -86,17 +86,17 @@ export const TestScriptSetupActionOperation: FhirSchema<TestScriptSetupActionOpe
   accept: one(code, "Mime type to accept in the payload of the response, with charset etc."),
   contentType: one(code, "Mime type of the request payload contents, with charset etc."),
   destination: one(integer, "Server responding to the request."),
-  encodeRequestUrl: one(boolean, "Whether or not to send the request url in encoded format."),
+  encodeRequestUrl: required(one(boolean, "Whether or not to send the request url in encoded format.")),
   method: one(oneOf("delete", "get", "options", "patch", "post", "put", "head"), "The HTTP method the test engine MUST use for this operation regardless of any other operation details."),
   origin: one(integer, "Server initiating the request."),
   params: one(string, "Explicitly defined path parameters."),
-  requestHeader: many(TestScriptSetupActionOperationRequestHeader, "Each operation can have one or more header elements."),
+  requestHeader: many(TestScriptSetupActionOperationRequestHeader),
   requestId: one(id, "Fixture Id of mapped request."),
   responseId: one(id, "Fixture Id of mapped response."),
   sourceId: one(id, "Fixture Id of body for PUT and POST requests."),
   targetId: one(id, "Id of fixture used for extracting the [id], [type], and [vid] for GET requests."),
   url: one(string, "Request URL."),
-}), { required: ["encodeRequestUrl"] });
+}));
 
 /** The assertion to perform. */
 export type TestScriptSetupActionAssert = R4.TestScriptSetupActionAssert;
@@ -122,26 +122,26 @@ export const TestScriptSetupActionAssert: FhirSchema<TestScriptSetupActionAssert
   sourceId: one(id, "Fixture Id of source expression or headerField."),
   validateProfileId: one(id, "Profile Id of validation profile reference."),
   value: one(string, "The value to compare to."),
-  warningOnly: one(boolean, "Will this assert produce a warning only on error?"),
-}), { required: ["warningOnly"] });
+  warningOnly: required(one(boolean, "Will this assert produce a warning only on error?")),
+}));
 
 /** A setup operation or assert to perform. */
 export type TestScriptSetupAction = R4.TestScriptSetupAction;
 export const TestScriptSetupAction: FhirSchema<TestScriptSetupAction> = backbone("TestScriptSetupAction", "A setup operation or assert to perform.", () => ({
-  operation: one(TestScriptSetupActionOperation, "The setup operation to perform."),
-  assert: one(TestScriptSetupActionAssert, "The assertion to perform."),
+  operation: one(TestScriptSetupActionOperation),
+  assert: one(TestScriptSetupActionAssert),
 }));
 
 /** A series of required setup operations before tests are executed. */
 export type TestScriptSetup = R4.TestScriptSetup;
 export const TestScriptSetup: FhirSchema<TestScriptSetup> = backbone("TestScriptSetup", "A series of required setup operations before tests are executed.", () => ({
-  action: many(TestScriptSetupAction, "A setup operation or assert to perform."),
-}), { required: ["action"] });
+  action: required(many(TestScriptSetupAction)),
+}));
 
 /** A test operation or assert to perform. */
 export type TestScriptTestAction = R4.TestScriptTestAction;
 export const TestScriptTestAction: FhirSchema<TestScriptTestAction> = backbone("TestScriptTestAction", "A test operation or assert to perform.", () => ({
-  operation: one(TestScriptSetupActionOperation, "The setup operation to perform."),
+  operation: one(TestScriptSetupActionOperation),
   assert: one(TestScriptSetupActionAssert, "The setup assertion to perform."),
 }));
 
@@ -150,30 +150,30 @@ export type TestScriptTest = R4.TestScriptTest;
 export const TestScriptTest: FhirSchema<TestScriptTest> = backbone("TestScriptTest", "A test in this script.", () => ({
   name: one(string, "Tracking/logging name of this test."),
   description: one(string, "Tracking/reporting short description of the test."),
-  action: many(TestScriptTestAction, "A test operation or assert to perform."),
-}), { required: ["action"] });
+  action: required(many(TestScriptTestAction)),
+}));
 
 /** One or more teardown operations to perform. */
 export type TestScriptTeardownAction = R4.TestScriptTeardownAction;
 export const TestScriptTeardownAction: FhirSchema<TestScriptTeardownAction> = backbone("TestScriptTeardownAction", "One or more teardown operations to perform.", () => ({
-  operation: one(TestScriptSetupActionOperation, "The teardown operation to perform."),
-}), { required: ["operation"] });
+  operation: required(one(TestScriptSetupActionOperation, "The teardown operation to perform.")),
+}));
 
 /** A series of required clean up steps. */
 export type TestScriptTeardown = R4.TestScriptTeardown;
 export const TestScriptTeardown: FhirSchema<TestScriptTeardown> = backbone("TestScriptTeardown", "A series of required clean up steps.", () => ({
-  action: many(TestScriptTeardownAction, "One or more teardown operations to perform."),
-}), { required: ["action"] });
+  action: required(many(TestScriptTeardownAction)),
+}));
 
 /** A structured set of tests against a FHIR server or client implementation to determine compliance against the FHIR specification. */
 export type TestScript = R4.TestScript;
 export const TestScript: FhirSchema<TestScript> = domainResource("TestScript", "A structured set of tests against a FHIR server or client implementation to determine compliance against the FHIR specification.", () => ({
-  url: one(uri, "Canonical identifier for this test script, represented as a URI (globally unique)."),
+  url: required(one(uri, "Canonical identifier for this test script, represented as a URI (globally unique).")),
   identifier: one(Identifier, "Additional identifier for the test script."),
   version: one(string, "Business version of the test script."),
-  name: one(string, "Name for this test script (computer friendly)."),
+  name: required(one(string, "Name for this test script (computer friendly).")),
   title: one(string, "Name for this test script (human friendly)."),
-  status: one(oneOf("draft", "active", "retired", "unknown"), "The status of this test script."),
+  status: required(one(oneOf("draft", "active", "retired", "unknown"), "The status of this test script.")),
   experimental: one(boolean, "For testing purposes, not real usage."),
   date: one(dateTime, "Date last changed."),
   publisher: one(string, "Name of the publisher (organization or individual)."),
@@ -183,14 +183,14 @@ export const TestScript: FhirSchema<TestScript> = domainResource("TestScript", "
   jurisdiction: many(CodeableConcept, "Intended jurisdiction for test script (if applicable)."),
   purpose: one(markdown, "Why this test script is defined."),
   copyright: one(markdown, "Use and/or publishing restrictions."),
-  origin: many(TestScriptOrigin, "An abstract server representing a client or sender in a message exchange."),
-  destination: many(TestScriptDestination, "An abstract server representing a destination or receiver in a message exchange."),
-  metadata: one(TestScriptMetadata, "Required capability that is assumed to function correctly on the FHIR server being tested."),
-  fixture: many(TestScriptFixture, "Fixture in the test script - by reference (uri)."),
+  origin: many(TestScriptOrigin),
+  destination: many(TestScriptDestination),
+  metadata: one(TestScriptMetadata),
+  fixture: many(TestScriptFixture),
   profile: many(Reference, "Reference of the validation profile."),
-  variable: many(TestScriptVariable, "Placeholder for evaluated elements."),
-  setup: one(TestScriptSetup, "A series of required setup operations before tests are executed."),
-  test: many(TestScriptTest, "A test in this script."),
-  teardown: one(TestScriptTeardown, "A series of required clean up steps."),
-}), { required: ["url", "name", "status"] });
+  variable: many(TestScriptVariable),
+  setup: one(TestScriptSetup),
+  test: many(TestScriptTest),
+  teardown: one(TestScriptTeardown),
+}));
 

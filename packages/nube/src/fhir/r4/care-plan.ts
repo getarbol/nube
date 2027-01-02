@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { boolean, canonical, dateTime, many, one, oneOf, string, uri } from '../fields';
+import { boolean, canonical, choice, dateTime, many, one, oneOf, required, string, uri } from '../fields';
 import { domainResource } from '../resource';
 import { Annotation, CodeableConcept, Identifier, Period, Quantity, Reference, Timing } from './datatypes';
 
@@ -18,20 +18,17 @@ export const CarePlanActivityDetail: FhirSchema<CarePlanActivityDetail> = backbo
   reasonCode: many(CodeableConcept, "Why activity should be done or why activity was prohibited."),
   reasonReference: many(Reference, "Why activity is needed. Refers to: Condition, Observation, DiagnosticReport, DocumentReference."),
   goal: many(Reference, "Goals this activity relates to. Refers to: Goal."),
-  status: one(oneOf("not-started", "scheduled", "in-progress", "on-hold", "completed", "cancelled", "stopped", "unknown", "entered-in-error"), "Identifies what progress is being made for the specific activity."),
+  status: required(one(oneOf("not-started", "scheduled", "in-progress", "on-hold", "completed", "cancelled", "stopped", "unknown", "entered-in-error"), "Identifies what progress is being made for the specific activity.")),
   statusReason: one(CodeableConcept, "Reason for current status."),
   doNotPerform: one(boolean, "If true, activity is prohibiting action."),
-  scheduledTiming: one(Timing, "When activity is to occur."),
-  scheduledPeriod: one(Period, "When activity is to occur."),
-  scheduledString: one(string, "When activity is to occur."),
+  scheduled: choice({ Timing, Period, string }, "When activity is to occur."),
   location: one(Reference, "Where it should happen. Refers to: Location."),
   performer: many(Reference, "Who will be responsible? Refers to: Practitioner, PractitionerRole, Organization, RelatedPerson, Patient, CareTeam, HealthcareService, Device."),
-  productCodeableConcept: one(CodeableConcept, "What is to be administered/supplied. Refers to: Medication, Substance."),
-  productReference: one(Reference, "What is to be administered/supplied. Refers to: Medication, Substance."),
+  product: choice({ CodeableConcept, Reference }, "What is to be administered/supplied. Refers to: Medication, Substance."),
   dailyAmount: one(Quantity, "How to consume/day?"),
   quantity: one(Quantity, "How much to administer/supply/consume."),
   description: one(string, "Extra info describing activity to perform."),
-}), { required: ["status"], choices: { "scheduled[x]": ["scheduledTiming", "scheduledPeriod", "scheduledString"], "product[x]": ["productCodeableConcept", "productReference"] } });
+}));
 
 /** Action to occur as part of plan. */
 export type CarePlanActivity = R4.CarePlanActivity;
@@ -40,7 +37,7 @@ export const CarePlanActivity: FhirSchema<CarePlanActivity> = backbone("CarePlan
   outcomeReference: many(Reference, "Appointment, Encounter, Procedure, etc."),
   progress: many(Annotation, "Comments about the activity status/progress."),
   reference: one(Reference, "Activity details defined in specific resource. Refers to: Appointment, CommunicationRequest, DeviceRequest, MedicationRequest, NutritionOrder, Task, ServiceRequest, VisionPrescription, RequestGroup."),
-  detail: one(CarePlanActivityDetail, "In-line definition of activity."),
+  detail: one(CarePlanActivityDetail),
 }));
 
 /** Describes the intention of how one or more practitioners intend to deliver care for a particular patient, group or community for a period of time, possibly limited to care for a specific condition or set of conditions. */
@@ -52,12 +49,12 @@ export const CarePlan: FhirSchema<CarePlan> = domainResource("CarePlan", "Descri
   basedOn: many(Reference, "Fulfills CarePlan. Refers to: CarePlan."),
   replaces: many(Reference, "CarePlan replaced by this CarePlan. Refers to: CarePlan."),
   partOf: many(Reference, "Part of referenced CarePlan. Refers to: CarePlan."),
-  status: one(oneOf("draft", "active", "on-hold", "revoked", "completed", "entered-in-error", "unknown"), "Indicates whether the plan is currently being acted upon, represents future intentions or is now a historical record."),
-  intent: one(oneOf("proposal", "plan", "order", "option"), "Indicates the level of authority/intentionality associated with the care plan and where the care plan fits into the workflow chain."),
+  status: required(one(oneOf("draft", "active", "on-hold", "revoked", "completed", "entered-in-error", "unknown"), "Indicates whether the plan is currently being acted upon, represents future intentions or is now a historical record.")),
+  intent: required(one(oneOf("proposal", "plan", "order", "option"), "Indicates the level of authority/intentionality associated with the care plan and where the care plan fits into the workflow chain.")),
   category: many(CodeableConcept, "Type of plan."),
   title: one(string, "Human-friendly name for the care plan."),
   description: one(string, "Summary of nature of plan."),
-  subject: one(Reference, "Who the care plan is for. Refers to: Patient, Group."),
+  subject: required(one(Reference, "Who the care plan is for. Refers to: Patient, Group.")),
   encounter: one(Reference, "Encounter created as part of. Refers to: Encounter."),
   period: one(Period, "Time period plan covers."),
   created: one(dateTime, "Date record was first recorded."),
@@ -67,7 +64,7 @@ export const CarePlan: FhirSchema<CarePlan> = domainResource("CarePlan", "Descri
   addresses: many(Reference, "Health issues this plan addresses. Refers to: Condition."),
   supportingInfo: many(Reference, "Information considered as part of plan."),
   goal: many(Reference, "Desired outcome of plan. Refers to: Goal."),
-  activity: many(CarePlanActivity, "Action to occur as part of plan."),
+  activity: many(CarePlanActivity),
   note: many(Annotation, "Comments about the plan."),
-}), { required: ["status", "intent", "subject"] });
+}));
 

@@ -4,16 +4,15 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { boolean, many, one, oneOf, string } from '../fields';
+import { boolean, choice, many, one, oneOf, required, string } from '../fields';
 import { domainResource } from '../resource';
 import { CodeableConcept, Identifier, Quantity, Range, Reference } from './datatypes';
 
 /** Additive associated with container. */
 export type SpecimenDefinitionTypeTestedContainerAdditive = R4.SpecimenDefinitionTypeTestedContainerAdditive;
 export const SpecimenDefinitionTypeTestedContainerAdditive: FhirSchema<SpecimenDefinitionTypeTestedContainerAdditive> = backbone("SpecimenDefinitionTypeTestedContainerAdditive", "Additive associated with container.", () => ({
-  additiveCodeableConcept: one(CodeableConcept, "Additive associated with container. Refers to: Substance."),
-  additiveReference: one(Reference, "Additive associated with container. Refers to: Substance."),
-}), { requiredChoices: { "additive[x]": ["additiveCodeableConcept", "additiveReference"] } });
+  additive: required(choice({ CodeableConcept, Reference }, "Additive associated with container. Refers to: Substance.")),
+}));
 
 /** The specimen's container. */
 export type SpecimenDefinitionTypeTestedContainer = R4.SpecimenDefinitionTypeTestedContainer;
@@ -23,11 +22,10 @@ export const SpecimenDefinitionTypeTestedContainer: FhirSchema<SpecimenDefinitio
   cap: one(CodeableConcept, "Color of container cap."),
   description: one(string, "Container description."),
   capacity: one(Quantity, "Container capacity."),
-  minimumVolumeQuantity: one(Quantity, "Minimum volume."),
-  minimumVolumeString: one(string, "Minimum volume."),
-  additive: many(SpecimenDefinitionTypeTestedContainerAdditive, "Additive associated with container."),
+  minimumVolume: choice({ Quantity, string }, "Minimum volume."),
+  additive: many(SpecimenDefinitionTypeTestedContainerAdditive),
   preparation: one(string, "Specimen container preparation."),
-}), { choices: { "minimumVolume[x]": ["minimumVolumeQuantity", "minimumVolumeString"] } });
+}));
 
 /** Specimen handling before testing. */
 export type SpecimenDefinitionTypeTestedHandling = R4.SpecimenDefinitionTypeTestedHandling;
@@ -43,13 +41,13 @@ export type SpecimenDefinitionTypeTested = R4.SpecimenDefinitionTypeTested;
 export const SpecimenDefinitionTypeTested: FhirSchema<SpecimenDefinitionTypeTested> = backbone("SpecimenDefinitionTypeTested", "Specimen in container intended for testing by lab.", () => ({
   isDerived: one(boolean, "Primary or secondary specimen."),
   type: one(CodeableConcept, "Type of intended specimen."),
-  preference: one(oneOf("preferred", "alternate"), "The preference for this type of conditioned specimen."),
-  container: one(SpecimenDefinitionTypeTestedContainer, "The specimen's container."),
+  preference: required(one(oneOf("preferred", "alternate"), "The preference for this type of conditioned specimen.")),
+  container: one(SpecimenDefinitionTypeTestedContainer),
   requirement: one(string, "Specimen requirements."),
   retentionTime: one(Quantity, "Specimen retention time."),
   rejectionCriterion: many(CodeableConcept, "Rejection criterion."),
-  handling: many(SpecimenDefinitionTypeTestedHandling, "Specimen handling before testing."),
-}), { required: ["preference"] });
+  handling: many(SpecimenDefinitionTypeTestedHandling),
+}));
 
 /** A kind of specimen with associated set of requirements. */
 export type SpecimenDefinition = R4.SpecimenDefinition;
@@ -59,6 +57,6 @@ export const SpecimenDefinition: FhirSchema<SpecimenDefinition> = domainResource
   patientPreparation: many(CodeableConcept, "Patient preparation for collection."),
   timeAspect: one(string, "Time aspect for collection."),
   collection: many(CodeableConcept, "Specimen collection procedure."),
-  typeTested: many(SpecimenDefinitionTypeTested, "Specimen in container intended for testing by lab."),
+  typeTested: many(SpecimenDefinitionTypeTested),
 }));
 

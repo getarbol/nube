@@ -211,6 +211,8 @@ class Module {
   }
 }
 
+/** The path of the part of a type that a field holds: its own, or that of the one it refers to. */
+const partHeld = ({ path, contentReference }: Element): string => contentReference?.slice(1) ?? path;
 /** The name of a part of a type, such as `EncounterParticipant` for `Encounter.participant`. */
 const toTypeName = (path: string): string => path.split('.').map(upperFirst).join('');
 /**
@@ -219,6 +221,8 @@ const toTypeName = (path: string): string => path.split('.').map(upperFirst).joi
  */
 const dependent = new Set<string>();
 const taken = new Map<string, string>();
+/** What each part of a type says of itself, by its path. A field that holds it says the same. */
+const described = new Map<string, string>();
 
 const INHERITED = ['id', 'extension', 'modifierExtension'];
 const OF_RESOURCE = [...INHERITED, 'meta', 'implicitRules', 'language', 'text', 'contained'];
@@ -230,15 +234,12 @@ interface Declared {
   builder: string;
 }
 
-/** One type: each of its fields, and the rules that no field says alone. */
+/** One type: each of its fields. */
 class Declaration {
   readonly #module: Module;
   readonly #elements: Element[];
   readonly #type: Declared;
   readonly #fields: string[] = [];
-  readonly #required: string[] = [];
-  readonly #choices = new Map<string, string[]>();
-  readonly #requiredChoices = new Map<string, string[]>();
 
   constructor(module: Module, elements: Element[], type: Declared) {
     this.#module = module;
@@ -261,27 +262,32 @@ class Declaration {
     });
   }
 
-  /** One field, named `as`. */
-  #add(element: Element, as: string, schema: string): void {
-    const isList = element.max !== '1';
-    const isRequired = element.min > 0 && !element.path.endsWith('[x]');
-    const listHolder = COLLECTIONS.has(element.path) ? 'collection' : 'many';
-    const holder = isList ? listHolder : 'one';
+  /** One field, with what it holds: one value, a list, or a choice. */
+  #add(field: string, element: Element, [holder, held]: readonly [holder: string, held: string]): void {
+    const isRequired = element.min > 0;
+    const description = describe(element);
+    const words = described.get(partHeld(element)) === description ? '' : `, ${quoted(description)}`;
+    const written = `${holder}(${held}${words})`;
     this.#module.fields.add(holder);
-    this.#fields.push(`  ${as}: ${holder}(${schema}, ${quoted(describe(element))}),`);
     if (isRequired) {
-      this.#required.push(as);
+      this.#module.fields.add('required');
     }
+    this.#fields.push(`  ${field}: ${isRequired ? `required(${written})` : written},`);
   }
 
-  /** A choice, such as `onset[x]`: one field for each type it may be of. */
-  #addChoice(element: Element, choice: string): void {
-    const names = (element.type ?? []).map((type) => {
-      const as = `${choice.slice(0, -3)}${upperFirst(type.code)}`;
-      this.#add(element, as, this.#module.held(type, element));
-      return as;
+  /** A field of one type, which may be a list. */
+  #addHeld(field: string, element: Element, schema: string): void {
+    const listHolder = COLLECTIONS.has(element.path) ? 'collection' : 'many';
+    this.#add(field, element, [element.max === '1' ? 'one' : listHolder, schema]);
+  }
+
+  /** A choice, such as `onset[x]`: the schema of each type it may be of, by the name of the type. */
+  #addChoice(element: Element, field: string): void {
+    const types = (element.type ?? []).map((type) => {
+      const schema = this.#module.held(type, element);
+      return schema === type.code ? schema : `${type.code}: ${schema}`;
     });
-    (element.min > 0 ? this.#requiredChoices : this.#choices).set(choice, names);
+    this.#add(field.replace('[x]', ''), element, ['choice', `{ ${types.join(', ')} }`]);
   }
 
   /**
@@ -306,7 +312,7 @@ class Declaration {
       this.#module.fields.add('itself');
     }
     const name = toTypeName(target);
-    this.#add(element, field, isInside ? `itself(${quoted(name)})` : name);
+    this.#addHeld(field, element, isInside ? `itself(${quoted(name)})` : name);
   }
 
   /** Whether a part names a type that is around this one, or around one that this one is inside of. */
@@ -330,22 +336,10 @@ class Declaration {
     } else if (referred !== undefined || type?.code === 'BackboneElement' || type?.code === 'Element') {
       this.#addPart(element, field, referred);
     } else if (type) {
-      this.#add(element, field, this.#module.held(type, element));
+      this.#addHeld(field, element, this.#module.held(type, element));
     } else {
       throw new Error(`${element.path} has no type.`);
     }
-  }
-
-  /** The rules of the type, as the third argument of its builder, or nothing. */
-  #rules(): string {
-    const list = (choices: Map<string, string[]>) =>
-      `{ ${[...choices].map(([choice, held]) => `${quoted(choice)}: [${literal(held).join(', ')}]`).join(', ')} }`;
-    const rules = [
-      ...(this.#required.length > 0 ? [`required: [${literal(this.#required).join(', ')}]`] : []),
-      ...(this.#choices.size > 0 ? [`choices: ${list(this.#choices)}`] : []),
-      ...(this.#requiredChoices.size > 0 ? [`requiredChoices: ${list(this.#requiredChoices)}`] : []),
-    ];
-    return rules.length > 0 ? `, { ${rules.join(', ')} }` : '';
   }
 
   write(): void {
@@ -365,7 +359,7 @@ class Declaration {
           ? [schema]
           : [`${comment(description)}export type ${name} = ${type};`, `export ${schema}`]),
         ...this.#fields,
-        `})${this.#rules()});`,
+        '}));',
         '',
       ].join('\n'),
     );
@@ -379,6 +373,7 @@ const declare = (module: Module, elements: Element[], type: Declared): void => {
     throw new Error(`${type.path} and ${taken.get(name)} would both be ${name}.`);
   }
   taken.set(name, type.path);
+  described.set(type.path, type.description);
   new Declaration(module, elements, type).write();
 };
 

@@ -4,25 +4,24 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { dateTime, itself, many, one, oneOf, string } from '../fields';
+import { choice, dateTime, itself, many, one, oneOf, required, string } from '../fields';
 import { domainResource } from '../resource';
 import { CodeableConcept, Identifier, Narrative, Period, Reference } from './datatypes';
 
 /** Attests to accuracy of composition. */
 export type CompositionAttester = R4.CompositionAttester;
 export const CompositionAttester: FhirSchema<CompositionAttester> = backbone("CompositionAttester", "Attests to accuracy of composition.", () => ({
-  mode: one(oneOf("personal", "professional", "legal", "official"), "The type of attestation the authenticator offers."),
+  mode: required(one(oneOf("personal", "professional", "legal", "official"), "The type of attestation the authenticator offers.")),
   time: one(dateTime, "When the composition was attested."),
   party: one(Reference, "Who attested the composition. Refers to: Patient, RelatedPerson, Practitioner, PractitionerRole, Organization."),
-}), { required: ["mode"] });
+}));
 
 /** Relationships to other compositions/documents. */
 export type CompositionRelatesTo = R4.CompositionRelatesTo;
 export const CompositionRelatesTo: FhirSchema<CompositionRelatesTo> = backbone("CompositionRelatesTo", "Relationships to other compositions/documents.", () => ({
-  code: one(oneOf("replaces", "transforms", "signs", "appends"), "The type of relationship that this composition has with anther composition or document."),
-  targetIdentifier: one(Identifier, "Target of the relationship. Refers to: Composition."),
-  targetReference: one(Reference, "Target of the relationship. Refers to: Composition."),
-}), { required: ["code"], requiredChoices: { "target[x]": ["targetIdentifier", "targetReference"] } });
+  code: required(one(oneOf("replaces", "transforms", "signs", "appends"), "The type of relationship that this composition has with anther composition or document.")),
+  target: required(choice({ Identifier, Reference }, "Target of the relationship. Refers to: Composition.")),
+}));
 
 /** The clinical service(s) being documented. */
 export type CompositionEvent = R4.CompositionEvent;
@@ -51,19 +50,19 @@ export const CompositionSection: FhirSchema<CompositionSection> = backbone("Comp
 export type Composition = R4.Composition;
 export const Composition: FhirSchema<Composition> = domainResource("Composition", "A set of healthcare-related information that is assembled together into a single logical package that provides a single coherent statement of meaning, establishes its own context and that has clinical attestation with regard to who is making the statement.", () => ({
   identifier: one(Identifier, "Version-independent identifier for the Composition."),
-  status: one(oneOf("preliminary", "final", "amended", "entered-in-error"), "The workflow/clinical status of this composition."),
-  type: one(CodeableConcept, "Kind of composition (LOINC if possible)."),
+  status: required(one(oneOf("preliminary", "final", "amended", "entered-in-error"), "The workflow/clinical status of this composition.")),
+  type: required(one(CodeableConcept, "Kind of composition (LOINC if possible).")),
   category: many(CodeableConcept, "Categorization of Composition."),
   subject: one(Reference, "Who and/or what the composition is about."),
   encounter: one(Reference, "Context of the Composition. Refers to: Encounter."),
-  date: one(dateTime, "Composition editing time."),
-  author: many(Reference, "Who and/or what authored the composition. Refers to: Practitioner, PractitionerRole, Device, Patient, RelatedPerson, Organization."),
-  title: one(string, "Human Readable name/title."),
+  date: required(one(dateTime, "Composition editing time.")),
+  author: required(many(Reference, "Who and/or what authored the composition. Refers to: Practitioner, PractitionerRole, Device, Patient, RelatedPerson, Organization.")),
+  title: required(one(string, "Human Readable name/title.")),
   confidentiality: one(oneOf("U", "L", "M", "N", "R", "V"), "As defined by affinity domain."),
-  attester: many(CompositionAttester, "Attests to accuracy of composition."),
+  attester: many(CompositionAttester),
   custodian: one(Reference, "Organization which maintains the composition. Refers to: Organization."),
-  relatesTo: many(CompositionRelatesTo, "Relationships to other compositions/documents."),
-  event: many(CompositionEvent, "The clinical service(s) being documented."),
-  section: many(CompositionSection, "Composition is broken into sections."),
-}), { required: ["status", "type", "date", "author", "title"] });
+  relatesTo: many(CompositionRelatesTo),
+  event: many(CompositionEvent),
+  section: many(CompositionSection),
+}));
 

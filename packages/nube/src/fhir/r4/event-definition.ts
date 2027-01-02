@@ -3,7 +3,7 @@
 import type * as R4 from 'fhir/r4';
 
 import type { FhirSchema } from '../fhir-object';
-import { boolean, date, dateTime, many, markdown, one, oneOf, string, uri } from '../fields';
+import { boolean, choice, date, dateTime, many, markdown, one, oneOf, required, string, uri } from '../fields';
 import { domainResource } from '../resource';
 import { CodeableConcept, ContactDetail, Identifier, Period, Reference, RelatedArtifact, TriggerDefinition, UsageContext } from './datatypes';
 
@@ -16,10 +16,9 @@ export const EventDefinition: FhirSchema<EventDefinition> = domainResource("Even
   name: one(string, "Name for this event definition (computer friendly)."),
   title: one(string, "Name for this event definition (human friendly)."),
   subtitle: one(string, "Subordinate title of the event definition."),
-  status: one(oneOf("draft", "active", "retired", "unknown"), "The status of this event definition."),
+  status: required(one(oneOf("draft", "active", "retired", "unknown"), "The status of this event definition.")),
   experimental: one(boolean, "For testing purposes, not real usage."),
-  subjectCodeableConcept: one(CodeableConcept, "Type of individual the event definition is focused on. Refers to: Group."),
-  subjectReference: one(Reference, "Type of individual the event definition is focused on. Refers to: Group."),
+  subject: choice({ CodeableConcept, Reference }, "Type of individual the event definition is focused on. Refers to: Group."),
   date: one(dateTime, "Date last changed."),
   publisher: one(string, "Name of the publisher (organization or individual)."),
   contact: many(ContactDetail, "Contact details for the publisher."),
@@ -38,6 +37,6 @@ export const EventDefinition: FhirSchema<EventDefinition> = domainResource("Even
   reviewer: many(ContactDetail, "Who reviewed the content."),
   endorser: many(ContactDetail, "Who endorsed the content."),
   relatedArtifact: many(RelatedArtifact, "Additional documentation, citations, etc."),
-  trigger: many(TriggerDefinition, "\"when\" the event occurs (multiple = 'or')."),
-}), { required: ["status", "trigger"], choices: { "subject[x]": ["subjectCodeableConcept", "subjectReference"] } });
+  trigger: required(many(TriggerDefinition, "\"when\" the event occurs (multiple = 'or').")),
+}));
 

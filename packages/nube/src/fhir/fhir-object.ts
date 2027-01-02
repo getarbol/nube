@@ -7,6 +7,8 @@ import type { TSchema } from 'typebox';
 import { Memory } from 'typebox/system';
 
 import { named } from '../core/schemas/named';
+import { one } from './fields';
+import type { Choice, Required } from './fields';
 
 /** The schema of a FHIR type `T`: a TypeBox object, for `Type.Pick`, `Type.Omit` and `.properties`. */
 export type FhirSchema<T> = Type.TObject<{
@@ -14,19 +16,6 @@ export type FhirSchema<T> = Type.TObject<{
     ? Type.TOptional<Type.TUnsafe<T[Field]>>
     : Type.TUnsafe<T[Field]>;
 }>;
-
-/** The fields of a choice by its name, such as `onset[x]`: `onsetDateTime`, `onsetAge` and the rest. */
-type Choices = Readonly<Record<string, readonly string[]>>;
-
-/** What a type says of its fields beside what each holds. */
-export interface Rules {
-  /** The fields a value never lacks. */
-  readonly required?: readonly string[];
-  /** The choices of which a value has one field at most. */
-  readonly choices?: Choices;
-  /** The choices of which a value has one field. */
-  readonly requiredChoices?: Choices;
-}
 
 /** The fields of each choice of a type, by its schema: a value has one of them at most. */
 export const typeChoices = new WeakMap<object, readonly (readonly string[])[]>();
@@ -81,74 +70,102 @@ const aligned = (written: Record<string, unknown>, name: string): boolean => {
   return positionsMatch(facts, details) && positionsMatch(details, facts);
 };
 
-/** How many fields of a choice a value has. A primitive that has only extensions counts. */
-const countFields = (written: object, names: readonly string[]): number =>
-  names.filter((name) => Object.hasOwn(written, name) || Object.hasOwn(written, `_${name}`)).length;
-
-/** What a value that breaks the rule of a choice is told. */
-const choiceMessage = (choices: Choices, amount: string): string[] =>
-  Object.entries(choices).map(
-    ([choice, names]) =>
-      `must have ${amount} ${choice}${names.length > LISTED ? '' : `: ${names.join(', ')}`}`,
-  );
-
 /**
  * The fields of a type, by name. A function says them, so a bundler leaves out a type that nothing uses with
  * all it holds: a Worker that keeps patients carries no `Questionnaire`.
  */
-export type Fields = () => Record<string, TSchema>;
+export type Fields = () => Record<string, TSchema | Choice | Required>;
 
-/** A type's fields, and what else it says of them. */
+/** A field as its type declares it, and what it is in JSON: one field, or one for each type of a choice. */
+interface Declared {
+  readonly name: string;
+  readonly isRequired: boolean;
+  readonly isChoice: boolean;
+  readonly schemas: readonly (readonly [name: string, schema: TSchema])[];
+}
+
+const readField = ([name, field]: [string, TSchema | Choice | Required]): Declared => {
+  const { held, isRequired } = 'isRequired' in field ? field : { held: field, isRequired: false };
+  if (!('types' in held)) {
+    return { name, isRequired, isChoice: false, schemas: [[name, held]] };
+  }
+  const schemas = Object.entries(held.types).map(
+    ([type, schema]) =>
+      [`${name}${type.charAt(0).toUpperCase()}${type.slice(1)}`, one(schema, held.description)] as const,
+  );
+  return { name: `${name}[x]`, isRequired, isChoice: true, schemas };
+};
+const schemasByName = (fields: readonly Declared[]): Record<string, TSchema> =>
+  Object.fromEntries(fields.flatMap(({ schemas }) => schemas));
+
+/** How many fields of a choice a value has. A primitive that has only extensions counts. */
+const countFields = (written: object, { schemas }: Declared): number =>
+  schemas.filter(([name]) => Object.hasOwn(written, name) || Object.hasOwn(written, `_${name}`)).length;
+const isChosen = (written: object, choice: Declared): boolean => {
+  const count = countFields(written, choice);
+  return count === 1 || (count === 0 && !choice.isRequired);
+};
+/** What a value that breaks the rule of a choice is told. */
+const choiceMessage = ({ name, isRequired, schemas }: Declared): string => {
+  const names = schemas.length > LISTED ? '' : `: ${schemas.map(([field]) => field).join(', ')}`;
+  return `must have ${isRequired ? 'one' : 'at most one'} ${name}${names}`;
+};
+
+/** What a FHIR type has beside its name. */
 interface Declaration {
-  /** Those every type of its kind has. */
+  /** The fields that every type of its kind has. */
   readonly common?: Fields;
   /** Its own, by name. */
   readonly fields: Fields;
   /** `Element`, for the `_name` of its primitives. */
   readonly element?: TSchema;
-  readonly rules?: Rules;
 }
 
 /** A FHIR type as a closed object, a component of OpenAPI by the name FHIR gives it. */
 export const fhirObject = <T>(
   name: string,
   description: string,
-  { common, fields, element, rules = {} }: Declaration,
+  { common = () => ({}), fields, element }: Declaration,
 ): FhirSchema<T> => {
-  const { choices = {}, requiredChoices = {} } = rules;
-  const required = new Set(rules.required);
-  const own = fields();
-  const all = { ...common?.(), ...own, ...(element ? besides(own, element) : {}) };
-  const repeated = Object.entries(own)
-    .filter(([field, held]) => 'items' in held && Object.hasOwn(all, `_${field}`))
-    .map(([field]) => field);
-  const schema = Type.Object(
+  const shared = Object.entries(common()).map(readField);
+  const declared = Object.entries(fields()).map(readField);
+  const required = new Set(
+    [...shared, ...declared].filter(({ isRequired }) => isRequired).map((one) => one.name),
+  );
+  const own = schemasByName(declared);
+  const all = { ...schemasByName(shared), ...own, ...(element ? besides(own, element) : {}) };
+  const schema: TSchema = Type.Object(
     Object.fromEntries(
       Object.entries(all).map(([field, held]) => [field, required.has(field) ? held : Type.Optional(held)]),
     ),
     { $id: name, additionalProperties: false, description },
   );
-  const atMostOne = Object.values(choices);
-  const exactlyOne = Object.values(requiredChoices);
-  const ruled =
-    atMostOne.length + exactlyOne.length === 0
+  // A message says first the choices that a value always makes.
+  const choices = declared
+    .filter(({ isChoice }) => isChoice)
+    .toSorted((first, second) => Number(second.isRequired) - Number(first.isRequired));
+  const chosen =
+    choices.length === 0
       ? schema
       : Type.Refine(
           schema,
-          (written) =>
-            atMostOne.every((names) => countFields(written, names) <= 1) &&
-            exactlyOne.every((names) => countFields(written, names) === 1),
-          () =>
-            [...choiceMessage(requiredChoices, 'one'), ...choiceMessage(choices, 'at most one')].join('; '),
+          (written) => choices.every((choice) => isChosen(written as object, choice)),
+          () => choices.map(choiceMessage).join('; '),
         );
+  const repeated = Object.entries(own)
+    .filter(([field, held]) => 'items' in held && Object.hasOwn(all, `_${field}`))
+    .map(([field]) => field);
   const checked =
     repeated.length === 0
-      ? ruled
+      ? chosen
       : Type.Refine(
-          ruled,
-          (written) => repeated.every((field) => aligned(written, field)),
+          chosen,
+          (written) => repeated.every((field) => aligned(written as Record<string, unknown>, field)),
           () => 'a null in a repeated primitive needs an element in the same position in its companion list',
         );
-  typeChoices.set(checked, [...atMostOne, ...exactlyOne]);
+  typeChoices.set(
+    checked,
+    choices.map(({ schemas }) => schemas.map(([field]) => field)),
+  );
   return named(checked) as unknown as FhirSchema<T>;
 };

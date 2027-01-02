@@ -4,17 +4,15 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { canonical, dateTime, many, one, oneOf, string, uri } from '../fields';
+import { canonical, choice, dateTime, many, one, oneOf, required, string, uri } from '../fields';
 import { domainResource } from '../resource';
 import { Annotation, Attachment, CodeableConcept, Identifier, Reference } from './datatypes';
 
 /** Message payload. */
 export type CommunicationPayload = R4.CommunicationPayload;
 export const CommunicationPayload: FhirSchema<CommunicationPayload> = backbone("CommunicationPayload", "Message payload.", () => ({
-  contentString: one(string, "Message part content."),
-  contentAttachment: one(Attachment, "Message part content."),
-  contentReference: one(Reference, "Message part content."),
-}), { requiredChoices: { "content[x]": ["contentString", "contentAttachment", "contentReference"] } });
+  content: required(choice({ string, Attachment, Reference }, "Message part content.")),
+}));
 
 /** An occurrence of information being transmitted; e.g. an alert that was sent to a responsible provider, a public health agency that was notified about a reportable condition. */
 export type Communication = R4.Communication;
@@ -25,7 +23,7 @@ export const Communication: FhirSchema<Communication> = domainResource("Communic
   basedOn: many(Reference, "Request fulfilled by this communication."),
   partOf: many(Reference, "Part of this action."),
   inResponseTo: many(Reference, "Reply to. Refers to: Communication."),
-  status: one(oneOf("preparation", "in-progress", "not-done", "on-hold", "stopped", "completed", "entered-in-error", "unknown"), "The status of the transmission."),
+  status: required(one(oneOf("preparation", "in-progress", "not-done", "on-hold", "stopped", "completed", "entered-in-error", "unknown"), "The status of the transmission.")),
   statusReason: one(CodeableConcept, "Reason for current status."),
   category: many(CodeableConcept, "Message category."),
   priority: one(oneOf("routine", "urgent", "asap", "stat"), "Characterizes how quickly the planned or in progress communication must be addressed."),
@@ -40,7 +38,7 @@ export const Communication: FhirSchema<Communication> = domainResource("Communic
   sender: one(Reference, "Message sender. Refers to: Device, Organization, Patient, Practitioner, PractitionerRole, RelatedPerson, HealthcareService."),
   reasonCode: many(CodeableConcept, "Indication for message."),
   reasonReference: many(Reference, "Why was communication done? Refers to: Condition, Observation, DiagnosticReport, DocumentReference."),
-  payload: many(CommunicationPayload, "Message payload."),
+  payload: many(CommunicationPayload),
   note: many(Annotation, "Comments made about the communication."),
-}), { required: ["status"] });
+}));
 

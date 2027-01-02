@@ -28,7 +28,7 @@ export const Organization: FhirSchema<Organization> = domainResource("Organizati
   telecom: many(ContactPoint, "A contact detail for the organization."),
   address: many(Address, "An address for the organization."),
   partOf: one(Reference, "The organization of which this organization forms a part. Refers to: Organization."),
-  contact: many(OrganizationContact, "Contact for the organization for a certain purpose."),
+  contact: many(OrganizationContact),
   endpoint: many(Reference, "Technical endpoints providing access to services operated for the organization. Refers to: Endpoint."),
 }));
 

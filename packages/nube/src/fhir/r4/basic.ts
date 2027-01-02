@@ -3,7 +3,7 @@
 import type * as R4 from 'fhir/r4';
 
 import type { FhirSchema } from '../fhir-object';
-import { date, many, one } from '../fields';
+import { date, many, one, required } from '../fields';
 import { domainResource } from '../resource';
 import { CodeableConcept, Identifier, Reference } from './datatypes';
 
@@ -11,9 +11,9 @@ import { CodeableConcept, Identifier, Reference } from './datatypes';
 export type Basic = R4.Basic;
 export const Basic: FhirSchema<Basic> = domainResource("Basic", "Basic is used for handling concepts not yet defined in FHIR, narrative-only resources that don't map to an existing resource, and custom resources not appropriate for inclusion in the FHIR specification.", () => ({
   identifier: many(Identifier, "Business identifier."),
-  code: one(CodeableConcept, "Kind of Resource."),
+  code: required(one(CodeableConcept, "Kind of Resource.")),
   subject: one(Reference, "Identifies the focus of this resource."),
   created: one(date, "When created."),
   author: one(Reference, "Who created. Refers to: Practitioner, PractitionerRole, Patient, RelatedPerson, Organization."),
-}), { required: ["code"] });
+}));
 

@@ -3,7 +3,7 @@
 import type * as R4 from 'fhir/r4';
 
 import type { FhirSchema } from '../fhir-object';
-import { boolean, canonical, date, dateTime, many, markdown, one, oneOf, string, uri } from '../fields';
+import { boolean, canonical, choice, date, dateTime, many, markdown, one, oneOf, required, string, uri } from '../fields';
 import { domainResource } from '../resource';
 import { CodeableConcept, ContactDetail, Identifier, Period, Reference, RelatedArtifact, UsageContext } from './datatypes';
 
@@ -17,10 +17,9 @@ export const ResearchDefinition: FhirSchema<ResearchDefinition> = domainResource
   title: one(string, "Name for this research definition (human friendly)."),
   shortTitle: one(string, "Title for use in informal contexts."),
   subtitle: one(string, "Subordinate title of the ResearchDefinition."),
-  status: one(oneOf("draft", "active", "retired", "unknown"), "The status of this research definition."),
+  status: required(one(oneOf("draft", "active", "retired", "unknown"), "The status of this research definition.")),
   experimental: one(boolean, "For testing purposes, not real usage."),
-  subjectCodeableConcept: one(CodeableConcept, "E.g. Patient, Practitioner, RelatedPerson, Organization, Location, Device. Refers to: Group."),
-  subjectReference: one(Reference, "E.g. Patient, Practitioner, RelatedPerson, Organization, Location, Device. Refers to: Group."),
+  subject: choice({ CodeableConcept, Reference }, "E.g. Patient, Practitioner, RelatedPerson, Organization, Location, Device. Refers to: Group."),
   date: one(dateTime, "Date last changed."),
   publisher: one(string, "Name of the publisher (organization or individual)."),
   contact: many(ContactDetail, "Contact details for the publisher."),
@@ -41,9 +40,9 @@ export const ResearchDefinition: FhirSchema<ResearchDefinition> = domainResource
   endorser: many(ContactDetail, "Who endorsed the content."),
   relatedArtifact: many(RelatedArtifact, "Additional documentation, citations, etc."),
   library: many(canonical, "Logic used by the ResearchDefinition. Refers to: Library."),
-  population: one(Reference, "What population? Refers to: ResearchElementDefinition."),
+  population: required(one(Reference, "What population? Refers to: ResearchElementDefinition.")),
   exposure: one(Reference, "What exposure? Refers to: ResearchElementDefinition."),
   exposureAlternative: one(Reference, "What alternative exposure state? Refers to: ResearchElementDefinition."),
   outcome: one(Reference, "What outcome? Refers to: ResearchElementDefinition."),
-}), { required: ["status", "population"], choices: { "subject[x]": ["subjectCodeableConcept", "subjectReference"] } });
+}));
 

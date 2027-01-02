@@ -27,7 +27,7 @@ export const CareTeam: FhirSchema<CareTeam> = domainResource("CareTeam", "The Ca
   subject: one(Reference, "Who care team is for. Refers to: Patient, Group."),
   encounter: one(Reference, "Encounter created as part of. Refers to: Encounter."),
   period: one(Period, "Time period team covers."),
-  participant: many(CareTeamParticipant, "Members of the team."),
+  participant: many(CareTeamParticipant),
   reasonCode: many(CodeableConcept, "Why the care team exists."),
   reasonReference: many(Reference, "Why the care team exists. Refers to: Condition."),
   managingOrganization: many(Reference, "Organization responsible for the care team. Refers to: Organization."),

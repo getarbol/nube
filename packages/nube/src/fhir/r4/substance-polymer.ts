@@ -21,7 +21,7 @@ export const SubstancePolymerMonomerSetStartingMaterial: FhirSchema<SubstancePol
 export type SubstancePolymerMonomerSet = R4.SubstancePolymerMonomerSet;
 export const SubstancePolymerMonomerSet: FhirSchema<SubstancePolymerMonomerSet> = backbone("SubstancePolymerMonomerSet", "Todo.", () => ({
   ratioType: one(CodeableConcept, "Todo."),
-  startingMaterial: many(SubstancePolymerMonomerSetStartingMaterial, "Todo."),
+  startingMaterial: many(SubstancePolymerMonomerSetStartingMaterial),
 }));
 
 /** Todo. */
@@ -45,8 +45,8 @@ export const SubstancePolymerRepeatRepeatUnit: FhirSchema<SubstancePolymerRepeat
   orientationOfPolymerisation: one(CodeableConcept, "Todo."),
   repeatUnit: one(string, "Todo."),
   amount: one(SubstanceAmount, "Todo."),
-  degreeOfPolymerisation: many(SubstancePolymerRepeatRepeatUnitDegreeOfPolymerisation, "Todo."),
-  structuralRepresentation: many(SubstancePolymerRepeatRepeatUnitStructuralRepresentation, "Todo."),
+  degreeOfPolymerisation: many(SubstancePolymerRepeatRepeatUnitDegreeOfPolymerisation),
+  structuralRepresentation: many(SubstancePolymerRepeatRepeatUnitStructuralRepresentation),
 }));
 
 /** Todo. */
@@ -55,7 +55,7 @@ export const SubstancePolymerRepeat: FhirSchema<SubstancePolymerRepeat> = backbo
   numberOfUnits: one(integer, "Todo."),
   averageMolecularFormula: one(string, "Todo."),
   repeatUnitAmountType: one(CodeableConcept, "Todo."),
-  repeatUnit: many(SubstancePolymerRepeatRepeatUnit, "Todo."),
+  repeatUnit: many(SubstancePolymerRepeatRepeatUnit),
 }));
 
 /** Todo. */
@@ -65,7 +65,7 @@ export const SubstancePolymer: FhirSchema<SubstancePolymer> = domainResource("Su
   geometry: one(CodeableConcept, "Todo."),
   copolymerConnectivity: many(CodeableConcept, "Todo."),
   modification: many(string, "Todo."),
-  monomerSet: many(SubstancePolymerMonomerSet, "Todo."),
-  repeat: many(SubstancePolymerRepeat, "Todo."),
+  monomerSet: many(SubstancePolymerMonomerSet),
+  repeat: many(SubstancePolymerRepeat),
 }));
 

@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { boolean, bound, canonical, date, dateTime, many, markdown, one, oneOf, string, uri } from '../fields';
+import { boolean, bound, canonical, choice, date, dateTime, many, markdown, one, oneOf, required, string, uri } from '../fields';
 import { domainResource } from '../resource';
 import { CodeableConcept, ContactDetail, Expression, Identifier, Period, Reference, RelatedArtifact, UsageContext } from './datatypes';
 
@@ -13,16 +13,16 @@ export type MeasureGroupPopulation = R4.MeasureGroupPopulation;
 export const MeasureGroupPopulation: FhirSchema<MeasureGroupPopulation> = backbone("MeasureGroupPopulation", "Population criteria.", () => ({
   code: one(CodeableConcept, "The type of population criteria."),
   description: one(string, "The human readable description of this population criteria."),
-  criteria: one(Expression, "The criteria that defines this population."),
-}), { required: ["criteria"] });
+  criteria: required(one(Expression, "The criteria that defines this population.")),
+}));
 
 /** Stratifier criteria component for the measure. */
 export type MeasureGroupStratifierComponent = R4.MeasureGroupStratifierComponent;
 export const MeasureGroupStratifierComponent: FhirSchema<MeasureGroupStratifierComponent> = backbone("MeasureGroupStratifierComponent", "Stratifier criteria component for the measure.", () => ({
   code: one(CodeableConcept, "Meaning of the stratifier component."),
   description: one(string, "The human readable description of this stratifier component."),
-  criteria: one(Expression, "Component of how the measure should be stratified."),
-}), { required: ["criteria"] });
+  criteria: required(one(Expression, "Component of how the measure should be stratified.")),
+}));
 
 /** Stratifier criteria for the measure. */
 export type MeasureGroupStratifier = R4.MeasureGroupStratifier;
@@ -30,7 +30,7 @@ export const MeasureGroupStratifier: FhirSchema<MeasureGroupStratifier> = backbo
   code: one(CodeableConcept, "Meaning of the stratifier."),
   description: one(string, "The human readable description of this stratifier."),
   criteria: one(Expression, "How the measure should be stratified."),
-  component: many(MeasureGroupStratifierComponent, "Stratifier criteria component for the measure."),
+  component: many(MeasureGroupStratifierComponent),
 }));
 
 /** Population criteria group. */
@@ -38,8 +38,8 @@ export type MeasureGroup = R4.MeasureGroup;
 export const MeasureGroup: FhirSchema<MeasureGroup> = backbone("MeasureGroup", "Population criteria group.", () => ({
   code: one(CodeableConcept, "Meaning of the group."),
   description: one(string, "Summary description."),
-  population: many(MeasureGroupPopulation, "Population criteria."),
-  stratifier: many(MeasureGroupStratifier, "Stratifier criteria for the measure."),
+  population: many(MeasureGroupPopulation),
+  stratifier: many(MeasureGroupStratifier),
 }));
 
 /** What other data should be reported with the measure. */
@@ -48,8 +48,8 @@ export const MeasureSupplementalData: FhirSchema<MeasureSupplementalData> = back
   code: one(CodeableConcept, "Meaning of the supplemental data."),
   usage: many(CodeableConcept, "An indicator of the intended usage for the supplemental data element."),
   description: one(string, "The human readable description of this supplemental data."),
-  criteria: one(Expression, "Expression describing additional data to be reported."),
-}), { required: ["criteria"] });
+  criteria: required(one(Expression, "Expression describing additional data to be reported.")),
+}));
 
 /** The Measure resource provides the definition of a quality measure. */
 export type Measure = R4.Measure;
@@ -60,10 +60,9 @@ export const Measure: FhirSchema<Measure> = domainResource("Measure", "The Measu
   name: one(string, "Name for this measure (computer friendly)."),
   title: one(string, "Name for this measure (human friendly)."),
   subtitle: one(string, "Subordinate title of the measure."),
-  status: one(oneOf("draft", "active", "retired", "unknown"), "The status of this measure."),
+  status: required(one(oneOf("draft", "active", "retired", "unknown"), "The status of this measure.")),
   experimental: one(boolean, "For testing purposes, not real usage."),
-  subjectCodeableConcept: one(CodeableConcept, "E.g. Patient, Practitioner, RelatedPerson, Organization, Location, Device. Refers to: Group."),
-  subjectReference: one(Reference, "E.g. Patient, Practitioner, RelatedPerson, Organization, Location, Device. Refers to: Group."),
+  subject: choice({ CodeableConcept, Reference }, "E.g. Patient, Practitioner, RelatedPerson, Organization, Location, Device. Refers to: Group."),
   date: one(dateTime, "Date last changed."),
   publisher: one(string, "Name of the publisher (organization or individual)."),
   contact: many(ContactDetail, "Contact details for the publisher."),
@@ -94,7 +93,7 @@ export const Measure: FhirSchema<Measure> = domainResource("Measure", "The Measu
   improvementNotation: one(bound(CodeableConcept, { "http://terminology.hl7.org/CodeSystem/measure-improvement-notation": ["increase", "decrease"] }), "Information on whether an increase or decrease in score is the preferred result (e.g., a higher score indicates better quality OR a lower score indicates better quality OR quality is within a range)."),
   definition: many(markdown, "Defined terms used in the measure documentation."),
   guidance: one(markdown, "Additional guidance for implementers."),
-  group: many(MeasureGroup, "Population criteria group."),
-  supplementalData: many(MeasureSupplementalData, "What other data should be reported with the measure."),
-}), { required: ["status"], choices: { "subject[x]": ["subjectCodeableConcept", "subjectReference"] } });
+  group: many(MeasureGroup),
+  supplementalData: many(MeasureSupplementalData),
+}));
 
