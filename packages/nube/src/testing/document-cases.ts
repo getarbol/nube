@@ -64,9 +64,9 @@ const NOBODY: ReadonlySet<ColombianDocumentType> = new Set(['AS', 'MS', 'SI']);
  * in a database, runs them too: two that answer something else give one patient two ids.
  *
  * @example
- *   it.each([...documentCases])('$title', ({ document, clean }) => {
+ *   for (const { document, clean } of documentCases) {
  *     expect(readDocument(document)).toEqual(clean);
- *   });
+ *   }
  *
  * @see [docs/guides/schemas-and-validation.md](https://github.com/getarbol/nube/blob/main/docs/guides/schemas-and-validation.md)
  */

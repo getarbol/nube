@@ -108,6 +108,8 @@ export {
   UsDocumentType,
 } from './core/schemas/documents';
 export type { CleanDocument } from './core/schemas/documents';
+export { documentTypeCode, residenceZoneCode } from './core/schemas/ministry-codes';
+export type { MinistryReport, ResidenceZone } from './core/schemas/ministry-codes';
 export {
   AffiliateType,
   AffiliationStatus,

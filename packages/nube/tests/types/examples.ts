@@ -1,4 +1,4 @@
-import type { vi as vitest } from 'bun:test';
+import type { expect as expectValue, vi as vitest } from 'bun:test';
 
 /**
  * The project that the examples of the doc comments are part of: each finds the names below as a file of it
@@ -165,5 +165,6 @@ declare global {
     signOut: () => Promise<void>;
   };
   const bindings: typeof cloudflare;
+  const expect: typeof expectValue;
   const vi: typeof vitest;
 }
