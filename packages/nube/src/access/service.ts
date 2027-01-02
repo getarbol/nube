@@ -107,10 +107,11 @@ const askOnce = async (
     return {};
   }
   const answer = await readJsonResponse(response, { maxBytes: MAX_ANSWER_BYTES, signal: init.signal });
-  if (!answer.ok && answer.error.data?.reason === 'read_failed') {
+  const reason = answer.ok ? undefined : answer.error.data?.reason;
+  if (reason === 'read_failed') {
     throw new OutOfReachError(`${host} broke off its answer.`);
   }
-  if (!answer.ok && answer.error.data?.reason === 'too_large') {
+  if (reason === 'too_large') {
     throw new ProjectError(`${host} answered more than ${MAX_ANSWER_BYTES} bytes at once.`);
   }
   if (!answer.ok || !isRecord(answer.value)) {
@@ -162,12 +163,12 @@ export interface Page<Found> {
 
 /** All a list holds, page by page. A list with more pages than are read throws, never answers a part. */
 export const everyPage = async <Found>(
-  pageAt: (cursor: string | undefined) => Promise<Page<Found>>,
+  readPage: (cursor: string | undefined) => Promise<Page<Found>>,
 ): Promise<Found[]> => {
   const all: Found[] = [];
   let cursor: string | undefined;
   for (let page = 0; page < MAX_PAGES; page += 1) {
-    const { found, next } = await pageAt(cursor);
+    const { found, next } = await readPage(cursor);
     all.push(...found);
     if (!next) {
       return all;
