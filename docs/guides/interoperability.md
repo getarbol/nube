@@ -213,5 +213,28 @@ The versions are RDA 1.0.3, US Core 9.0.0 and IPS 2.0.1, all of FHIR R4. A Worke
 
 ## Add a country
 
-A guide is data. Add its package to `GUIDES` in `scripts/generate-guides.ts` and run `bun scripts/generate-guides.ts`. For rules of your own, use
-`defineProfile`, `defineDocument` and `defineExtension`.
+A guide is data. Add its package to `GUIDES` in `scripts/generate-guides.ts` and run `bun scripts/generate-guides.ts`. For rules of your own, such as
+those of a registry, write the profile in the project:
+
+```ts
+// lib/registry-patient.ts
+import { ABSENT, defineProfile, fixed, Patient, REQUIRED } from '@arbol-ai/nube/fhir';
+
+/** A patient as the registry asks for them. */
+export const RegistryPatient = defineProfile(Patient, {
+  name: 'RegistryPatient',
+  url: 'https://registry.example.com/fhir/StructureDefinition/RegistryPatient',
+  parts: {
+    identifier: {
+      list: true,
+      min: 1,
+      parts: { system: fixed('https://registry.example.com/patients'), value: REQUIRED },
+    },
+    birthDate: REQUIRED,
+    photo: ABSENT,
+  },
+});
+```
+
+`RegistryPatient` is then a schema as `PatientRDA` is: it goes in an `output`, writes its address and the `system` by itself, and
+`guideIssues` says that a patient has no day of birth. `defineDocument` and `defineExtension` do the same for a document and an extension.

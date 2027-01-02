@@ -244,81 +244,24 @@ export default defineMeter({
 A client library works as well, such as `ky` or `ofetch`, inside `send`. Turn its own retries off when you use
 a queue: the queue already retries a batch with the same ids, and two layers of retries multiply the requests.
 
-### Autumn: track and check the balance
+### Autumn
 
-[Autumn](https://useautumn.com) keeps each customer's balance per feature. `balances.track` spends from it and
-`balances.check` says whether a customer can spend. This `meter.ts` tracks each event and guards spending with
-the same balance:
+[Autumn](https://useautumn.com) keeps each customer's balance per feature. Nube brings its meter, in `/autumn`: each event spends
+from the balance of the caller's organization, and [`check`](#check-the-balance-before-spending) asks it.
 
 ```ts
 // meter.ts
+import { autumnMeter } from '@arbol-ai/nube/autumn';
 import { defineMeter } from '@arbol-ai/nube/meter';
-
-const AUTUMN = 'https://api.useautumn.com/v1';
-
-/** Autumn's headers: the secret key, from a Worker secret, and the API version these bodies follow. */
-const headers = (env: Env) => ({
-  authorization: `Bearer ${env.AUTUMN_SECRET_KEY}`,
-  'content-type': 'application/json',
-  'x-api-version': '2.8.0',
-});
 
 export default defineMeter({
   features: ['lookups', 'ai_tokens'],
-
-  // One request per event, each with its own idempotency_key.
-  async send(events, env) {
-    const failures: unknown[] = [];
-    for (const event of events) {
-      try {
-        const response = await fetch(`${AUTUMN}/balances.track`, {
-          method: 'POST',
-          headers: headers(env),
-          body: JSON.stringify({
-            customer_id: event.subject,
-            feature_id: event.type,
-            value: event.data.value,
-            properties: event.data.properties,
-            timestamp: Temporal.Instant.from(event.time).epochMilliseconds,
-            idempotency_key: `${event.subject}:${event.id}`,
-            overage_behavior: 'overflow',
-          }),
-          signal: AbortSignal.timeout(5000),
-        });
-        await response.body?.cancel();
-        // 409: Autumn already counted this event, so a retried batch skips it.
-        if (!response.ok && response.status !== 409) {
-          failures.push(new Error(`Autumn answered ${response.status}.`));
-        }
-      } catch (error) {
-        failures.push(error);
-      }
-    }
-    // Thrown after the last event: a batch mixes organizations, and one must not hold back the others.
-    if (failures.length) {
-      throw new AggregateError(failures, `Autumn did not count ${failures.length} events.`);
-    }
-  },
-
-  // The wallet: whether the customer's balance covers what the call would spend.
-  async check({ organizationId, feature, value }, env) {
-    const response = await fetch(`${AUTUMN}/balances.check`, {
-      method: 'POST',
-      headers: headers(env),
-      body: JSON.stringify({ customer_id: organizationId, feature_id: feature, required_balance: value }),
-      signal: AbortSignal.timeout(2000),
-    });
-    if (!response.ok) {
-      throw new Error(`Autumn answered ${response.status}.`);
-    }
-    const verdict = (await response.json()) as { allowed: boolean; balance?: { remaining?: number } | null };
-    return { allowed: verdict.allowed, balance: verdict.balance?.remaining };
-  },
-  onCheckError: 'allow',
+  ...autumnMeter((env) => ({ secretKey: env.AUTUMN_SECRET_KEY })),
 });
 ```
 
-The key is a [secret](bindings.md#secrets), and the queue is what retries a `send` that throws:
+The key is a [secret](bindings.md#secrets), of the Worker or of the Secrets Store, and the queue is what retries the usage that
+Autumn did not take:
 
 ```ts
 // nube.config.ts
@@ -332,22 +275,25 @@ export default defineConfig({
 });
 ```
 
-When Autumn itself fails on `check`, the work goes on: only an explicit `allowed: false` refuses it.
+| Setting      | What it is                                                                                                 |
+| ------------ | ---------------------------------------------------------------------------------------------------------- |
+| `secretKey`  | The key of the Autumn environment. Where it is `undefined`, nothing is counted and every call is allowed.  |
+| `properties` | Labels every event carries beside its own, such as `{ integration: 'acme' }`. `operation` is always there. |
 
-- **Create the customer first**, when the organization is created: `POST` its id as `customer_id` to
-  `customers.get_or_create`. `balances.track` and `balances.check` answer 404 for a customer Autumn does not know. On
-  `check` that is a failure and not a refusal, so the call runs, and its usage is retried until the customer exists
-  or the queue gives up.
-- **`overage_behavior: 'overflow'`** counts all of the usage and lets the balance go below zero. Autumn's default,
-  `cap`, stops at zero and loses the rest.
-- **The idempotency key starts with the organization**, because the whole Autumn account shares its keys. Autumn
-  remembers each for 24 hours.
-- **An event Autumn keeps refusing takes its batch to the dead letter queue**, with the events already counted. Fix
-  the cause and send the batch again within 24 hours, so Autumn counts only what is missing.
-- **Give each environment its own key**, such as one of Autumn's sandbox, or turn its meter off with
-  [`enabled`](#start-with-meterts): one that has production's key spends real balances.
-- **A key in the Secrets Store**, named in [`secretsStore`](bindings.md#secrets), is an object and not a string: read it with
-  `await env.AUTUMN_SECRET_KEY.get()`.
+- **An organization Autumn does not know is registered**, by its id, on the plan your Autumn account gives to everybody, and its
+  usage counts.
+- **All of the usage counts**, below zero too. Autumn's own default stops at zero and loses the rest.
+- **An event counts once.** Its key is the organization and the event's id, which Autumn remembers for 24 hours. So an event
+  that Autumn keeps refusing takes its batch to the dead letter queue: fix the cause and send the batch again within
+  that time, and only what was missing is counted.
+- **Each event is one request, and is applied before Autumn answers.** Its batch endpoint and its queued answer say that they took
+  usage which may still be lost.
+- **Give each environment its own key**, such as one of Autumn's sandbox, or none: one that has production's key spends real
+  balances.
+- **A `check` that Autumn does not answer lets the call run**, unless [`onCheckError`](#start-with-meterts) says `deny`.
+
+To do more with an event, such as looking up a customer's id, add `onEvent` beside it. To count some features elsewhere, call its
+`send` from your own.
 
 ### Stripe, Polar, Orb and your own ledger
 

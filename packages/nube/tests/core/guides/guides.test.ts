@@ -8,7 +8,10 @@ import type { StaticDecode, TSchema } from 'typebox';
 import { Value } from 'typebox/value';
 
 import {
+  ABSENT as NO_PLACE,
   Bundle,
+  defineProfile,
+  fixed,
   guideIssues,
   guideOmissions,
   Icd11,
@@ -17,6 +20,7 @@ import {
   readResource,
   RecordIncompleteError,
   referenceTo,
+  REQUIRED,
 } from '../../../src/fhir';
 import type {
   Composition,
@@ -198,6 +202,37 @@ describe('a resource as a guide asks for it', () => {
       expect(JSON.stringify(resource)).not.toContain('acme.example');
       expect(resource.meta?.profile).toHaveLength(1);
     }
+  });
+
+  it('asks what a profile of your own does', () => {
+    const system = 'https://registry.example.com/patients';
+    const url = 'https://registry.example.com/fhir/StructureDefinition/RegistryPatient';
+    const RegistryPatient = defineProfile(Patient, {
+      name: 'RegistryPatient',
+      url,
+      parts: {
+        identifier: { list: true, min: 1, parts: { system: fixed(system), value: REQUIRED } },
+        birthDate: REQUIRED,
+        photo: NO_PLACE,
+      },
+    });
+    const ana: Patient = {
+      resourceType: 'Patient',
+      identifier: [{ value: '42' }],
+      birthDate: '1990-04-02',
+      photo: [{ url: 'https://photos.example.com/42' }],
+    };
+    expect(Value.Encode(RegistryPatient, ana)).toStrictEqual({
+      resourceType: 'Patient',
+      meta: { profile: [url] },
+      identifier: [{ system, value: '42' }],
+      birthDate: '1990-04-02',
+    });
+    expect(guideOmissions(RegistryPatient, ana)).toStrictEqual(['/photo']);
+    expect(guideIssues(RegistryPatient, { resourceType: 'Patient' }).map(({ path }) => path)).toStrictEqual([
+      '/identifier',
+      '/birthDate',
+    ]);
   });
 
   it('tells an insurer from a provider', () => {

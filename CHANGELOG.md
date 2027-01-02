@@ -5,6 +5,17 @@ together at one version. Dates are the dates of the release commits.
 
 ## Unreleased
 
+- `bun create nube acme-insurer --payer` makes an integration with a payer: the lookup of an affiliation as an API and as an MCP tool, its permissions, the tests that every
+  integration shares and an `AGENTS.md` with the rules. `--authorizations` adds what the payer authorized. Three files are left to write, and until they are, `bun run verify`
+  fails and names each. Nothing changes in a project made without it. See [Build a provider integration](docs/guides/provider-integrations.md#start).
+- Added, `@arbol-ai/nube/autumn`: `autumnMeter` is the meter of a `meter.ts` whose usage [Autumn](https://useautumn.com) counts, in place of a `send` and a `check` written by hand. It waits
+  until Autumn has applied each event, registers an organization that Autumn does not know, and counts an event once. See [Autumn](docs/guides/metering.md#autumn).
+  A `meter.ts` of your own that asks for version 2.5 or later of its API should send `async: false`: without it Autumn answers before it has counted anything.
+- `portalSession` loads `tough-cookie` with the first visit, so a Worker starts without its list of public domains. Until that visit `cookies()` answers what you gave, and
+  `cookies` that are not a cookie jar are refused in it, and not when the session is made.
+- `ABSENT`, `REQUIRED` and `fixed`, of `/fhir`, write the rules of a profile of your own. See [Add a country](docs/guides/interoperability.md#add-a-country).
+- The list of MCP tools says the type of a field called `constructor`, `toString` or `valueOf` that one member of a union has. It listed `null` beside it, which no host reads.
+
 ## 4.5.0 - 2027-01-02
 
 - `bun run dev` starts a workspace's only app or lets you choose among several. Running `nube check --json`

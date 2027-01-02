@@ -70,6 +70,7 @@ vp exec nube skills
 | --- | --- | --- |
 | MCP | Set `mcp: true` on the intended route and have the issuer issue tokens for `<origin>/mcp` | Omit the exposure for one route. To retire a server, check standalone tools and MCP Markdown too |
 | Browser | Start with the web template. An `index.html` at the project root makes the project a web app | `--no-web` for a new headless service. Preserve existing client routes until their consumers move |
+| [An integration with a payer](integrations.md#an-integration-with-a-payer) | `--payer` for a new project, with `--authorizations` when it lists them | It adds nothing to a project made without it |
 | Local development token | Use the starter's loopback-only development facility when appropriate | `tokens: { development: false }` for real admission. Never ship a development bearer |
 | Token verification | Set `tokens: { issuer }` in `nube.config.ts`. Give `auth.ts` a default export, `defineAuth`, to map an issuer's own claims or to admit another credential | Without an issuer or an `apiKey`, only the local development token admits a caller. Scopes remain enforced |
 | Vite Plus hook | Install after reviewing the tracked hook, then inspect `vp hooks status` | `vp hooks disable` changes this checkout's dispatcher. Use only for an authorized removal and preserve other guards |

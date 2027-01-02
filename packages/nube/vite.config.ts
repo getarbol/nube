@@ -75,6 +75,7 @@ const entries = {
   'auth-jwt/index': 'src/auth-jwt/index.ts',
   'auth0/index': 'src/auth0/index.ts',
   'auth0/react': 'src/auth0/react.ts',
+  'autumn/index': 'src/autumn/index.ts',
   'clerk/index': 'src/clerk/index.ts',
   'clerk/react': 'src/clerk/react.ts',
   'cors/index': 'src/cors/index.ts',

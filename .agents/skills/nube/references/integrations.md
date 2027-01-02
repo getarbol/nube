@@ -92,6 +92,14 @@ before traffic resumes.
 The [provider integration guide](https://github.com/getarbol/nube/blob/main/docs/guides/provider-integrations.md#a-website-without-an-api)
 shows them together.
 
+## An integration with a payer
+
+Make a new one with `bun create nube <name> --payer`, never as a copy of another integration. Only three files are left to write:
+`lib/portal.ts`, how it enters the portal; `lib/answers.ts`, which word of the portal goes in each field; and
+`tests/examples.ts`, its invented examples. `verify` names each one that still has its `TODO`. Leave the route, `tests/support/` and
+`tests/integration.test.ts` as they came: every integration shares them. Read the project's `AGENTS.md` before you write, and count
+its calls with [`autumnMeter`](https://github.com/getarbol/nube/blob/main/docs/guides/metering.md#autumn) or a `meter.ts` of your own.
+
 ## A read-only integration without a database
 
 Most integrations store nothing: each call reads the provider and answers. They keep the same

@@ -2,10 +2,29 @@
 
 A provider integration is a Worker that reads from one external provider on behalf of an organization:
 a portal that needs the organization's login, or an API. [Integration boundaries](../../.agents/skills/nube/references/integrations.md)
-covers who grants access and where credentials live. This guide covers building the Worker so the next
-integration is a copy of the last one with the provider swapped in.
+covers who grants access and where credentials live. This guide covers building the Worker.
 
 ## Start
+
+For a payer, start from one that is almost done:
+
+```sh
+bun create nube acme-insurer --payer                    # whether it covers a person
+bun create nube acme-insurer --payer --authorizations   # and what it authorized
+```
+
+It comes with the lookup as an API and as an MCP tool, its permissions, [the tests that every integration
+shares](#the-tests-that-every-integration-shares) and an `AGENTS.md` with the rules. Three things are left to write, each in its file:
+
+| File                | What it says                              |
+| ------------------- | ----------------------------------------- |
+| `lib/portal.ts`     | How it enters the portal                  |
+| `lib/answers.ts`    | Which word of the portal goes in a field  |
+| `tests/examples.ts` | What the portal shows in each shared case |
+
+Until the three are written, `bun run verify` fails and names the one that is missing, so an empty integration is never deployed.
+
+For any other provider, start with an API:
 
 ```sh
 bun create nube acme-records --no-web
@@ -242,8 +261,8 @@ export const listPayments = async ({ auth, env }: Context, input: ListPayments) 
 
 `portalSession`, from `@arbol-ai/nube/portal`, is a session with a website a person signs in to. It keeps the site's cookies
 as a browser does, reaches only the addresses you admit, and answers each redirect instead of following it, since where a
-sign-in lands is what says whether it worked. Install [`tough-cookie`](https://www.npmjs.com/package/tough-cookie), which
-holds the cookies, in the project: `bun add tough-cookie`.
+sign-in lands is what says whether it worked. [`tough-cookie`](https://www.npmjs.com/package/tough-cookie) holds the cookies, and is
+loaded with the first visit: add it to the project with `bun add tough-cookie`, unless `--payer` made it.
 
 ```ts
 // lib/portal/session.ts
@@ -462,7 +481,28 @@ a session or a cache of another. The cases that count need one thing more, `pass
 - **Everything wrong is said at once**, each with what to answer: `portalDown: the portal did not answer, and the service answered "not_found". Answer
   UPSTREAM_UNAVAILABLE: a failure says what happened, and nothing of the person.`
 
-[`examples/payer`](../../examples/payer/tests/payer.test.ts) passes them, with the cases of a portal that has no login.
+[`examples/payer`](../../examples/payer/tests/examples.ts) passes them, with the cases of a portal that has no login.
+
+## Count its calls
+
+What a call costs is the billing provider's to say, and not the integration's: it only says that there was one. With
+[Autumn](metering.md#autumn):
+
+```ts
+// meter.ts
+import { autumnMeter } from '@arbol-ai/nube/autumn';
+import { defineMeter } from '@arbol-ai/nube/meter';
+
+export default defineMeter({
+  features: ['lookups'],
+  ...autumnMeter((env) => ({
+    secretKey: env.AUTUMN_SECRET_KEY,
+    properties: { integration: 'acme' },
+  })),
+});
+```
+
+Each route then says `meter: 'lookups'`. A Preview with no key counts nothing.
 
 ## Previews
 

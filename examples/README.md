@@ -62,13 +62,17 @@ curl -H "authorization: Bearer $CLINIC_API_KEY" localhost:5173/api/v1/encounters
 
 ## An integration
 
-| I want to see                                   | In                                                                                                    |
-| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| A lookup that is also an MCP tool               | [`affiliations/lookup.get.ts`](payer/routes/v1/affiliations/lookup.get.ts)                            |
-| A list of what a payer authorized               | [`authorizations/index.get.ts`](payer/routes/v1/authorizations/index.get.ts)                          |
-| A payer's words in the names every payer shares | [`lib/answers.ts`](payer/lib/answers.ts), with [`payerMapping`](../docs/guides/payers.md#map-a-payer) |
-| An API key, on the API and on MCP               | [`auth.ts`](payer/auth.ts)                                                                            |
-| A Preview that takes everything as production   | [`nube.config.ts`](payer/nube.config.ts)                                                              |
+`bun create nube acme-insurer --payer` makes one like it, out of these same files, with its portal left to write.
+
+| I want to see                                   | In                                                                                                                               |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| A lookup that is also an MCP tool               | [`affiliations/lookup.get.ts`](payer/routes/v1/affiliations/lookup.get.ts)                                                       |
+| A list of what a payer authorized               | [`authorizations/index.get.ts`](payer/routes/v1/authorizations/index.get.ts)                                                     |
+| A payer's words in the names every payer shares | [`lib/answers.ts`](payer/lib/answers.ts), with [`payerMapping`](../docs/guides/payers.md#map-a-payer)                            |
+| How it enters a website that has no API         | [`lib/portal.ts`](payer/lib/portal.ts), with [`portalSession`](../docs/guides/provider-integrations.md#a-website-without-an-api) |
+| The cases that every integration answers alike  | [`tests/examples.ts`](payer/tests/examples.ts)                                                                                   |
+| An API key, on the API and on MCP               | [`auth.ts`](payer/auth.ts)                                                                                                       |
+| A Preview that takes everything as production   | [`nube.config.ts`](payer/nube.config.ts)                                                                                         |
 
 ## A health record
 

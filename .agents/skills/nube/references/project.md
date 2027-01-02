@@ -3,6 +3,7 @@
 ## Choose a shape
 
 Start from the installed Nube starter. For an agent-facing API use `--no-web` and keep MCP.
+For an integration with a payer use `--payer`, and `--authorizations` when it also lists them: see [integrations](integrations.md#an-integration-with-a-payer).
 For a dashboard include the web template. A private HTTP owner reached over a Service Binding
 can use `--no-web --no-mcp` when its caller is explicitly responsible for the agent interface.
 A queue-only Worker can use a native handler without exposing an HTTP business API.
