@@ -368,6 +368,8 @@ answered and what a caller does.
   expected outcome: it answers `INTERNAL_ERROR`.
 - An error has no message, in any language: its code says what happened, and the app words it. A field to correct says what it
   takes, never what was sent.
+- A code that Nube has is never declared again, and another system that does not answer is `UPSTREAM_UNAVAILABLE`, never a code of its own: the build refuses both.
+  `VERSION_CONFLICT` (409) says that somebody changed the resource after the caller read it.
 - Another tenant's private record answers exactly like a missing one.
 
 ## OpenAPI and discovery
@@ -381,6 +383,9 @@ answered and what a caller does.
 - Both documents are generated from the declarations; never write either by hand. A named schema
   becomes one component; reuse a `$id` only for the same shape. The build refuses an object of four fields or more that two places
   say without a `$id`: name it once and use it in both.
+- A schema that Nube exports is used, never written again: the build refuses a list of document types, a `sex` or a `regime` typed by hand, a shared `$id` with another
+  shape, and a copy under another name. It says what to write in each place. See
+  [One schema in every service](https://github.com/getarbol/nube/blob/main/docs/guides/schemas-and-validation.md#one-schema-in-every-service).
 - `vp exec nube prepare` regenerates the types and client; `vp exec nube check --json` lists
   the tools and permissions to review.
 

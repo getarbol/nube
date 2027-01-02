@@ -167,6 +167,15 @@ When callers sign in with Clerk, `createTestClerk` stands in for it, over signed
 minute, so write `clerk.tokens.session` where the test sends it, never once for the whole file. The whole test is in
 [Clerk](https://github.com/getarbol/nube/blob/main/docs/guides/clerk.md#test-it).
 
+## Test an integration with a payer
+
+`verifyIntegration`, of the same entry, asks every integration the same cases and judges the answers: a person who is covered, one who is not, nobody, a word and a field that nobody has mapped, a portal that
+is down, a page that changed, a session that ended, a password or a booking whose answer was lost, two organizations. Prepare the service over an invented portal that does what each case says. One that does not apply
+says why, `{ doesNotApply: 'The portal asks for no login.' }`, and the output shows it: never leave a case that applies out of the test. The whole test is in
+[The tests that every integration shares](https://github.com/getarbol/nube/blob/main/docs/guides/provider-integrations.md#the-tests-that-every-integration-shares).
+
+A service with its own copy of the rule for the number of a document tests it against `documentCases`, each with its `document` and the `clean` one it answers.
+
 ## Choose a command when tests are allowed
 
 | Goal | Command |

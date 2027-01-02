@@ -25,6 +25,43 @@ together at one version. Dates are the dates of the release commits.
 - An `UpstreamError` keeps its `cause`, and its `reason` tells apart an answer too large, one that is no JSON and one of another shape, in `createFetch` and `portalSession`.
 - The span of a query says the constraint it broke, and the class of an error that never reached Postgres, which was always `Error`.
 
+### What every service says alike
+
+The build refuses another version of what Nube already has, in the input, the output and the events of an operation and in `errors.ts`. Run `vp exec nube check` after you
+upgrade: it says every place at once, and what to write in each.
+
+- Breaking: a list of document types, sexes or regimes is Nube's, and so is each [shared schema](docs/guides/schemas-and-validation.md#one-schema-in-every-service): none is
+  typed by hand, copied, or given another shape under the same name.
+
+  | Before                                                            | Now                                                                                                         |
+  | ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+  | `documentType: t.Enum(['CC', 'TI', 'CE'])`                        | `...PayerDocument(['CC', 'TI', 'CE']).properties`, or `ColombianDocument` or `UsDocument` for every type    |
+  | `sex: t.Enum(['M', 'F'])`                                         | `sex: Sex`, and `M` is read as `male`                                                                       |
+  | `regime: t.Enum(['CONTRIBUTIVO', 'SUBSIDIADO'])`                  | `regime: HealthRegime`, and `CONTRIBUTIVO` is read as `contributory`                                        |
+  | `t.Object({ … }, { $id: 'PatientSummary' })`, with its own fields | `payerMapping(PatientSummary, { details: { … } })`, or a name of its own: `{ $id: 'ClinicPatientSummary' }` |
+  | The fields of `PostalAddress`, under another name or none         | `PostalAddress`                                                                                             |
+  | `t.Object({ object: t.Literal('affiliation'), … })`               | `payerMapping(Affiliation, { … }).schema`                                                                   |
+
+- Breaking: an error that Nube has is not declared again, with another meaning or the same, and no project has one of its own for another system that does not answer. See
+  [Errors of integrations](docs/reference/standard-errors.md#errors-of-integrations).
+
+  | Before, in `errors.ts`                                                                                                   | Now                                                                                                                                  |
+  | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+  | `CREDENTIALS_REJECTED: 422`                                                                                              | Delete it. The route lists it, as before: `errors: ['CREDENTIALS_REJECTED']`                                                         |
+  | `LOGIN_COOLING_DOWN: { status: 429, retryable: true, retryAfter: 900 }`, for another wait                                | Delete it, and give the seconds that are left: `throw errors.LOGIN_COOLING_DOWN({ retryAfter: 840 })`                                |
+  | `PORTAL_UNAVAILABLE: 503`: a 502, 503 or 504 that ends in `UNAVAILABLE`, `UNREACHABLE`, `TIMEOUT`, `TIMED_OUT` or `DOWN` | `throw errors.UPSTREAM_UNAVAILABLE()` or `errors.UPSTREAM_TIMEOUT()`, which no route lists. `console.error` says which system it was |
+  | `VERSION_CONFLICT: 409`                                                                                                  | Delete it. It is Nube's: 409, and not retryable                                                                                      |
+
+- A failure says the seconds that are really left, and `Retry-After` with it, for each error that declares a `retryAfter`.
+- `verifyIntegration`, of `@arbol-ai/nube/testing`, asks an integration with a payer the same fifteen cases as every other: a portal that is down, a word nobody knows, a password whose answer was lost, two
+  organizations. See [The tests that every integration shares](docs/guides/provider-integrations.md#the-tests-that-every-integration-shares).
+- `readDocument` writes the number of a document in the one way that services compare, and says whether it is of one person. `documentCases`, of `/testing`, has each case for a service that keeps its own copy. See
+  [Identity documents](docs/guides/schemas-and-validation.md#identity-documents).
+- `documentTypeCode` and `residenceZoneCode` give the code that the RDA and RIPS have for the same thing. See
+  [The codes of the RDA and RIPS](docs/guides/schemas-and-validation.md#the-codes-of-the-rda-and-rips).
+- `comparableText` writes a text with no accents, punctuation or double spaces, and in capitals, to compare it.
+- `ColombianDocument`, `UsDocument` and `IdentityDocument` are also exports of `@arbol-ai/nube` and `/schemas`.
+
 ## 4.4.0 - 2027-01-01
 
 ### Guides are schemas

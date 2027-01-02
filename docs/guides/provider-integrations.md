@@ -364,8 +364,8 @@ Each one is a test, not a sentence in a guide.
 - **An unclear answer is a failure.** Only a correlated, complete answer becomes a result. Anything else
   is a declared error, never an empty success.
 - **The provider's name stays inside.** A service that stands in front of a provider can replace it one day, and its
-  callers should not notice. Name fields, states and errors for what they are, answer a provider's failure with an error
-  of your own, never its message, and list its names in `forbiddenWords`, as below.
+  callers should not notice. Name fields and states for what they are, answer a provider's failure with
+  [the error that every integration shares](../reference/standard-errors.md#errors-of-integrations), never its message, and list its names in `forbiddenWords`, as below.
 - **No throttle the provider does not ask for.** An organization's normal load can be many reads a
   second. Do not serialize reads or add a rate limit unless the provider documents one.
 

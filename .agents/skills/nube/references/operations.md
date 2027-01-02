@@ -41,8 +41,11 @@ Distinguish a confirmed empty result from a failed lookup. HTTP problems have
 codes its people meet, and an MCP tool's `description` says what a failure means. Use the response's `X-Request-Id`
 for support.
 
-An integration with a portal uses the codes that Nube shares, such as `CONNECTION_NOT_FOUND` and `CREDENTIALS_REJECTED`: list them in the
-route's `errors`, and do not declare them in `errors.ts`. See [Errors of integrations](https://github.com/getarbol/nube/blob/main/docs/reference/standard-errors.md#errors-of-integrations).
+An integration with a portal uses the codes that Nube shares, such as `CONNECTION_NOT_FOUND` and `CREDENTIALS_REJECTED`, and so does any service for
+`VERSION_CONFLICT`: list them in the route's `errors`. The build refuses one that `errors.ts` declares again, even with the same meaning. To change the wait, give the
+seconds that are left, `throw errors.LOGIN_COOLING_DOWN({ retryAfter: 840 })`. It also refuses a code of your own for another system that does not answer, such as
+`PORTAL_UNAVAILABLE`: write `console.error('The portal did not answer.', error)`, which says which one it was, and `throw errors.UPSTREAM_UNAVAILABLE()`. A code that says something else is
+yours, such as `SLOT_TAKEN`. See [Errors of integrations](https://github.com/getarbol/nube/blob/main/docs/reference/standard-errors.md#errors-of-integrations).
 For `INVALID_INPUT` the client decodes JSON Pointers into `issue.path`. Pass the
 `ClientError` and registered field names to `formIssues` from `@arbol-ai/nube/client`.
 Render `fields` beside the corresponding inputs and `summary` above the form. Keep
