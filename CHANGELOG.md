@@ -5,6 +5,11 @@ together at one version. Dates are the dates of the release commits.
 
 ## Unreleased
 
+- `nube crons` says which crons of the deployed Worker differ from those of its build, and `nube crons --push` leaves it with those of
+  the build. `cf deploy` keeps the crons of a Worker whose last one was deleted, and each call then fails with `Handler does not export
+  a scheduled() function`. Nothing changes until a project adds it to its deploy command. See
+  [Remove the last cron](docs/guides/background-work.md#remove-the-last-cron).
+
 ### Observability
 
 - A call that answers an error of `errors.ts`, an `INVALID_INPUT` or an `UpstreamError` writes a `nube.operation.failed` line: its code and status, the declared fields to correct and where it was

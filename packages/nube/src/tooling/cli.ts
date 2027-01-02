@@ -22,6 +22,7 @@ const USAGE = [
   '       nube prepare [directory] [--mode production|development|<environment>]',
   '       nube openapi [directory] [--mode <environment>] [--out <file>] [--check]',
   '       nube roles [directory] [--workos [--push]]',
+  '       nube crons [directory] [--push]',
   '',
   'init      creates a workspace with its first app in apps/, or adds an app to the workspace it runs in: an API',
   '          whose greeting route is also an MCP tool, and a React app unless --no-web.',
@@ -33,6 +34,8 @@ const USAGE = [
   'openapi   writes the OpenAPI document of the routes with openapi: true, openapi.json; --check fails if it changed.',
   'roles     says what each role of auth.ts may call. --workos says what the WorkOS environment of WORKOS_API_KEY lacks',
   '          of its scopes and roles, and fails if it lacks any; --push creates them there.',
+  'crons     says which crons of the deployed Worker differ from those of its build, and fails if any does; --push',
+  '          leaves it with those of the build. Run it after cf deploy, with the same credentials.',
   '',
   'Each command says what it did; with --json it prints that as JSON instead, for scripts.',
 ].join('\n');
@@ -258,9 +261,28 @@ const roles = async ([directory = '.']: readonly string[], flags: Flags): Promis
   return { details, sentence: `${said}Created in ${environment}.` };
 };
 
+/** `nube crons` */
+const crons = async ([directory = '.']: readonly string[], { push }: Flags): Promise<Report> => {
+  const { compareCrons, cronChangesText, cronsClient, pushCrons, readBuiltCrons } = await import('./crons');
+  const built = readBuiltCrons(directory);
+  const ask = cronsClient(built, process.env);
+  const changes = await compareCrons(ask, built);
+  const details = { worker: built.worker, crons: built.crons, ...changes };
+  const listed = cronChangesText(changes);
+  if (!listed) {
+    return { details, sentence: `${built.worker} has the crons of its build: ${built.crons.length}.` };
+  }
+  if (!push) {
+    const sentence = `${listed}\n${built.worker} does not have the crons of its build. Run nube crons --push.`;
+    return { details, sentence, failed: true };
+  }
+  await pushCrons(ask, built);
+  return { details, sentence: `${listed}\nChanged in ${built.worker}.` };
+};
+
 /** Each command by its name. */
 const COMMANDS = new Map(
-  Object.entries({ check: checkContract, init, gen, skills, prepare, openapi, roles }),
+  Object.entries({ check: checkContract, init, gen, skills, prepare, openapi, roles, crons }),
 );
 
 /** Runs the command the arguments name; an unknown or incomplete option is a refusal like any other. */

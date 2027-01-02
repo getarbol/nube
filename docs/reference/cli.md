@@ -26,6 +26,8 @@ specified, commands work in the current directory. Pass `--json` for machine-rea
 | `nube roles`                                       | Say what each role of `auth.ts` may call, what no role may and which scopes nothing asks for                                          |
 | `nube roles --workos`                              | Say what a WorkOS environment lacks of those scopes and roles, and fail if it lacks any; it only reads                                |
 | `nube roles --workos --push`                       | Create there what it lacks                                                                                                            |
+| `nube crons`                                       | Say which crons of the deployed Worker differ from those of its build, and fail if any; it only reads                                 |
+| `nube crons --push`                                | Leave it with [the crons of its build](../guides/background-work.md#remove-the-last-cron)                                             |
 | `nube --help`                                      | Print the usage                                                                                                                       |
 
 Every `nube gen` takes `--root <dir>`, never overwrites a file, writes one that builds as it is and says how to use it. A
