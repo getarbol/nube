@@ -305,7 +305,8 @@ operation, and says every place at once with what to write there:
 | An answer that says `object: 'affiliation'` or `object: 'authorization'` and is not Nube's | `payerMapping(Affiliation, { … }).schema`                                                                                                                  |
 
 What looks like one of them and is not stays yours: an `Appointment`, or another name of FHIR, with the shape you give it; a list of states, though `PA`, `SC` and `MA` are
-documents too; `gender`, which is FHIR's; and the words of a portal, inside an integration, which no operation answers.
+documents too; `gender`, which is FHIR's; and the words of a portal, inside an integration, which no operation answers. A field that says something else has a name that
+says it: a filter of a report that also takes `all` is `sexGroup`, not `sex`.
 
 A field that may hold nothing is `t.Optional`, and left out. When why it is missing matters, it has a code of its own, such as
 `not_reported`. `Nullable(schema)` also admits `null`, for the JSON of another system whose shape is not yours to choose.

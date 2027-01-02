@@ -364,6 +364,7 @@ const checkMeanings = (dictionary: Readonly<Record<string, ErrorStatus | StatedE
     [
       'errors.ts declares errors that Nube has, which mean the same in every service:',
       ...faults.map((fault) => `- ${fault}`),
+      'One that says something else has a name that says it, such as SLOT_TAKEN.',
       'The reference of standard errors covers this under "Errors of integrations".',
     ].join('\n'),
   );

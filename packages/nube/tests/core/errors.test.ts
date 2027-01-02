@@ -109,6 +109,7 @@ describe('defineErrors', () => {
         [
           'errors.ts declares errors that Nube has, which mean the same in every service:',
           "- LOGIN_COOLING_DOWN is Nube's, 429 and retryable. Delete it here and list it in each route that answers it: errors: ['LOGIN_COOLING_DOWN']. The seconds that are really left go with the failure: errors.LOGIN_COOLING_DOWN({ retryAfter: 840 }).",
+          'One that says something else has a name that says it, such as SLOT_TAKEN.',
           'The reference of standard errors covers this under "Errors of integrations".',
         ].join('\n'),
       );

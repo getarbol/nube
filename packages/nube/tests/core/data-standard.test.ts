@@ -133,8 +133,8 @@ describe.each([
     });
     expect(() => build({ getPerson: person }, openapi)).toThrow(
       refusal(
-        'getPerson.output.sex: The values of "sex" are the same in every service, and this one lists its own. Write Sex, of @arbol-ai/nube, and give each word of another system its value there.',
-        'getPerson.output.regime: The values of "regime" are the same in every service, and this one lists its own. Write HealthRegime, of @arbol-ai/nube, and give each word of another system its value there.',
+        'getPerson.output.sex: The values of "sex" are the same in every service, and this one lists its own. Write Sex, of @arbol-ai/nube, and give each word of another system its value there. A field that says something else has another name.',
+        'getPerson.output.regime: The values of "regime" are the same in every service, and this one lists its own. Write HealthRegime, of @arbol-ai/nube, and give each word of another system its value there. A field that says something else has another name.',
       ),
     );
   });

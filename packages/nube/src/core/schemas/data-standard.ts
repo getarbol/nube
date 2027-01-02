@@ -87,7 +87,7 @@ const fieldRule: Rule = (place) => {
   const field = place.path.split('.').at(-1) ?? '';
   const name = Object.hasOwn(FIELD_LISTS, field) ? FIELD_LISTS[field] : undefined;
   return name !== undefined && !isPart(place) && typedTexts(place.node).length > 1
-    ? `The values of "${field}" are the same in every service, and this one lists its own. Write ${name}, of @arbol-ai/nube, and give each word of another system its value there.`
+    ? `The values of "${field}" are the same in every service, and this one lists its own. Write ${name}, of @arbol-ai/nube, and give each word of another system its value there. A field that says something else has another name.`
     : undefined;
 };
 
