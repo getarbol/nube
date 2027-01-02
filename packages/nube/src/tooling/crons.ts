@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 
 import { askService, readRecords } from '../access/service';
-import { isRecord } from '../core/internal/checks';
+import { isRecord, refuse } from '../core/internal/checks';
 
 /** Where Cloudflare answers. */
 const API = 'https://api.cloudflare.com/client/v4';
@@ -81,11 +81,10 @@ const readCron = (trigger: unknown): string[] => {
 export const readBuiltCrons = (directory: string): BuiltCrons => {
   const root = resolve(directory);
   const { buildContext, settings } = readBuilt(root, 'config.json');
-  if (!isRecord(buildContext) || buildContext.isPreview !== false) {
-    throw new TypeError(
-      'The build is of a Preview, or does not say that it is not: only the crons of a deployed Worker change.',
-    );
-  }
+  refuse(
+    !isRecord(buildContext) || buildContext.isPreview !== false,
+    'The build is of a Preview, or does not say that it is not: only the crons of a deployed Worker change.',
+  );
   const { name, triggers } = readBuilt(root, 'workers/default/worker.config.json');
   if (typeof name !== 'string' || !name) {
     throw new TypeError('The build does not name its Worker, so no cron was changed.');
@@ -102,7 +101,7 @@ export const readBuiltCrons = (directory: string): BuiltCrons => {
 };
 
 /** The crons in an answer of Cloudflare, refused when it lists none it can read: unknown is not none. */
-const cronsIn = (answer: Readonly<Record<string, unknown>> | null): string[] => {
+const answeredCrons = (answer: Readonly<Record<string, unknown>> | null): string[] => {
   const listed = answer?.result;
   return readRecords(isRecord(listed) ? listed.schedules : undefined).map(({ cron }) => {
     if (typeof cron !== 'string') {
@@ -121,9 +120,10 @@ export const cronsClient = (
   if (!token || !account) {
     throw new TypeError('Set CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID, as for cf deploy.');
   }
-  if (stated !== undefined && stated !== account) {
-    throw new TypeError('CLOUDFLARE_ACCOUNT_ID is not the account of the build.');
-  }
+  refuse(
+    stated !== undefined && stated !== account,
+    'CLOUDFLARE_ACCOUNT_ID is not the account of the build.',
+  );
   const url = `${API}/accounts/${encodeURIComponent(account)}/workers/scripts/${encodeURIComponent(worker)}/schedules`;
   const signal = AbortSignal.timeout(TIMEOUT_MS);
   return async (crons) => {
@@ -147,7 +147,7 @@ export const cronsClient = (
           },
         },
       );
-      return cronsIn(answer);
+      return answeredCrons(answer);
     } catch (error) {
       if (isRefused) {
         throw new TypeError(
@@ -172,9 +172,10 @@ export const compareCrons = async (ask: AskCrons, { crons }: BuiltCrons): Promis
 /** Leaves the Worker with the crons of its build, and refuses an answer that says it has others. */
 export const pushCrons = async (ask: AskCrons, { worker, crons }: BuiltCrons): Promise<void> => {
   const registered = await ask(crons);
-  if (registered.length !== crons.length) {
-    throw new TypeError(`Cloudflare left ${worker} with ${registered.length} crons, not ${crons.length}.`);
-  }
+  refuse(
+    registered.length !== crons.length,
+    `Cloudflare left ${worker} with ${registered.length} crons, not ${crons.length}.`,
+  );
 };
 
 /** The changes as a person reads them, one a line. */

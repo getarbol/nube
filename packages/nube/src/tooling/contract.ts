@@ -17,7 +17,7 @@ import { answeredErrors, createOpenApi } from '../core/documents/openapi';
 import { operationDocs } from '../core/documents/operation-docs';
 import type { ErrorDefinition } from '../core/errors/errors';
 import { problemType } from '../core/http/problems';
-import { isRecord } from '../core/internal/checks';
+import { isRecord, refuse } from '../core/internal/checks';
 import { holdsData } from '../core/schemas/bundle';
 import { wireInput } from '../core/schemas/input';
 import { workersStandIn } from './create';
@@ -28,15 +28,11 @@ import { namesModule } from './prepare/modules';
 /** Writes a generated file, unless it already says the same: Vite reloads what changes. */
 const emit = (root: string, name: string, content: string) => {
   const file = join(root, '.nube', name);
-  if (existsSync(file)) {
-    if (lstatSync(file).isSymbolicLink()) {
-      throw new TypeError('Generated files cannot be symlinks.');
-    }
-    if (readFileSync(file, 'utf-8') === content) {
-      return;
-    }
+  const isNew = !existsSync(file);
+  refuse(!isNew && lstatSync(file).isSymbolicLink(), 'Generated files cannot be symlinks.');
+  if (isNew || readFileSync(file, 'utf-8') !== content) {
+    writeFileSync(file, content);
   }
-  writeFileSync(file, content);
 };
 
 /** An application of any project. */
@@ -49,7 +45,7 @@ export interface LoadedProject {
   files: readonly string[];
 }
 /** What loading an application needs of its preparation. */
-type LoadedFrom = Pick<PreparedProject, 'directory' | 'operations'>;
+type LoadableProject = Pick<PreparedProject, 'directory' | 'operations'>;
 
 /** Whether a stack's line is code of the project itself: neither a package nor what `.nube/` holds. */
 const isProjectFrame = (root: string, line: string): boolean =>
@@ -58,24 +54,31 @@ const isProjectFrame = (root: string, line: string): boolean =>
   !/\/(?:node_modules|\.nube)\//v.test(line);
 
 /**
- * A refusal, or an exception of the project's own code, by the file it comes from and the project's lines of
- * its stack. `NUBE_DEBUG=1` keeps the original as its cause.
+ * An error in other words, with the stack given. `NUBE_DEBUG=1` keeps the original as its cause, which is
+ * printed whole, with the frames this leaves out.
  */
-const located = (error: unknown, { directory, operations }: LoadedFrom): unknown => {
+const restated = (error: unknown, message: string, stack: string): TypeError => {
+  const refusal = new TypeError(message, process.env.NUBE_DEBUG ? { cause: error } : {});
+  refusal.stack = stack;
+  return refusal;
+};
+
+/**
+ * A refusal, or an exception of the project's own code, by the file it comes from and the project's lines of
+ * its stack.
+ */
+const located = (error: unknown, { directory, operations }: LoadableProject): unknown => {
   if (!(error instanceof Error)) {
     return error;
   }
   const root = normalizePath(directory);
   const frames = (error.stack ?? '').split('\n').filter((line) => isProjectFrame(root, line));
   const named = /^Operation "([^"]+)"/v.exec(error.message)?.[1];
-  const [, thrownIn] = frames[0]?.split(`${root}/`) ?? [];
-  const file = operations.find(({ operation }) => operation === named)?.file ?? thrownIn?.replace(/\)$/v, '');
+  const [, thrower] = frames[0]?.split(`${root}/`) ?? [];
+  const file = operations.find(({ operation }) => operation === named)?.file ?? thrower?.replace(/\)$/v, '');
   const text = error.message.replaceAll(`${root}/`, '');
   const message = file && !text.includes(file) ? `${file}: ${text}` : text;
-  // An error's cause is printed whole, with the frames this leaves out.
-  const refusal = new TypeError(message, process.env.NUBE_DEBUG ? { cause: error } : {});
-  refusal.stack = [`${error.name}: ${message}`, ...frames].join('\n');
-  return refusal;
+  return restated(error, message, [`${error.name}: ${message}`, ...frames].join('\n'));
 };
 
 /** What a bundling that failed says first, at its file, line and column. */
@@ -92,16 +95,14 @@ const bundlingRefusal = (error: unknown, directory: string): unknown => {
   const text = said.trim().replace(` in ${file}`, '');
   const place = line === undefined ? file : `${file}:${line}:${(column ?? 0) + 1}`;
   const message = place ? `${place}: ${text}` : text;
-  const refusal = new TypeError(message, process.env.NUBE_DEBUG ? { cause: error } : {});
-  refusal.stack = `${refusal.name}: ${message}`;
-  return refusal;
+  return restated(error, message, `TypeError: ${message}`);
 };
 
 /**
  * Leaves the packages out of the module a project is evaluated as. One whose version is not the root's goes
  * in.
  */
-const packagesOutside = (entry: string): Plugin => {
+const externalPackages = (entry: string): Plugin => {
   /** The file the root has of each package. */
   const rootFiles = new Map<string, ReturnType<Rolldown.PluginContext['resolve']>>();
   return {
@@ -157,7 +158,7 @@ const bundled = async (root: string, entry: string, options: InlineConfig): Prom
     ...options,
     mode: 'development',
     envDir: false,
-    plugins: [packagesOutside(entry)],
+    plugins: [externalPackages(entry)],
     // The file of a package that `runnerImport` takes.
     ssr: { noExternal: true, resolve: { conditions: ['node', 'module-sync'], mainFields: [] } },
     build: {
@@ -191,7 +192,7 @@ export const loadModule = async (root: string, file: string): Promise<Readonly<R
  * Evaluates the application of `.nube/app.ts` in Node, as one module, which is several times faster than one
  * by one. When it throws, one by one says the file and the line.
  */
-export const loadProject = async (prepared: LoadedFrom): Promise<LoadedProject> => {
+export const loadProject = async (prepared: LoadableProject): Promise<LoadedProject> => {
   const { directory: root } = prepared;
   const options = evaluation(root);
   const evaluate = async (file: string, plugins: Plugin[] = []): Promise<LoadedProject> => {
@@ -345,7 +346,7 @@ const clientModule = (contract: string, routes: readonly CalledRoute[]): string 
     return `  ${quote(operation)}: ClientRoute<${declared}, Groups${place}>;`;
   });
   const groups = Object.entries(Object.groupBy(routes, ({ path: [group = ''] }) => group));
-  const source = [
+  return [
     "import { createApiClient, type AddedRoutes, type ClientOptions, type ClientRoute } from '@arbol-ai/nube/client';",
     ...imports,
     `const contract=${contract} as const;`,
@@ -373,16 +374,13 @@ const clientModule = (contract: string, routes: readonly CalledRoute[]): string 
     '/** What an operation answers: `Output<"listNotes">["data"][number]` is one note of the list. */',
     "export type Output<N extends keyof Routes>=Routes[N]['output'];",
     '',
-  ];
-  return source.join('\n');
+  ].join('\n');
 };
 
 /** Writes the page of each operation, by its path, and removes those of the operations that are gone. */
 const writePages = (root: string, pages: Readonly<Record<string, string>>): void => {
   const directory = join(root, '.nube/operations');
-  if (existsSync(directory) && lstatSync(directory).isSymbolicLink()) {
-    throw new TypeError('Invalid operations directory.');
-  }
+  refuse(existsSync(directory) && lstatSync(directory).isSymbolicLink(), 'Invalid operations directory.');
   mkdirSync(directory, { recursive: true });
   for (const [path, content] of Object.entries(pages)) {
     emit(root, path.slice(1), content);
@@ -397,7 +395,7 @@ const writePages = (root: string, pages: Readonly<Record<string, string>>): void
 /** The routes of the web client by name, and by resource below their group. */
 type Resource = Record<string, unknown>;
 /** The resource at a path of the client, made on the way. */
-const resourceAt = (groups: Resource, path: readonly string[]): Resource => {
+const reachResource = (groups: Resource, path: readonly string[]): Resource => {
   let resource = groups;
   for (const name of path) {
     resource = (resource[name] ??= {}) as Resource;
@@ -407,7 +405,7 @@ const resourceAt = (groups: Resource, path: readonly string[]): Resource => {
 
 /** What follows from the application of a project. */
 export interface GeneratedContract extends LoadedProject {
-  /** The modules a page imports, `client.ts` and `errors.ts`, as `PreparedProject.generated` has the Worker's. */
+  /** The module a page imports, `client.ts`, as `PreparedProject.generated` has the Worker's. */
   generated: ReadonlyMap<string, string>;
 }
 
@@ -416,14 +414,9 @@ export interface GeneratedContract extends LoadedProject {
  * contain only public contract data and type-only imports of the Worker.
  */
 export const generateContract = async (prepared: PreparedProject): Promise<GeneratedContract> => {
-  const { directory: root, basePath: base, mode, webApp: web } = prepared;
+  const { directory: root, basePath: base, mode, webApp } = prepared;
   const loaded = await loadProject(prepared);
   const { app } = loaded;
-  const generated = new Map<string, string>();
-  const emitModule = (name: string, content: string) => {
-    emit(root, name, content);
-    generated.set(normalizePath(join(root, '.nube', name)), content);
-  };
   emit(root, 'names.d.ts', namesModule(mode, app.operations));
   const document = createOpenApi(base ? { ...app, origin: `${app.origin}${base}` } : app);
   emit(root, 'openapi.json', `${JSON.stringify(document, null, 2)}\n`);
@@ -432,21 +425,17 @@ export const generateContract = async (prepared: PreparedProject): Promise<Gener
     root,
     operationDocs(app, base, (operation) => operation.http !== undefined),
   );
-  if (!web) {
-    return { ...loaded, generated };
+  if (!webApp) {
+    return { ...loaded, generated: new Map() };
   }
   const files = new Map(prepared.operations.map(({ route, file }) => [route, file]));
   const routes: CalledRoute[] = [];
   const groups: Resource = {};
   const definitions = answeredErrors(app.errors, app.operations);
   const problems = Object.fromEntries(
-    definitions.map((definition) => [
-      definition.code,
-      {
-        type: problemType(app, definition.code),
-        status: definition.status,
-        retryable: definition.retryable ?? false,
-      },
+    definitions.map(({ code, status, retryable = false }) => [
+      code,
+      { type: problemType(app, code), status, retryable },
     ]),
   );
   for (const [name, op] of Object.entries(app.operations)) {
@@ -454,7 +443,7 @@ export const generateContract = async (prepared: PreparedProject): Promise<Gener
     if (!op.http || !path) {
       continue;
     }
-    const resource = resourceAt(groups, path.slice(0, -1));
+    const resource = reachResource(groups, path.slice(0, -1));
     const method = path.at(-1) ?? '';
     // Only a group has a queryKey, and only its own names meet it.
     if (path[1] === 'queryKey' || Object.hasOwn(resource, method)) {
@@ -484,6 +473,7 @@ export const generateContract = async (prepared: PreparedProject): Promise<Gener
       throw located(new TypeError(text), prepared);
     }
   }
-  emitModule('client.ts', clientModule(JSON.stringify({ groups, problems, base }), routes));
-  return { ...loaded, generated };
+  const client = clientModule(JSON.stringify({ groups, problems, base }), routes);
+  emit(root, 'client.ts', client);
+  return { ...loaded, generated: new Map([[normalizePath(join(root, '.nube/client.ts')), client]]) };
 };

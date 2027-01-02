@@ -2,16 +2,13 @@
  * What `nube check` asks of a project that builds: an OpenAPI document its readers take, a description for
  * every public field, and no name the project keeps to itself.
  */
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
 import { prepareConfiguredProject } from '../config/project';
 import { isPublishedOperation, occasionalScopes, operationScopes } from '../core/application/manifest';
 import type { OperationShape } from '../core/application/manifest';
-import { isRecord } from '../core/internal/checks';
+import { isRecord, refuse } from '../core/internal/checks';
 import { schemaPlaces } from '../core/schemas/bundle';
 import { wireInput } from '../core/schemas/input';
-import { assertValidOpenApi } from './openapi';
+import { assertValidOpenApi, readDocument } from './openapi';
 
 /** The paths of the public fields of `schema` without a description. */
 const fieldsWithoutWords = (schema: unknown, root: string): string[] =>
@@ -37,7 +34,7 @@ export const undescribed = (operation: OperationShape): string | undefined => {
  * Which of `names` a contract says as whole words, in its prose, its values or its fields: `acme` in `acmeId`
  * too.
  */
-export const namesIn = (contract: unknown, names: readonly string[]): string[] => {
+export const findNames = (contract: unknown, names: readonly string[]): string[] => {
   const said = JSON.stringify(contract) ?? '';
   const words = `${said} ${said.replaceAll(/([\p{Ll}\p{N}])(\p{Lu})/gv, '$1 $2')}`;
   return names.filter((name) =>
@@ -66,9 +63,7 @@ const shown = (name: string, { title, description, http, mcp, input, output, eve
  */
 export const checkProject = async (directory: string, mode?: string) => {
   const { project: prepared, app } = await prepareConfiguredProject(directory, mode);
-  const { forbiddenWords } = prepared;
-  const written = readFileSync(join(prepared.directory, '.nube/openapi.json'), 'utf-8');
-  const document = JSON.parse(written) as Record<string, unknown>;
+  const document = readDocument(prepared.directory);
   await assertValidOpenApi('openapi.json', document);
   const operations = Object.entries(app.operations).map(([name, operation]) => {
     const { http, mcp } = operation;
@@ -91,8 +86,8 @@ export const checkProject = async (directory: string, mode?: string) => {
       },
     };
   });
-  const refuse = (where: string, contract: unknown) =>
-    namesIn(contract, forbiddenWords).map(
+  const findForbidden = (where: string, contract: unknown) =>
+    findNames(contract, prepared.forbiddenWords).map(
       (name) => `${where}: says "${name}", one of the project's forbiddenWords.`,
     );
   const faults = [
@@ -101,18 +96,16 @@ export const checkProject = async (directory: string, mode?: string) => {
       const missing = undescribed(operation);
       return [
         ...(missing ? [`${where}: ${missing}`] : []),
-        ...refuse(where, shown(listed.operationId, operation)),
+        ...findForbidden(where, shown(listed.operationId, operation)),
       ];
     }),
     ...Object.values(app.errors.definitions).flatMap((failure) =>
-      refuse(`The error ${failure.code}`, failure),
+      findForbidden(`The error ${failure.code}`, failure),
     ),
-    ...refuse('What openapi.json says of the service', { info: document.info, tags: document.tags }),
-    ...refuse('What MCP clients read of the service', app.mcp),
+    ...findForbidden('What openapi.json says of the service', { info: document.info, tags: document.tags }),
+    ...findForbidden('What MCP clients read of the service', app.mcp),
   ];
-  if (faults.length > 0) {
-    throw new TypeError(faults.join('\n'));
-  }
+  refuse(faults.length > 0, faults.join('\n'));
   const scopes = new Set(
     operations.flatMap(({ operation, listed }) => [...listed.permissions, ...occasionalScopes(operation)]),
   );

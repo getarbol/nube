@@ -54,7 +54,6 @@ const MODULES: Readonly<Record<string, readonly [string, string]>> = {
   email: ['email handler', 'email handlers'],
   'durable-objects': ['Durable Object', 'Durable Objects'],
   entrypoints: ['entrypoint', 'entrypoints'],
-  app: ['app page', 'app pages'],
 };
 
 /** The modules `prepare` found, as a person reads them: `5 routes, 1 MCP tool`, or `no modules`. */
@@ -63,10 +62,7 @@ const modules = (counts: Readonly<Record<string, number>>): string => {
     const [one, many] = MODULES[kind] ?? [kind, kind];
     return count > 0 ? [`${count} ${count === 1 ? one : many}`] : [];
   });
-  if (found.length === 0) {
-    return 'no modules';
-  }
-  return found.join(', ');
+  return found.join(', ') || 'no modules';
 };
 
 /** A path as the person running the command reads it: relative to where they are. */
@@ -213,11 +209,7 @@ const prepare = async ([directory = '.']: readonly string[], { mode }: Flags): P
 /** `nube openapi` */
 const openapi = async ([directory = '.']: readonly string[], flags: Flags): Promise<Report> => {
   const { writeOpenApi } = await import('./openapi');
-  const details = await writeOpenApi(directory, {
-    ...(flags.out === undefined ? {} : { out: flags.out }),
-    ...(flags.mode === undefined ? {} : { mode: flags.mode }),
-    check: flags.check,
-  });
+  const details = await writeOpenApi(directory, flags);
   const file = shown(details.file);
   if (flags.check && details.changed) {
     const sentence = `${file} differs from what the routes declare; run nube openapi.`;

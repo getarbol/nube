@@ -13,11 +13,11 @@ const mergeJson = (base: unknown, layer: unknown): unknown => {
     return [...new Set([...readList(base), ...readList(layer)])];
   }
   if (isRecord(base) && isRecord(layer)) {
-    const merged: Record<string, unknown> = { ...base };
-    for (const [key, value] of Object.entries(layer)) {
-      merged[key] = Object.hasOwn(base, key) ? mergeJson(base[key], value) : value;
-    }
-    return merged;
+    const merged = Object.entries(layer).map(([key, value]) => [
+      key,
+      Object.hasOwn(base, key) ? mergeJson(base[key], value) : value,
+    ]);
+    return { ...base, ...Object.fromEntries(merged) };
   }
   return layer;
 };
@@ -38,12 +38,11 @@ export const formatJson = (value: unknown, indent = '', key = ''): string => {
     if (scalarsOnly && key !== 'workspaces' && indent.length + key.length + inline.length <= 106) {
       return inline;
     }
-    const itemLines = elements.map((element) => `${indent}  ${element}`).join(',\n');
-    return `[\n${itemLines}\n${indent}]`;
+    return `[\n${elements.map((element) => `${indent}  ${element}`).join(',\n')}\n${indent}]`;
   }
   if (isRecord(value)) {
     const entries = DEPENDENCIES.has(key)
-      ? Object.entries(value).toSorted(([a], [b]) => (a < b ? -1 : Number(a > b)))
+      ? Object.entries(value).toSorted(([one], [other]) => (one < other ? -1 : 1))
       : Object.entries(value);
     if (entries.length === 0) {
       return '{}';
@@ -51,8 +50,7 @@ export const formatJson = (value: unknown, indent = '', key = ''): string => {
     const fields = entries.map(
       ([name, child]) => `${indent}  ${JSON.stringify(name)}: ${formatJson(child, `${indent}  `, name)}`,
     );
-    const fieldLines = fields.join(',\n');
-    return `{\n${fieldLines}\n${indent}}`;
+    return `{\n${fields.join(',\n')}\n${indent}}`;
   }
   return JSON.stringify(value);
 };
@@ -74,12 +72,10 @@ const filledTemplate = (text: string, placeholders: Readonly<Record<string, stri
 };
 
 /** A file over the one a lower layer wrote: a JSON file joins it, any other replaces it. */
-const layered = (path: string, below: string | undefined, text: string): string => {
-  if (below === undefined || !path.endsWith('.json')) {
-    return text;
-  }
-  return `${formatJson(mergeJson(JSON.parse(below), JSON.parse(text)))}\n`;
-};
+const layered = (path: string, below: string | undefined, text: string): string =>
+  below !== undefined && path.endsWith('.json')
+    ? `${formatJson(mergeJson(JSON.parse(below), JSON.parse(text)))}\n`
+    : text;
 
 /** Lays a template over `files`, by the path each of its files takes, with its placeholders filled in. */
 export const layTemplate = (
