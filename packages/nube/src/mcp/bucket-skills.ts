@@ -177,26 +177,15 @@ export const librarySkills = (library: () => Promise<Library>): SkillsExtension 
   new SkillsExtension({
     cacheHint: { ttlMs: TTL_MS, cacheScope: 'public' },
     source: {
-      async list() {
-        const { entries } = await library();
-        return { skills: [...entries] };
-      },
-      async get(uri) {
-        const { entries } = await library();
-        return entries.find((skill) => skill.uri === uri);
-      },
-      async read(uri) {
-        const { contents } = await library();
-        return contents.get(uri);
-      },
-      async listResources() {
-        const { entries } = await library();
-        return entries.map(({ uri, frontmatter: { name, description } }) => ({
+      list: async () => ({ skills: [...(await library()).entries] }),
+      get: async (uri) => (await library()).entries.find((skill) => skill.uri === uri),
+      read: async (uri) => (await library()).contents.get(uri),
+      listResources: async () =>
+        (await library()).entries.map(({ uri, frontmatter: { name, description } }) => ({
           uri,
           name,
           description,
           mimeType: 'text/markdown',
-        }));
-      },
+        })),
     },
   });
