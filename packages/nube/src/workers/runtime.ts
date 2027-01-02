@@ -130,14 +130,15 @@ const eventSpan = (event: string, payload: unknown): SpanAnnotation & { name: st
     queue?: string;
     messages?: readonly unknown[];
   };
+  const attributes = { 'nube.surface': event };
   if (event === 'scheduled') {
-    return { name: `cron ${cron}`, attributes: { 'nube.surface': event } };
+    return { name: `cron ${cron}`, attributes };
   }
   if (event === 'queue') {
-    const attributes = { 'nube.surface': event, 'messaging.batch.message_count': messages?.length };
-    return { name: `queue ${queue}`, attributes };
+    const counted = { ...attributes, 'messaging.batch.message_count': messages?.length };
+    return { name: `queue ${queue}`, attributes: counted };
   }
-  return { name: event, attributes: { 'nube.surface': event } };
+  return { name: event, attributes };
 };
 
 /**
@@ -186,19 +187,17 @@ export const createWorker = <E, C, O extends Record<string, OperationShape>>(
   }
   /** A class constructed with the completed `env`. */
   const completed = <Class extends WorkerClass>(Module: Class): Class => {
-    const Base = Module as unknown as new (ctx: unknown, env: unknown) => object;
-    const Completed = class extends Base {
-      constructor(ctx: unknown, env: unknown) {
-        super(ctx, complete(env as E));
+    const Base = Module as unknown as new (ctx: unknown, env: E) => object;
+    return class Completed extends Base {
+      constructor(ctx: unknown, env: E) {
+        super(ctx, complete(env));
       }
-    };
-    return Completed as unknown as Class;
+    } as unknown as Class;
   };
-  const worker: WorkerRuntime<E> = {
+  return {
     handler: handler as ExportedHandler<E>,
     tasks: tasksObject(manifest, complete),
     complete: completed,
     workflow: (name, Module) => observedWorkflow(name, completed(Module) as never),
   };
-  return worker;
 };

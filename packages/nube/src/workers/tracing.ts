@@ -6,23 +6,11 @@ import { tracing } from 'cloudflare:workers';
 
 import type { NativeRuntime } from '../core/observability/telemetry';
 
-/** What this module calls of a span; a runtime may offer only part of it. */
-interface NativeSpan {
-  setAttributes: (attributes: Record<string, string | number | boolean | undefined>) => unknown;
-  updateName?: (name: string) => unknown;
-  setStatus?: (status: { code: 'unset' | 'ok' | 'error'; message?: string }) => unknown;
-  spanContext?: () => { traceId: string };
-  recordException?: (error: Error) => void;
-}
+/** A span of the runtime, which may offer only part of it. */
+type NativeSpan = Pick<Span, 'setAttributes'> & Partial<Span>;
 
-/** What this module calls of the tracing API; a runtime may offer only part of it. */
-interface NativeTracing {
-  getActiveSpan?: () => NativeSpan | undefined;
-  enterSpan?: <T>(name: string, work: (span: NativeSpan) => T) => T;
-}
-
-/** The tracing API of the runtime this Worker runs in. */
-const native = tracing as NativeTracing;
+/** The tracing API of the runtime this Worker runs in, which may offer only part of it. */
+const native: Partial<Tracing> = tracing;
 
 /** Writes to the active span, when the runtime offers one. Support can differ between runtime versions. */
 const onActiveSpan = (write: (span: NativeSpan) => void): void => {
@@ -43,13 +31,12 @@ export const workersRuntime = (development: boolean): NativeRuntime => ({
     if (!native.enterSpan) {
       return work();
     }
-    const traced = native.enterSpan(name, (span) => {
+    return native.enterSpan(name, (span) => {
       if (attributes) {
-        span.setAttributes({ ...attributes });
+        span.setAttributes(attributes);
       }
       return work();
     });
-    return traced;
   },
   annotateSpan({ name, attributes, error }) {
     onActiveSpan((span) => {
@@ -57,7 +44,7 @@ export const workersRuntime = (development: boolean): NativeRuntime => ({
         span.updateName?.(name);
       }
       if (attributes) {
-        span.setAttributes({ ...attributes });
+        span.setAttributes(attributes);
       }
       if (error) {
         span.setStatus?.({ code: 'error', message: error });

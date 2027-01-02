@@ -30,8 +30,8 @@ const observedWork =
   };
 
 /** The steps of a run, `step.do` with its work observed and every other method Cloudflare's own. */
-const observedSteps = (workflow: string, steps: WorkflowStep): WorkflowStep => {
-  const observed = new Proxy(steps, {
+const observedSteps = (workflow: string, steps: WorkflowStep): WorkflowStep =>
+  new Proxy(steps, {
     get(target, method) {
       if (method === 'do') {
         return (name: string, ...rest: unknown[]) => {
@@ -39,11 +39,7 @@ const observedSteps = (workflow: string, steps: WorkflowStep): WorkflowStep => {
           const given = rest.map((argument, index) =>
             index === work ? observedWork(workflow, name, argument as StepWork) : argument,
           );
-          const answer = (target.do as (step: string, ...args: unknown[]) => Promise<unknown>)(
-            name,
-            ...given,
-          );
-          return answer;
+          return (target.do as (step: string, ...args: unknown[]) => Promise<unknown>)(name, ...given);
         };
       }
       // A step's methods are remote: calling one through its owner is what reaches Workflows.
@@ -53,14 +49,12 @@ const observedSteps = (workflow: string, steps: WorkflowStep): WorkflowStep => {
       };
     },
   });
-  return observed;
-};
 
 /** The class a Worker exports for a Workflow module: its own, with its runs and steps observed. */
 export const observedWorkflow = <C extends WorkflowClass>(workflow: string, Module: C): C => {
   // A mixin's constructor takes any arguments, as TypeScript asks of one.
   const Base = Module as unknown as new (...given: never[]) => WorkflowEntrypoint;
-  const Observed = class extends Base {
+  return class Observed extends Base {
     override async run(event: Readonly<WorkflowEvent<unknown>>, step: WorkflowStep): Promise<unknown> {
       annotateSpan({
         name: `workflow ${workflow}`,
@@ -68,6 +62,5 @@ export const observedWorkflow = <C extends WorkflowClass>(workflow: string, Modu
       });
       return await super.run(event, observedSteps(workflow, step));
     }
-  };
-  return Observed as unknown as C;
+  } as unknown as C;
 };
