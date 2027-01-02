@@ -6,17 +6,6 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { basename, dirname, join } from 'node:path';
 
-/** `{ redirect: 'error' }`, wherever it is written: in a Worker it only ever reaches fetch. */
-const isRedirectError = (node) => {
-  const key = node.key.type === 'Identifier' ? node.key.name : node.key.value;
-  return (
-    !node.computed && key === 'redirect' && node.value.type === 'Literal' && node.value.value === 'error'
-  );
-};
-
-/** The opening words of the description `nube gen` writes for a new route or tool. */
-const GENERATED_DESCRIPTION = 'Write one sentence that tells ';
-
 /**
  * Every node below `node`, itself included. `parent` points back up, so it is never followed.
  *
@@ -109,13 +98,8 @@ const isUnawaited = (node) => {
 };
 
 /** The value of a literal object's field: the `where` of `findMany({ where })`. */
-const field = (literal, name) => {
-  if (literal?.type !== 'ObjectExpression') {
-    return undefined;
-  }
-  const found = literal.properties.find((entry) => entry.type === 'Property' && readName(entry.key) === name);
-  return found?.value;
-};
+const field = (literal, name) =>
+  literal?.properties?.find((entry) => entry.type === 'Property' && readName(entry.key) === name)?.value;
 
 /** The folder of the nearest package.json above a file: the project whose `database/` declares its tables. */
 const projectRoot = (file) => {
@@ -131,15 +115,12 @@ const projectRoot = (file) => {
 };
 
 /** The source files under a folder, tests left out. */
-const sourceFiles = (directory) => {
-  const entries = readdirSync(directory, { withFileTypes: true, recursive: true });
-  const files = entries
+const sourceFiles = (directory) =>
+  readdirSync(directory, { withFileTypes: true, recursive: true })
     .filter(
       (entry) => entry.isFile() && /\.[cm]?[jt]s$/v.test(entry.name) && !/\.(test|spec)\./v.test(entry.name),
     )
     .map((entry) => join(entry.parentPath, entry.name));
-  return files;
-};
 
 /** The tenant tables each project declares, read once per project for the whole lint run. */
 const tablesByProject = new Map();
@@ -238,25 +219,25 @@ const tenantQueries = (context, onQuery) => {
   };
 };
 
-/** The function a node runs in: the nearest function above it. */
-const enclosingFunction = (node) => {
-  let { parent } = node;
-  while (parent && !parent.type.includes('Function')) {
-    ({ parent } = parent);
+/** The node that encloses another and answers `matches`, or undefined. */
+const enclosing = (node, matches) => {
+  let current = node.parent;
+  while (current && !matches(current)) {
+    current = current.parent;
   }
-  return parent;
+  return current;
 };
 
-/** Whether a function receives `errors` from its context: `({ errors, input }) => …`, a handler or a tool. */
-const receivesErrors = (handler) => {
-  const [context] = handler?.params ?? [];
-  const receives =
+/** Whether a node runs in a function that receives `errors`: `({ errors, input }) => …`, a handler or a tool. */
+const receivesErrors = (node) => {
+  const [context] = enclosing(node, ({ type }) => type.includes('Function'))?.params ?? [];
+  return (
     context?.type === 'ObjectPattern' &&
     context.properties.some(
       (entry) =>
         entry.type === 'Property' && readName(entry.key) === 'errors' && readName(entry.value) === 'errors',
-    );
-  return receives;
+    )
+  );
 };
 
 /** Nouns that fit any value and verbs that fit any function: alone, neither says what a name is for. */
@@ -291,15 +272,6 @@ const isGeneric = (name) => {
   }
   const said = splitWords(name).filter((word) => !QUALIFIERS.has(word));
   return said.length > 0 && said.every((word) => GENERIC_WORDS.has(word));
-};
-
-/** The node that encloses another and answers `matches`, or undefined. */
-const enclosing = (node, matches) => {
-  let current = node.parent;
-  while (current && !matches(current)) {
-    current = current.parent;
-  }
-  return current;
 };
 
 /** Whether a type is `unknown` or a type parameter in scope, so what has it means nothing more specific yet. */
@@ -392,22 +364,26 @@ const findCosts = function* findCosts(node, depth) {
   }
 };
 
-/** A rule that refuses some forms of code wherever they are written, each with what to write instead. */
-const refusing = (description, forms) => ({
-  meta: {
-    type: 'suggestion',
-    docs: { description },
-    messages: Object.fromEntries(Object.entries(forms).map(([name, { message }]) => [name, message])),
-    schema: [],
-  },
-  create: (context) =>
-    Object.fromEntries(
-      Object.entries(forms).map(([messageId, { selector }]) => [
-        selector,
-        (node) => context.report({ node, messageId }),
-      ]),
-    ),
+/** A rule without options: what it is for, its messages by their id, and what it visits in a file. */
+const defineRule = (type, description, messages, create) => ({
+  meta: { type, docs: { description }, messages, schema: [] },
+  create,
 });
+
+/** A rule that refuses some forms of code wherever they are written, each with what to write instead. */
+const refusing = (description, forms, type = 'suggestion') =>
+  defineRule(
+    type,
+    description,
+    Object.fromEntries(Object.entries(forms).map(([name, { message }]) => [name, message])),
+    (context) =>
+      Object.fromEntries(
+        Object.entries(forms).map(([messageId, { selector }]) => [
+          selector,
+          (node) => context.report({ node, messageId }),
+        ]),
+      ),
+  );
 
 const plugin = {
   meta: { name: 'nube' },
@@ -514,159 +490,108 @@ const plugin = {
         };
       },
     },
-    'no-generic-name': {
-      meta: {
-        type: 'suggestion',
-        docs: { description: 'Disallow a declared name, or a file name, that would fit anything.' },
-        messages: {
-          generic:
-            "'{{name}}' would fit anything. Name what it holds or does in the domain, such as note, page, delay or listNotes.",
-          genericFile:
-            "A file named '{{name}}' collects anything. Name it after the one thing it holds, such as note-access or retry-delay.",
-        },
-        schema: [],
+    'no-generic-name': defineRule(
+      'suggestion',
+      'Disallow a declared name, or a file name, that would fit anything.',
+      {
+        generic:
+          "'{{name}}' would fit anything. Name what it holds or does in the domain, such as note, page, delay or listNotes.",
+        genericFile:
+          "A file named '{{name}}' collects anything. Name it after the one thing it holds, such as note-access or retry-delay.",
       },
-      create(context) {
-        return {
-          'Program:exit'(program) {
-            const [stem] = basename(context.filename).split('.');
-            if (isGeneric(stem)) {
-              context.report({ node: program, messageId: 'genericFile', data: { name: stem } });
+      (context) => ({
+        'Program:exit'(program) {
+          const [stem] = basename(context.filename).split('.');
+          if (isGeneric(stem)) {
+            context.report({ node: program, messageId: 'genericFile', data: { name: stem } });
+          }
+          for (const { name, defs } of context.sourceCode.scopeManager.scopes.flatMap(
+            ({ variables }) => variables,
+          )) {
+            const declared = defs.find(({ type }) => type !== 'ImportBinding')?.name;
+            if (declared && isGeneric(name) && !isHonest(declared)) {
+              context.report({ node: declared, messageId: 'generic', data: { name } });
             }
-            for (const scope of context.sourceCode.scopeManager.scopes) {
-              for (const { name, defs } of scope.variables) {
-                const declared = defs.find(({ type }) => type !== 'ImportBinding')?.name;
-                if (declared && isGeneric(name) && !isHonest(declared)) {
-                  context.report({ node: declared, messageId: 'generic', data: { name } });
-                }
-              }
-            }
-          },
-        };
-      },
-    },
-    'no-fetch-redirect-error': {
-      meta: {
-        type: 'problem',
-        docs: {
-          description: "Disallow fetch's redirect: 'error', which a Worker refuses before sending anything.",
+          }
         },
-        messages: {
-          redirectError:
+      }),
+    ),
+    // Wherever it is written: in a Worker it only ever reaches fetch.
+    'no-fetch-redirect-error': refusing(
+      "Disallow fetch's redirect: 'error', which a Worker refuses before sending anything.",
+      {
+        redirectError: {
+          selector:
+            "Property[computed=false][value.value='error']:matches([key.name='redirect'], [key.value='redirect'])",
+          message:
             "A Worker's fetch throws on redirect: 'error' before sending the request. Use redirect: 'manual' and refuse a 3xx answer yourself.",
         },
-        schema: [],
       },
-      create(context) {
-        return {
-          Property(node) {
-            if (isRedirectError(node)) {
-              context.report({ node, messageId: 'redirectError' });
-            }
-          },
-        };
+      'problem',
+    ),
+    'throw-error': defineRule(
+      'problem',
+      'Require throw errors.CODE() in a handler or tool, since building an error stops nothing.',
+      {
+        throwError:
+          'Write throw errors.CODE() to end the operation. Building the error alone lets the handler go on, and returning it answers it as output.',
       },
-    },
-    'throw-error': {
-      meta: {
-        type: 'problem',
-        docs: {
-          description:
-            'Require throw errors.CODE() in a handler or tool, since building an error stops nothing.',
+      (context) => ({
+        ":matches(ExpressionStatement, ReturnStatement) > CallExpression[callee.object.name='errors'][callee.property.name=/^[A-Z][A-Z0-9_]*$/]"(
+          node,
+        ) {
+          if (receivesErrors(node)) {
+            context.report({ node, messageId: 'throwError' });
+          }
         },
-        messages: {
-          throwError:
-            'Write throw errors.CODE() to end the operation. Building the error alone lets the handler go on, and returning it answers it as output.',
+      }),
+    ),
+    'await-access': defineRule(
+      'problem',
+      'Require await on what a handler asks of access, since a promise is always true.',
+      {
+        unawaited:
+          'Write await access.{{verb}}(…). It answers a promise, which is always true, and a failure of it would go unseen.',
+      },
+      (context) => ({
+        CallExpression(node) {
+          const { callee } = node;
+          const verb = callee.type === 'MemberExpression' ? readName(callee) : undefined;
+          if (ACCESS_VERBS.has(verb) && readName(callee.object) === 'access' && isUnawaited(node)) {
+            context.report({ node, messageId: 'unawaited', data: { verb } });
+          }
         },
-        schema: [],
-      },
-      create(context) {
-        return {
-          ":matches(ExpressionStatement, ReturnStatement) > CallExpression[callee.object.name='errors'][callee.property.name=/^[A-Z][A-Z0-9_]*$/]"(
-            node,
-          ) {
-            if (receivesErrors(enclosingFunction(node))) {
-              context.report({ node, messageId: 'throwError' });
-            }
-          },
-        };
-      },
-    },
-    'await-access': {
-      meta: {
-        type: 'problem',
-        docs: {
-          description: 'Require await on what a handler asks of access, since a promise is always true.',
-        },
-        messages: {
-          unawaited:
-            'Write await access.{{verb}}(…). It answers a promise, which is always true, and a failure of it would go unseen.',
-        },
-        schema: [],
-      },
-      create(context) {
-        return {
-          CallExpression(node) {
-            const { callee } = node;
-            const verb = callee.type === 'MemberExpression' ? readName(callee) : undefined;
-            if (ACCESS_VERBS.has(verb) && readName(callee.object) === 'access' && isUnawaited(node)) {
-              context.report({ node, messageId: 'unawaited', data: { verb } });
-            }
-          },
-        };
-      },
-    },
-    'no-generated-description': {
-      meta: {
-        type: 'suggestion',
-        docs: { description: 'Disallow the description nube gen writes for a new route or tool.' },
-        messages: {
-          generated:
+      }),
+    ),
+    'no-generated-description': refusing(
+      'Disallow the description nube gen writes for a new route or tool.',
+      {
+        generated: {
+          // The opening words of the description `nube gen` writes.
+          selector:
+            "Property[key.name='description'] > Literal.value[value=/^Write one sentence that tells /]",
+          message:
             'Replace the generated example with the intended behavior and a caller-facing description.',
         },
-        schema: [],
       },
-      create(context) {
-        return {
-          "Property[key.name='description'] > Literal.value"(node) {
-            if (typeof node.value === 'string' && node.value.startsWith(GENERATED_DESCRIPTION)) {
-              context.report({ node, messageId: 'generated' });
-            }
-          },
-        };
-      },
-    },
-    'tenant-filter': {
-      meta: {
-        type: 'problem',
-        docs: {
-          description:
-            "Require a query of a table with organizationId to filter on the caller's organization.",
-        },
-        messages: { unscoped: 'Scope this query to the verified organizationId in where.' },
-        schema: [],
-      },
-      create(context) {
-        return tenantQueries(context, (node, predicate) => {
+    ),
+    'tenant-filter': defineRule(
+      'problem',
+      "Require a query of a table with organizationId to filter on the caller's organization.",
+      { unscoped: 'Scope this query to the verified organizationId in where.' },
+      (context) =>
+        tenantQueries(context, (node, predicate) => {
           if (!namesOrganization(predicate)) {
             context.report({ node, messageId: 'unscoped' });
           }
-        });
-      },
-    },
-    'tenant-input': {
-      meta: {
-        type: 'suggestion',
-        docs: {
-          description: "Flag a tenant predicate that takes the organization from the caller's input.",
-        },
-        messages: {
-          fromInput: 'Check the tenant predicate. Use the verified organizationId from auth.',
-        },
-        schema: [],
-      },
-      create(context) {
-        return tenantQueries(context, (_node, predicate) => {
+        }),
+    ),
+    'tenant-input': defineRule(
+      'suggestion',
+      "Flag a tenant predicate that takes the organization from the caller's input.",
+      { fromInput: 'Check the tenant predicate. Use the verified organizationId from auth.' },
+      (context) =>
+        tenantQueries(context, (_node, predicate) => {
           for (const part of descendants(predicate)) {
             if (
               readName(part) === 'organizationId' &&
@@ -676,9 +601,8 @@ const plugin = {
               context.report({ node: part, messageId: 'fromInput' });
             }
           }
-        });
-      },
-    },
+        }),
+    ),
   },
 };
 
