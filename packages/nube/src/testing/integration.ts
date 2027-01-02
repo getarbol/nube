@@ -44,6 +44,13 @@ interface SlotBooking {
   /** How many bookings of the slot the portal made. */
   bookingsMade: () => number | Promise<number>;
 }
+/** A field that the portal shows and that the service does not know. */
+interface ShownField {
+  /** How the portal titles it, which is its name in `customFields`. */
+  title: string;
+  /** What it says, which the service answers as it is. */
+  value: string;
+}
 /** A case that does not apply. */
 interface DoesNotApply {
   /** Why, in a sentence that the output shows: `The portal asks for no login.` */
@@ -73,7 +80,7 @@ export interface IntegrationCases {
   /** The portal shows this word as the status. The service answers `custom`, with the word beside it. */
   unknownWord: Case<PreparedService, [word: string]>;
   /** The portal shows this field besides the others. The service answers it in `customFields`. */
-  unknownField: Case<PreparedService, [field: { title: string; value: string }]>;
+  unknownField: Case<PreparedService, [field: ShownField]>;
   /** The portal shows the person of `active` with some fields blank, which the service names in `blankFields`. */
   blankFields: Case<PreparedService>;
   /**

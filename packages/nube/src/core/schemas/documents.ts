@@ -149,7 +149,9 @@ export const readDocument = <const Type extends DocumentType>({
   documentType,
   documentNumber,
 }: {
+  /** Its type, which says whether the zeros before the number mean something. */
   readonly documentType: Type;
+  /** Its number as somebody wrote it, with its points, spaces and zeros. */
   readonly documentNumber: string;
 }): CleanDocument<Type> | undefined => {
   const compact = compactNumber(documentNumber);

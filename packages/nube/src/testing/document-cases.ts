@@ -6,7 +6,12 @@ export interface DocumentCase {
   /** What the case shows, as the name of a test says it. */
   readonly title: string;
   /** The document as somebody wrote it. */
-  readonly document: { readonly documentType: ColombianDocumentType; readonly documentNumber: string };
+  readonly document: {
+    /** Its type, which says whether the zeros before the number mean something. */
+    readonly documentType: ColombianDocumentType;
+    /** Its number, with the points, spaces or zeros that the case is about. */
+    readonly documentNumber: string;
+  };
   /** The same one with its number clean, or `undefined` when it has none. */
   readonly clean: CleanDocument<ColombianDocumentType> | undefined;
 }
