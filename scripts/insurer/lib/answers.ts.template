@@ -23,7 +23,7 @@ export const affiliation = payerMapping(Affiliation, {
     },
     documentNumber: 'Identificación',
     fullName: { title: ['Nombres', 'Apellidos'] },
-    birthDate: { title: 'Nacimiento', read: day },
+    birthDate: { title: 'Nació el', read: day },
   }),
   details: { program: { title: 'Programa', description: 'The program of care that the person is in.' } },
 });

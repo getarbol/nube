@@ -16,7 +16,7 @@ const leo: Sheet = {
   Identificación: '1000000001',
   Nombres: 'LEO',
   Apellidos: 'PRUEBA INVENTADA',
-  Nacimiento: '12/26/2014',
+  'Nació el': '12/26/2014',
   'Vinculado desde': '02/28/2019',
   'Sede asignada': 'SEDE EJEMPLO',
   Programa: 'CRECIMIENTO',

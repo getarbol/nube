@@ -49,9 +49,7 @@ export const readAffiliate = async (
   { documentType, documentNumber }: Document,
 ): Promise<Sheet | undefined> => {
   const { visit } = portalSession({ origin: 'https://consultas.salud-ejemplar.example' });
-  const { status, text } = await visit(
-    `/usuarios?${new URLSearchParams({ identificacion: documentNumber })}`,
-  );
+  const { status, text } = await visit(`/usuarios?${new URLSearchParams({ cedula: documentNumber })}`);
   if (status !== 200) {
     throw new UpstreamError('refused', { method: 'GET', status });
   }
