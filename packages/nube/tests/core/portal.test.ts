@@ -239,9 +239,9 @@ describe('what it reads', () => {
     expect(session({ cookies: kept }).cookies()).toEqual(kept);
     expect(session().cookies()).toBeUndefined();
     const shared = session();
-    await Promise.all([shared.visit('/login', { body: new URLSearchParams() }), shared.visit('/home')]);
+    await Promise.all([shared.visit('/login'), shared.visit('/news')]);
     asked = [];
     await shared.visit('/home');
-    expect(sentCookies()).toEqual(['session=opened']);
+    expect(sentCookies()).toEqual(['session=new']);
   });
 });
