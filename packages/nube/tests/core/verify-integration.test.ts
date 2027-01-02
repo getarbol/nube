@@ -225,7 +225,7 @@ const createService = (changes: Partial<Site> = {}, flaw?: Flaw) => {
 };
 
 /** Every case, over the service with this flaw or with none. */
-const casesWith = (flaw?: Flaw): IntegrationCases => {
+const createCases = (flaw?: Flaw): IntegrationCases => {
   const over = (changes?: Partial<Site>) => createService(changes, flaw);
   return {
     person: { documentType: 'CC', documentNumber: '1020304050' },
@@ -274,7 +274,7 @@ const refusal = async (cases: IntegrationCases): Promise<string> => {
   }
   return 'It passed.';
 };
-const refusedWith = (...faults: string[]) =>
+const refusalText = (...faults: string[]) =>
   [
     'The service does not answer as every integration does:',
     ...faults.map((fault) => `- ${fault}`),
@@ -283,7 +283,7 @@ const refusedWith = (...faults: string[]) =>
 
 describe('a service that answers as every integration does', () => {
   it('passes, and the output says what became of each case', async () => {
-    const cases = { ...casesWith(), severalResults: { doesNotApply: 'The portal finds one person.' } };
+    const cases = { ...createCases(), severalResults: { doesNotApply: 'The portal finds one person.' } };
     const report = await verifyIntegration(cases);
     expect(report).toMatchObject({
       active: 'passed',
@@ -327,7 +327,7 @@ describe('a broken service', () => {
       'unknownField: the portal showed one more field, "Campo de prueba", and the service left it out without saying so. Answer it in customFields, under the title of the portal.',
     ],
   ])('%s, and fails for that alone', async (flaw, fault) => {
-    expect(await refusal(casesWith(flaw))).toBe(refusedWith(fault));
+    expect(await refusal(createCases(flaw))).toBe(refusalText(fault));
   });
 });
 
@@ -429,12 +429,12 @@ describe('what each case takes', () => {
       "sameSlot: it is not declared. Prepare its service, or say why it does not apply: { doesNotApply: 'The portal asks for no login.' }.",
     ],
   ])('refuses %s', async (_told, cases, fault) => {
-    expect(await refusal({ ...casesWith(), ...cases })).toContain(fault);
+    expect(await refusal({ ...createCases(), ...cases })).toContain(fault);
   });
 
   it('takes every answer that is as true', async () => {
     const cases: IntegrationCases = {
-      ...casesWith(),
+      ...createCases(),
       notFound: answering(lists()),
       unknownWord: (word) => answering(lists({ status: 'custom', payerStatus: word }))(),
       severalResults: answering(fails('AFFILIATION_UNRESOLVED')),
@@ -449,7 +449,7 @@ describe('what each case takes', () => {
   it('says every fault at once, and keeps what a case threw', async () => {
     const thrown = new Error('No fixture.');
     const cases: IntegrationCases = {
-      ...casesWith('takes the closest word'),
+      ...createCases('takes the closest word'),
       // @ts-expect-error Each case is declared, and says why when it does not apply.
       sameSlot: undefined,
       portalDown: () => Promise.reject(thrown),

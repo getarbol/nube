@@ -189,7 +189,7 @@ const headers = {
   accept: 'application/json, text/event-stream',
   'content-type': 'application/json',
 };
-const askFor = async (path: string) => {
+const askPage = async (path: string) => {
   const response = await dispatch(
     new Request(`https://billing.example.test/api/v1/${path}`, { headers }),
     {},
@@ -198,7 +198,7 @@ const askFor = async (path: string) => {
 };
 /** Every claim, read page by page as a caller does. */
 const walk = async (path: string, goesOn: (page: Answer) => string, query = ''): Promise<string[]> => {
-  const { status, body } = await askFor(`${path}?limit=3${query}`);
+  const { status, body } = await askPage(`${path}?limit=3${query}`);
   expect(status).toBe(200);
   const ids = body.data.map(({ id }) => id);
   return body.hasMore ? [...ids, ...(await walk(path, goesOn, goesOn(body)))] : ids;
@@ -217,20 +217,20 @@ describe('the page of another API', () => {
 
   it('is a list, all at once or by id, forward and back', async () => {
     for (const path of ['everything', 'by-id']) {
-      expect((await askFor(`${path}?limit=1`)).body).toStrictEqual<unknown>({
+      expect((await askPage(`${path}?limit=1`)).body).toStrictEqual<unknown>({
         object: 'list',
         url: `/api/v1/${path}`,
         data: [first],
         hasMore: true,
       });
       expect(await walk(path, afterLast)).toEqual(numbers);
-      const { body } = await askFor(`${path}?limit=2&endingBefore=CLM-4`);
+      const { body } = await askPage(`${path}?limit=2&endingBefore=CLM-4`);
       expect(body).toMatchObject({ data: [{ id: 'CLM-6' }, { id: 'CLM-5' }], hasMore: true });
     }
   });
 
   it('is a search, by a cursor of its own, which also says whether it has more', async () => {
-    expect((await askFor('by-cursor?limit=1')).body).toStrictEqual<unknown>({
+    expect((await askPage('by-cursor?limit=1')).body).toStrictEqual<unknown>({
       object: 'search_result',
       url: '/api/v1/by-cursor',
       data: [first],
@@ -239,7 +239,7 @@ describe('the page of another API', () => {
     });
     expect(await walk('by-cursor', ({ nextPage }) => `&page=${nextPage}`)).toEqual(numbers);
     for (const path of ['empty-cursor', 'absent-cursor']) {
-      expect((await askFor(path)).body).toMatchObject({ hasMore: false, nextPage: null });
+      expect((await askPage(path)).body).toMatchObject({ hasMore: false, nextPage: null });
     }
   });
 
@@ -269,7 +269,7 @@ it('says what to answer in place of rows alone, or of a page without an end', as
   const mistake = async (path: string) => {
     const said: string[] = [];
     vi.spyOn(console, 'error').mockImplementation((line: string) => void said.push(String(line)));
-    expect((await askFor(path)).status).toBe(500);
+    expect((await askPage(path)).status).toBe(500);
     return said.join('\n');
   };
   expect(await mistake('list-of-rows')).toContain(

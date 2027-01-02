@@ -102,7 +102,7 @@ const show = async (stated: Parameters<typeof workosSession>[0] = settings) => {
   return getAccessToken;
 };
 /** The address the app last left for. */
-const leftFor = () => new URL(String(leave.mock.lastCall?.[0]));
+const readLeave = () => new URL(String(leave.mock.lastCall?.[0]));
 
 /**
  * Leaves to sign in from a page and comes back, with what WorkOS adds to the address: a code, unless `answer`
@@ -111,7 +111,7 @@ const leftFor = () => new URL(String(leave.mock.lastCall?.[0]));
 const comeBack = async (answer = 'code=good-once') => {
   workos.signedIn = undefined;
   await show();
-  const { searchParams } = leftFor();
+  const { searchParams } = readLeave();
   asked.mockClear();
   workos.signedIn = ANA;
   const state = encodeURIComponent(searchParams.get('state') ?? '');
@@ -152,7 +152,7 @@ describe('workosSession', () => {
 
   it('signs in whoever has no session, and comes back to their page', async () => {
     await comeBack();
-    const { origin, pathname, searchParams } = leftFor();
+    const { origin, pathname, searchParams } = readLeave();
     expect(origin + pathname).toBe('https://auth-api.example.test/user_management/authorize');
     expect(Object.fromEntries(searchParams)).toMatchObject({
       client_id: 'client_NOTEBOOK',
@@ -264,7 +264,7 @@ describe('workosSession', () => {
   it('signs out at WorkOS too, and comes back to the app', async () => {
     await show();
     await act(() => Promise.resolve(document.querySelector('button')?.click()));
-    const { origin, pathname, searchParams } = leftFor();
+    const { origin, pathname, searchParams } = readLeave();
     expect(origin + pathname).toBe('https://auth-api.example.test/user_management/sessions/logout');
     expect(Object.fromEntries(searchParams)).toEqual({
       session_id: 'session_of_user_ANA',

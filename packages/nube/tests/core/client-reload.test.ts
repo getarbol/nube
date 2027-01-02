@@ -20,7 +20,7 @@ describe('reloadIfReplaced', () => {
   const reload = vi.fn();
   const site = vi.fn<typeof fetch>();
   /** A page fails in the app opened with one `index.html`, while the site answers what it says. */
-  const failIn = (opened: string | undefined, answer: () => Promise<Response>) => {
+  const failPage = (opened: string | undefined, answer: () => Promise<Response>) => {
     document.documentElement.innerHTML = `<head>${opened}</head>`;
     site.mockImplementationOnce(answer);
     reloadIfReplaced();
@@ -38,9 +38,9 @@ describe('reloadIfReplaced', () => {
   });
 
   it('loads the app again when the site names another entry, or another map', async () => {
-    failIn(first, answers(second));
+    failPage(first, answers(second));
     await vi.waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
-    failIn(notes, answers(newNotes));
+    failPage(notes, answers(newNotes));
     await vi.waitFor(() => expect(reload).toHaveBeenCalledTimes(2));
     // The copy the browser holds may be of the version that was replaced.
     expect(site).toHaveBeenCalledWith('/', { cache: 'no-cache' });
@@ -58,7 +58,7 @@ describe('reloadIfReplaced', () => {
       [createPage('/app/main.tsx?t=1'), answers(createPage('/app/main.tsx?t=2'))],
     ];
     for (const [opened, answer] of cases) {
-      failIn(opened, answer);
+      failPage(opened, answer);
       // Time enough to read and compare an answer held in memory.
       await delay(5);
     }

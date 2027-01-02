@@ -129,11 +129,11 @@ it('answers the dates of an error', async () => {
 });
 
 it('asks Cloudflare for Temporal where it is not the default yet', () => {
-  const flagsOn = (compatibilityDate: string) => {
+  const readFlags = (compatibilityDate: string) => {
     const options = { name: 'visits', origin: 'https://visits.example.test', compatibilityDate };
     const worker = { crons: [], queues: [], mcp: false, plainRoutes: [] };
     return workerConfig('/nonexistent/visits', options, worker).compatibilityFlags;
   };
-  expect(flagsOn('2026-11-30')).toEqual(['nodejs_compat', 'temporal']);
-  expect(flagsOn('2026-12-01')).toEqual(['nodejs_compat']);
+  expect(readFlags('2026-11-30')).toEqual(['nodejs_compat', 'temporal']);
+  expect(readFlags('2026-12-01')).toEqual(['nodejs_compat']);
 });

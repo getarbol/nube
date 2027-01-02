@@ -283,11 +283,11 @@ class Declaration {
 
   /** A choice, such as `onset[x]`: the schema of each type it may be of, by the name of the type. */
   #addChoice(element: Element, field: string): void {
-    const types = (element.type ?? []).map((type) => {
+    const choices = (element.type ?? []).map((type) => {
       const schema = this.#module.held(type, element);
       return schema === type.code ? schema : `${type.code}: ${schema}`;
     });
-    this.#add(field.replace('[x]', ''), element, ['choice', `{ ${types.join(', ')} }`]);
+    this.#add(field.replace('[x]', ''), element, ['choice', `{ ${choices.join(', ')} }`]);
   }
 
   /**

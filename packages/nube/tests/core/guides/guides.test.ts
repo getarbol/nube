@@ -289,7 +289,7 @@ describe('an extension of a guide', () => {
 });
 
 /** The sections of the first page of a document. */
-const sectionsIn = ({ entry = [] }: Bundle): CompositionSection[] => {
+const listSections = ({ entry = [] }: Bundle): CompositionSection[] => {
   const [first] = entry;
   return first?.resource?.resourceType === 'Composition' ? (first.resource.section ?? []) : [];
 };
@@ -341,7 +341,7 @@ describe('a document as a guide asks for it', () => {
     expect(stopping(schema, said)).toStrictEqual([]);
     const document = Value.Encode(schema, said) as Bundle;
     expect(Value.Check(Bundle, document)).toBe(true);
-    expect(sectionsIn(document)).toHaveLength(sections);
+    expect(listSections(document)).toHaveLength(sections);
     // Everything it points to goes with it.
     const ids = new Set(document.entry?.map(({ resource }) => `#${resource?.id}`));
     const links = JSON.stringify(document).matchAll(/"reference":"(#[^"]+)"/gv);
@@ -439,7 +439,7 @@ describe('a document as a guide asks for it', () => {
   });
 
   it('puts each resource in its section, and in an empty one what the manual of the Ministry fixes', () => {
-    const sections = sectionsIn(Value.Encode(AmbulatoryRDA, visit));
+    const sections = listSections(Value.Encode(AmbulatoryRDA, visit));
     expect(sections).toHaveLength(9);
     expect(sections[0]?.entry).toStrictEqual([{ reference: '#EPS000' }]);
     expect(sections[1]).not.toHaveProperty('entry');
@@ -598,7 +598,7 @@ describe('a document as a guide asks for it', () => {
       value: `urn:uuid:${DOCUMENT}`,
     });
     expect(document.entry?.[1]?.fullUrl).toBe(`https://api.acme.example/fhir/Patient/${PATIENT}`);
-    const sections = sectionsIn(document);
+    const sections = listSections(document);
     expect(sections.map(({ title }) => title)).toStrictEqual([
       'Problems',
       'Allergies',

@@ -65,7 +65,7 @@ const policy = definePolicy({
 });
 
 /** The project, with what its `auth.ts` gives `defineAuth`. */
-const applicationWith = (verifier: Parameters<typeof defineAuth<Env>>[0]) => {
+const createVerified = (verifier: Parameters<typeof defineAuth<Env>>[0]) => {
   const base = nube<Env>({
     name: 'notebook',
     namespace: 'notebook',
@@ -88,7 +88,7 @@ const applicationWith = (verifier: Parameters<typeof defineAuth<Env>>[0]) => {
     .build();
 };
 const createApplication = (settings: (env: Env) => Auth0AuthSettings) =>
-  applicationWith(auth0Auth<Env>(settings));
+  createVerified(auth0Auth<Env>(settings));
 const everyone = createApplication((env) => ({ sessions: { clients: [env.AUTH0_CLIENT_ID] }, connect: {} }));
 
 /** Auth0, with a person who may read notes unless the test says otherwise. */
@@ -251,7 +251,7 @@ describe('what they reach', () => {
     const auth0 = createTestAuth0({ issuer: ISSUER, origin: ORIGIN, permissions: [], roles });
     const workos = createTestWorkos({ issuer: ISSUER, origin: ORIGIN, permissions: [] });
     vi.stubGlobal('fetch', workos.fetch(auth0.fetch()));
-    const app = applicationWith(
+    const app = createVerified(
       workosAuth<Env>(() => ({
         apiKey: workos.env.WORKOS_API_KEY,
         sessions: { issuer: workos.env.WORKOS_SESSION_ISSUER, clients: [workos.env.WORKOS_CLIENT_ID] },

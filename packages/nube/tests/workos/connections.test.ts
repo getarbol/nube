@@ -48,7 +48,7 @@ const seal = async (key: string, username: string, changes: object = {}) => {
   return proof;
 };
 
-const answerAt = (url: URL): Response => {
+const answerPath = (url: URL): Response => {
   if (url.pathname === '/authorization/resources') {
     const query = new URLSearchParams(url.searchParams);
     query.set('limit', '2');
@@ -68,7 +68,7 @@ beforeEach(() => {
     expect(new Headers(init.headers).get('authorization')).toBe('Bearer sk_worker');
     asked.push(new URL(input));
     const status = failures.shift();
-    return Promise.resolve(status ? new Response(null, { status }) : answerAt(new URL(input)));
+    return Promise.resolve(status ? new Response(null, { status }) : answerPath(new URL(input)));
   });
 });
 afterEach(() => {

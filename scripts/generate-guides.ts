@@ -734,7 +734,7 @@ export const ${name}: FhirSchema<${name}> = defineProfile(${type}, { name: '${na
   };
 
   /** The profiles of the guide that a profile points to, but for another document. */
-  const pointedBy = ({ snapshot }: Definition): Definition[] =>
+  const listPointed = ({ snapshot }: Definition): Definition[] =>
     snapshot.element
       .flatMap(({ type = [] }) => type.flatMap(({ targetProfile = [] }) => targetProfile))
       .flatMap((address) => findDefinition(address) ?? [])
@@ -758,15 +758,15 @@ export const ${name}: FhirSchema<${name}> = defineProfile(${type}, { name: '${na
   };
   /** The fields of a document, as an interface: what its first page names, and each of its sections. */
   const documentFields = ({ snapshot }: Definition): string[] => {
-    const elementAt = (id: string): Element | undefined =>
+    const findElement = (id: string): Element | undefined =>
       snapshot.element.find((held) => held.id === `Composition.${id}`);
-    const isAsked = (id: string): boolean => (elementAt(id)?.min ?? 0) > 0;
+    const isAsked = (id: string): boolean => (findElement(id)?.min ?? 0) > 0;
     const arrayType = (type: string): string => (type.includes(' | ') ? `(${type})[]` : `${type}[]`);
     /** A field with what an editor says of it. */
     const said = (words: string, field: string): string => `/** ${words} */\n${field}`;
-    const only = readFixedValue(elementAt('status') ?? ({} as Element));
-    const author = pointedTypes([elementAt('author')].flatMap((held) => held ?? []));
-    const refused = ['encounter', 'relatesTo'].filter((id) => elementAt(id)?.max === '0');
+    const only = readFixedValue(findElement('status') ?? ({} as Element));
+    const author = pointedTypes([findElement('author')].flatMap((held) => held ?? []));
+    const refused = ['encounter', 'relatesTo'].filter((id) => findElement(id)?.max === '0');
     if (isAsked('encounter')) {
       types.add('Encounter');
     }
@@ -804,7 +804,7 @@ export const ${name}: FhirSchema<${name}> = defineProfile(${type}, { name: '${na
         const field = readLastSegment(
           name.replace(/^section:section(.)/v, (_whole, first: string) => first.toLowerCase()),
         );
-        const entry = elementAt(`${name}.entry`);
+        const entry = findElement(`${name}.entry`);
         const entries = snapshot.element.filter(
           (held) =>
             held.id === `Composition.${name}.entry` ||
@@ -813,10 +813,10 @@ export const ${name}: FhirSchema<${name}> = defineProfile(${type}, { name: '${na
         const sliced = entries.filter((held) => held.id !== entry?.id);
         const type = arrayType(pointedTypes(sliced.length > 0 ? sliced : entries));
         // When the guide fixes the reason, an empty list says it.
-        const fixedReason = readFixedValue(elementAt(`${name}.emptyReason.coding.code`) ?? ({} as Element));
+        const fixedReason = readFixedValue(findElement(`${name}.emptyReason.coding.code`) ?? ({} as Element));
         const takesReason =
-          elementAt(`${name}.emptyReason`)?.max !== '0' && entry?.min === 0 && fixedReason === undefined;
-        const code = readFixedValue(elementAt(`${name}.code`) ?? ({} as Element)) as
+          findElement(`${name}.emptyReason`)?.max !== '0' && entry?.min === 0 && fixedReason === undefined;
+        const code = readFixedValue(findElement(`${name}.code`) ?? ({} as Element)) as
           | { coding?: Concept[] }
           | undefined;
         const [coding] = code?.coding ?? [];
@@ -829,12 +829,12 @@ export const ${name}: FhirSchema<${name}> = defineProfile(${type}, { name: '${na
   const writeDocument = (name: string, id: string): void => {
     const bundle = [...definitions.values()].find((held) => held.id === id);
     const elements = bundle?.snapshot.element ?? [];
-    const definitionsAt = (addresses: string[]): Definition[] =>
+    const findDefinitions = (addresses: string[]): Definition[] =>
       addresses.flatMap((address) => findDefinition(address) ?? []);
     const entries = listEntries(elements);
     const others = entries.filter(({ code }) => code !== 'Composition');
     const [first] = entries.flatMap(({ code, profile }) =>
-      code === 'Composition' ? definitionsAt(profile) : [],
+      code === 'Composition' ? findDefinitions(profile) : [],
     );
     if (!first || !bundle) {
       throw new Error(`${id} has no Composition.`);
@@ -843,7 +843,7 @@ export const ${name}: FhirSchema<${name}> = defineProfile(${type}, { name: '${na
     const { url } = bundle;
     const { short = '' } = first.snapshot.element.find((held) => held.id === 'Composition.title') ?? {};
     const listed = others.flatMap(({ code, profile }): (Definition | string)[] => {
-      const known = definitionsAt(profile);
+      const known = findDefinitions(profile);
       const ofHl7 = profile.flatMap((address) => HL7_PROFILES[address.split('|')[0] ?? ''] ?? []);
       const isBare = known.length + ofHl7.length === 0 && code !== 'Resource';
       if (isBare) {
@@ -852,11 +852,11 @@ export const ${name}: FhirSchema<${name}> = defineProfile(${type}, { name: '${na
       return isBare ? [code] : [...known, ...ofHl7];
     });
     const required = others.flatMap(({ profile, isAsked }) =>
-      isAsked ? definitionsAt(profile).slice(0, 1).map(guide.toName) : [],
+      isAsked ? findDefinitions(profile).slice(0, 1).map(guide.toName) : [],
     );
     // The Composition points to some that the list of the Bundle does not name, such as the Encounter of the RDA.
-    const pointed = pointedBy(first);
-    pointed.push(...pointed.filter(({ type }) => type === 'Encounter').flatMap(pointedBy));
+    const pointed = listPointed(first);
+    pointed.push(...pointed.filter(({ type }) => type === 'Encounter').flatMap(listPointed));
     const profiles = [...listed, ...pointed].map((held) =>
       typeof held === 'string' ? held : writeProfile(held),
     );

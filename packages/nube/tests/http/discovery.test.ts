@@ -94,14 +94,14 @@ describe('the MCP Server Card', () => {
     expect(etag).toMatch(/^"[0-9a-f]{32}"$/v);
     expect(first.headers.get('cache-control')).toBe('public, max-age=3600');
     expect(first.headers.get('access-control-expose-headers')).toBe('ETag');
-    const statusFor = async (held: string) =>
+    const askStatus = async (held: string) =>
       (await dispatch(createRequest('/mcp/server-card', { 'if-none-match': held }), {})).status;
     // Cloudflare makes the tag of an answer it compresses weak, and a cache may hold several copies.
     for (const held of [`${etag}`, `W/${etag}`, `"another", W/${etag}`, '*']) {
-      expect(await statusFor(held)).toBe(304);
+      expect(await askStatus(held)).toBe(304);
     }
     for (const held of ['"another"', `${etag}`.slice(1, -1), '']) {
-      expect(await statusFor(held)).toBe(200);
+      expect(await askStatus(held)).toBe(200);
     }
     const preflight = await dispatch(new Request(`${ORIGIN}/mcp/server-card`, { method: 'OPTIONS' }), {});
     expect(preflight.status).toBe(204);

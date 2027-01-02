@@ -294,14 +294,14 @@ describe('questions', () => {
     furnish();
     auth0.grant('project', 'atlas', { user: LUIS, role: 'project-viewer' });
     const asked = { action: { name: 'read' }, resource: atlas, roles: projectRoles };
-    const namesFor = async (userId: string) => {
+    const listNames = async (userId: string) => {
       const people = await createProvider().searchPeople(asked, createContext(userId));
       return people.map(({ id }) => id);
     };
-    expect(await namesFor(ANA)).toEqual([ANA, LUIS]);
+    expect(await listNames(ANA)).toEqual([ANA, LUIS]);
     await tell('deletes', `user:${LUIS} member organization:org_ACME`);
-    expect(await namesFor(ANA)).toEqual([ANA]);
-    expect(await namesFor(LUIS)).toEqual([ANA, LUIS]);
+    expect(await listNames(ANA)).toEqual([ANA]);
+    expect(await listNames(LUIS)).toEqual([ANA, LUIS]);
   });
 });
 
