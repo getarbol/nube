@@ -202,7 +202,7 @@ it('says which system did not answer in the log, and never to the caller', async
 
 describe('the line of a call that failed', () => {
   /** The `nube.operation.failed` lines one call writes. */
-  const linesOf = async (handler: Parameters<typeof call>[0], declared?: string[]) => {
+  const readLines = async (handler: Parameters<typeof call>[0], declared?: string[]) => {
     const lines: Record<string, unknown>[] = [];
     vi.spyOn(console, 'warn').mockImplementation((line: string) => {
       lines.push(JSON.parse(line) as Record<string, unknown>);
@@ -217,7 +217,7 @@ describe('the line of a call that failed', () => {
   };
 
   it('says the code and the status of an error of the catalog, which is no error of the server', async () => {
-    const { lines, errors: logged } = await linesOf(
+    const { lines, errors: logged } = await readLines(
       ({ errors }) => {
         throw errors.NOTE_MOVED({ notebook: 'notebook of Ana' });
       },
@@ -241,7 +241,7 @@ describe('the line of a call that failed', () => {
       status,
       lines,
       errors: logged,
-    } = await linesOf(() => {
+    } = await readLines(() => {
       throw new UpstreamError('refused', { status: 401, refusal: { detail: 'Ana is unknown' } });
     });
     expect(status).toBe(503);
@@ -250,7 +250,7 @@ describe('the line of a call that failed', () => {
   });
 
   it('names the declared fields to correct, and hides a key the contract does not declare', async () => {
-    const { lines } = await linesOf(
+    const { lines } = await readLines(
       ({ errors }) => {
         throw errors.NOTE_INCOMPLETE({
           issues: [{ path: '/readers/ana@example.test', message: 'Ana has no access.' }],
@@ -263,7 +263,7 @@ describe('the line of a call that failed', () => {
   });
 
   it('writes none for a call that succeeds', async () => {
-    expect(await linesOf(() => ({ opened: true }))).toEqual({ status: 200, lines: [], errors: [] });
+    expect(await readLines(() => ({ opened: true }))).toEqual({ status: 200, lines: [], errors: [] });
   });
 });
 

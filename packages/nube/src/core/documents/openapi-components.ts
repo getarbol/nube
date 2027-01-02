@@ -2,6 +2,8 @@
  * The named components of an OpenAPI document. Each name says what it holds, `CreateNoteBody` or
  * `NoteNotFoundError`, since an SDK generator names its types by them.
  */
+import { capitalize } from '../http/names';
+import { refuse } from '../internal/checks';
 import { canonical } from '../schemas/bundle';
 
 /** A local reference to a component schema. */
@@ -15,11 +17,7 @@ export interface SchemaReference {
  */
 export const pascalCase = (name: string): string => {
   const words = /^[A-Z0-9_]+$/v.test(name) ? name.toLowerCase().split('_') : [name];
-  const pascal = words
-    .filter(Boolean)
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join('');
-  return pascal;
+  return words.map(capitalize).join('');
 };
 
 /**
@@ -40,17 +38,13 @@ export class ComponentSchemas {
   /** The schemas by name, in the order they were added. */
   readonly schemas: Record<string, unknown> = {};
 
-  /** Whether another schema than this one already has the name. */
-  holdsOther(name: string, schema: unknown): boolean {
-    const existing = this.schemas[name];
-    return existing !== undefined && canonical(existing) !== canonical(schema);
-  }
-
   /** Names a schema and answers a reference to it. */
   add(name: string, schema: unknown): SchemaReference {
-    if (this.holdsOther(name, schema)) {
-      throw new TypeError(`Two different schemas claim the OpenAPI component ${name}.`);
-    }
+    const existing = this.schemas[name];
+    refuse(
+      existing !== undefined && canonical(existing) !== canonical(schema),
+      `Two different schemas claim the OpenAPI component ${name}.`,
+    );
     this.schemas[name] = schema;
     return { $ref: `#/components/schemas/${name}` };
   }

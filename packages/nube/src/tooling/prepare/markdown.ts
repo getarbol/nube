@@ -8,11 +8,8 @@ import { join, relative } from 'node:path';
 
 import { checkMcpResourceNames } from '../../core/application/define-app';
 import type { McpConfiguration, McpGuide, McpSkill } from '../../core/application/manifest';
-import { isKebabCase } from '../../core/internal/checks';
-import { compareNames, conventionFolder } from './files';
-
-/** A guide's or a skill's name, from its file: lowercase letters and digits joined by single hyphens. */
-const NAME = { max: 64 };
+import { isKebabCase, refuse } from '../../core/internal/checks';
+import { conventionFolder } from './files';
 
 /** One Markdown file of an `mcp/` folder: its name and its text. */
 interface MarkdownFile {
@@ -24,25 +21,21 @@ interface MarkdownFile {
 /** The Markdown files of a folder of `mcp/`, by name. Symlinks and other names are refused. */
 const markdownFiles = (root: string, folder: string): MarkdownFile[] => {
   const directory = conventionFolder(root, folder);
-  if (!directory) {
-    return [];
-  }
-  const files = readdirSync(directory, { withFileTypes: true })
+  const entries = directory ? readdirSync(directory, { withFileTypes: true }) : [];
+  return entries
     .filter((entry) => entry.name.endsWith('.md') && !entry.name.startsWith('.'))
     .map((entry) => {
-      const path = relative(root, join(directory, entry.name));
-      if (!entry.isFile()) {
-        throw new TypeError(`MCP Markdown must be an ordinary file: ${path}`);
-      }
+      const file = join(entry.parentPath, entry.name);
+      const path = relative(root, file);
       const name = entry.name.slice(0, -'.md'.length);
-      if (!isKebabCase(name, NAME)) {
-        throw new TypeError(`Name MCP Markdown in kebab-case, at most 64 characters: ${path}`);
-      }
-      const text = readFileSync(join(directory, entry.name), 'utf-8');
-      return { name, path, text };
+      refuse(!entry.isFile(), `MCP Markdown must be an ordinary file: ${path}`);
+      refuse(
+        !isKebabCase(name, { max: 64 }),
+        `Name MCP Markdown in kebab-case, at most 64 characters: ${path}`,
+      );
+      return { name, path, text: readFileSync(file, 'utf-8') };
     })
-    .toSorted((a, b) => compareNames(a.name, b.name));
-  return files;
+    .toSorted((one, other) => (one.name < other.name ? -1 : 1));
 };
 
 /** A guide: its title is the `# heading` it starts with, and its text the whole Markdown. */
@@ -63,19 +56,17 @@ const skill = ({ name, path, text }: MarkdownFile): McpSkill => {
   if (!document) {
     throw new TypeError(`Start the skill with frontmatter, ---, description: …, ---: ${path}`);
   }
-  let description: string | undefined;
-  for (const line of (document[1] ?? '').split(/\r?\n/v).filter((entry) => entry.trim())) {
-    const [, key, raw = ''] = /^([a-z\-]+):\s*(.*?)\s*$/v.exec(line) ?? [];
+  const lines = (document[1] ?? '').split(/\r?\n/v).filter((line) => line.trim());
+  const fields = lines.map((line): [key: string, stated: string] => {
+    const [, key = '', raw = ''] = /^([a-z\-]+):\s*(.*?)\s*$/v.exec(line) ?? [];
     // A quoted value is the text between its quotes.
-    const unquoted = /^(["'])(.*)\1$/v.exec(raw)?.[2] ?? raw;
-    if (key === 'description') {
-      description = unquoted || undefined;
-    } else if (key !== 'name' || unquoted !== name) {
-      throw new TypeError(
-        `A skill's frontmatter states its one-line description, and its name only as its file does: ${path}`,
-      );
-    }
-  }
+    return [key, /^(["'])(.*)\1$/v.exec(raw)?.[2] ?? raw];
+  });
+  refuse(
+    fields.some(([key, stated]) => key !== 'description' && (key !== 'name' || stated !== name)),
+    `A skill's frontmatter states its one-line description, and its name only as its file does: ${path}`,
+  );
+  const { description } = Object.fromEntries(fields);
   if (!description) {
     throw new TypeError(`State the skill's one-line description in its frontmatter: ${path}`);
   }
@@ -85,9 +76,10 @@ const skill = ({ name, path, text }: MarkdownFile): McpSkill => {
 /** What `mcp/` describes of the MCP server, or nothing when it holds none of its Markdown. */
 export const mcpMarkdown = (root: string): McpConfiguration | undefined => {
   const instructions = join(root, 'mcp/instructions.md');
-  if (existsSync(instructions) && !lstatSync(instructions).isFile()) {
-    throw new TypeError('MCP Markdown must be an ordinary file: mcp/instructions.md');
-  }
+  refuse(
+    existsSync(instructions) && !lstatSync(instructions).isFile(),
+    'MCP Markdown must be an ordinary file: mcp/instructions.md',
+  );
   const guides = markdownFiles(root, 'mcp/guides').map(guide);
   const skills = markdownFiles(root, 'mcp/skills').map(skill);
   checkMcpResourceNames({ guides, skills });
@@ -96,8 +88,5 @@ export const mcpMarkdown = (root: string): McpConfiguration | undefined => {
     ...(guides.length > 0 ? { guides } : {}),
     ...(skills.length > 0 ? { skills } : {}),
   };
-  if (Object.keys(configuration).length === 0) {
-    return undefined;
-  }
-  return configuration;
+  return Object.keys(configuration).length > 0 ? configuration : undefined;
 };

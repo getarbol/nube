@@ -50,6 +50,7 @@ three before your first change.
 | `nube prepare`, `nube check`, `nube gen` and `nube init` | `src/tooling/` | `tests/tooling/` |
 | What is logged or traced | `src/core/observability/`, `src/workers/tracing.ts` | `tests/core/telemetry.test.ts` |
 | The starter | `packages/nube/templates/` | `bun scripts/build-starter.ts` |
+| An integration made with `--payer` | `templates/payer/`, and `examples/payer/` for the files every insurer shares, which `scripts/prepare-package.ts` copies | `scripts/check-insurer.ts`, which the starter's build runs: it fills one in with `scripts/insurer/`, and breaks it in five ways |
 | An example | `examples/` | `bun run examples` |
 
 `src/core/` never imports from outside itself, which lint checks, and runtime code never imports the CLI, `process`,
@@ -86,7 +87,8 @@ The MCP guide covers this under "Answer what an agent can use".
 - **Functions that work on values are camelCase**, and start with a verb of [Names](../../../docs/reference/exports.md#names), each with
   one meaning, or are the noun of the value they make: `defineId`, `readPhone`, `quantity`. [Choose a new
   name](../nube/references/conventions.md#choose-a-new-name) before you add one. A name says what happens at the place it is read, to someone who never opened this
-  repository: `externalScopes`, not `sharedScopes`, which says nothing of whose they are. What TypeBox already does, such as a
+  repository: `externalScopes`, not `sharedScopes`, which says nothing of whose they are. It never stops at a preposition:
+  `readKeys`, not `keysOf`, and lint refuses one that does (`repository/whole-names`). What TypeBox already does, such as a
   codec or a refinement, has no second name here.
 - Operations are camelCase (`listNotes`), MCP tools snake_case (`list_notes`), failure codes
   UPPER_SNAKE (`NOTE_NOT_FOUND`), scope keys UPPER_SNAKE (`Scope.NOTES_READ`) and scope values

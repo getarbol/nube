@@ -233,7 +233,7 @@ const workspace = createResource(known.workspace(1), {
  * WorkOS with that workspace, which says whether the caller may do it there, what it holds and what it lists
  * for a member.
  */
-const workosWith = ({ mayOnAll = false, held = [workspace], listed = [workspace] }) =>
+const createWorkos = ({ mayOnAll = false, held = [workspace], listed = [workspace] }) =>
   service.mockImplementation(async (input) => {
     const { pathname, searchParams } = new URL(String(input));
     if (pathname.endsWith('/check')) {
@@ -251,7 +251,7 @@ const inWorkspace = {
 it('lists all that is in a parent for whoever may do it there, which WorkOS would not list by a role further up', async () => {
   const provider = workos();
   const projects = Array.from({ length: 230 }, (_, index) => known.project(index));
-  workosWith({ mayOnAll: true, held: projects.map((id) => createResource(id)), listed: [] });
+  createWorkos({ mayOnAll: true, held: projects.map((id) => createResource(id)), listed: [] });
   expect(await provider.search(inWorkspace, createContext())).toEqual(projects);
   // The parent, whether the caller may do it there, and three pages.
   expect(service).toHaveBeenCalledTimes(5);
@@ -329,7 +329,7 @@ it('asks WorkOS about the organization itself by its own resource, which may hav
 it('lists for anyone else what WorkOS says was shared with them', async () => {
   const provider = workos();
   const projects = [createResource(known.project(2)), createResource(known.project(5))];
-  workosWith({ held: [createResource(known.project(1)), ...projects], listed: projects });
+  createWorkos({ held: [createResource(known.project(1)), ...projects], listed: projects });
   expect(await provider.search(inWorkspace, createContext())).toEqual([known.project(2), known.project(5)]);
   expect(service).toHaveBeenCalledTimes(3);
   const { pathname, searchParams } = new URL(received(2).url);
@@ -347,9 +347,9 @@ it('answers nothing but the resources asked about, whatever WorkOS lists with th
     createResource(known.folder(1), { resource_type_slug: 'folder' }),
     createResource('project_elsewhere', { parent_resource_id: 'resource_workspace_2' }),
   ];
-  workosWith({ mayOnAll: true, held: answered });
+  createWorkos({ mayOnAll: true, held: answered });
   expect(await provider.search(inWorkspace, createContext())).toEqual([known.project(1)]);
-  workosWith({ listed: answered });
+  createWorkos({ listed: answered });
   expect(await provider.search(inWorkspace, createContext())).toEqual([known.project(1)]);
   // The workspace of these tests under another name, of another type or of another organization is not the parent.
   for (const stated of [{ external_id: 'x' }, { resource_type_slug: 'x' }, { organization_id: 'x' }]) {
@@ -367,7 +367,7 @@ it('answers no part of a list', async () => {
     'name it, such as its workspace',
   );
   const lists = (answers: Response[]) => {
-    workosWith({});
+    createWorkos({});
     const whole = service.getMockImplementation();
     service.mockImplementation(async (input, init) =>
       String(input).includes('/organization_memberships/') && !String(input).endsWith('/check')

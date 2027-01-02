@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { dateTime, many, one, oneOf, string, uri } from '../fields';
+import { dateTime, listedCode, many, one, required, string, uri } from '../fields';
 import { domainResource } from '../resource';
 import { CodeableConcept, Identifier, Reference } from './datatypes';
 
@@ -20,7 +20,7 @@ export type DocumentManifest = R4.DocumentManifest;
 export const DocumentManifest: FhirSchema<DocumentManifest> = domainResource("DocumentManifest", "A collection of documents compiled for a purpose together with metadata that applies to the collection.", () => ({
   masterIdentifier: one(Identifier, "Unique Identifier for the set of documents."),
   identifier: many(Identifier, "Other identifiers for the manifest."),
-  status: one(oneOf("current", "superseded", "entered-in-error"), "The status of this document manifest."),
+  status: required(one(listedCode("current", "superseded", "entered-in-error"), "The status of this document manifest.")),
   type: one(CodeableConcept, "Kind of document set."),
   subject: one(Reference, "The subject of the set of documents. Refers to: Patient, Practitioner, Group, Device."),
   created: one(dateTime, "When this document manifest created."),
@@ -28,7 +28,7 @@ export const DocumentManifest: FhirSchema<DocumentManifest> = domainResource("Do
   recipient: many(Reference, "Intended to get notified about this set of documents. Refers to: Patient, Practitioner, PractitionerRole, RelatedPerson, Organization."),
   source: one(uri, "The source system/application/software."),
   description: one(string, "Human-readable description (title)."),
-  content: many(Reference, "Items in manifest."),
-  related: many(DocumentManifestRelated, "Related things."),
-}), { required: ["status", "content"] });
+  content: required(many(Reference, "Items in manifest.")),
+  related: many(DocumentManifestRelated),
+}));
 

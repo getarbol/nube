@@ -70,7 +70,11 @@ export interface EventAnswer<Outcome> {
 export const answerWithEvents = <Outcome>(answer: EventAnswer<Outcome>): Promise<Response> => {
   const { operation, schema, maxEventBytes, signal, background, run, respond, last } = answer;
   // The response starts at the call's first event or at its end, whichever comes first: the sink settles it.
-  const { promise: started, resolve: answerWith, reject: failWith } = Promise.withResolvers<Response>();
+  const {
+    promise: started,
+    resolve: startResponse,
+    reject: failResponse,
+  } = Promise.withResolvers<Response>();
   let controller: ReadableStreamDefaultController<Uint8Array> | undefined;
   let gone = false;
   const reader = new AbortController();
@@ -90,7 +94,7 @@ export const answerWithEvents = <Outcome>(answer: EventAnswer<Outcome>): Promise
         },
         cancel: leave,
       });
-      answerWith(
+      startResponse(
         new Response(body, {
           headers: { 'content-type': EVENT_STREAM, 'cache-control': 'private, no-store' },
         }),
@@ -116,7 +120,7 @@ export const answerWithEvents = <Outcome>(answer: EventAnswer<Outcome>): Promise
     try {
       const outcome = await run(events);
       if (!controller) {
-        answerWith(respond(outcome));
+        startResponse(respond(outcome));
         return;
       }
       const { name, data } = last(outcome);
@@ -129,7 +133,7 @@ export const answerWithEvents = <Outcome>(answer: EventAnswer<Outcome>): Promise
       if (controller && !gone) {
         controller.error(error);
       }
-      failWith(error);
+      failResponse(error);
     }
   };
   // The response has started before the call ends, and the call ends even if its reader leaves.

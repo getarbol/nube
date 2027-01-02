@@ -117,7 +117,7 @@ const knownUnits = () => {
 const MILLI: ReadonlySet<string | undefined> = new Set(['m', 'mU', 'm[IU]']);
 
 /** The code of a unit with no `/`, with the note UCUM allows after it, as in `g{creatinine}`. */
-const codeOfPart = (written: string): string | undefined => {
+const readPart = (written: string): string | undefined => {
   const { codes, names } = knownUnits();
   const part = written.trim();
   if (codes.has(part)) {
@@ -125,7 +125,7 @@ const codeOfPart = (written: string): string | undefined => {
   }
   const [, unit = '', note] = /^([^\{\}]*)(\{[\u0021-\u007A]+\})$/v.exec(part) ?? [];
   if (note) {
-    const base = unit && codeOfPart(unit);
+    const base = unit && readPart(unit);
     return base === undefined ? undefined : `${base}${note}`;
   }
   const code = names.get(folded(part));
@@ -142,7 +142,7 @@ export const readUnit = (written: string): string | undefined => {
     return whole;
   }
   const [first = '', ...below] = written.split('/');
-  const parts = [first.trim() || below.length === 0 ? codeOfPart(first) : '', ...below.map(codeOfPart)];
+  const parts = [first.trim() || below.length === 0 ? readPart(first) : '', ...below.map(readPart)];
   return parts.includes(undefined) ? undefined : parts.join('/');
 };
 

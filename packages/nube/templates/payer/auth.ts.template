@@ -1,0 +1,10 @@
+import { defineRoles, defineScopes } from '@arbol-ai/nube';
+
+/**
+ * What a caller may do here, in the name of the organization of its token. Grant each full value, such as
+ * `__PROJECT_NAME__:affiliations:read`, in the identity provider.
+ */
+export const Scope = defineScopes('__PROJECT_NAME__', { affiliations: ['read'] });
+
+/** The roles to start with, each by the scopes it holds. `nube roles` says what each one may call. */
+export const roles = defineRoles({ member: [Scope.AFFILIATIONS_READ] });

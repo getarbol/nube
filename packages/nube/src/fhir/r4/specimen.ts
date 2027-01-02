@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { dateTime, many, one, oneOf, string } from '../fields';
+import { choice, dateTime, listedCode, many, one, string } from '../fields';
 import { domainResource } from '../resource';
 import { Annotation, CodeableConcept, Identifier, Period, Quantity, Reference } from './datatypes';
 
@@ -12,15 +12,13 @@ import { Annotation, CodeableConcept, Identifier, Period, Quantity, Reference } 
 export type SpecimenCollection = R4.SpecimenCollection;
 export const SpecimenCollection: FhirSchema<SpecimenCollection> = backbone("SpecimenCollection", "Collection details.", () => ({
   collector: one(Reference, "Who collected the specimen. Refers to: Practitioner, PractitionerRole."),
-  collectedDateTime: one(dateTime, "Collection time."),
-  collectedPeriod: one(Period, "Collection time."),
+  collected: choice({ dateTime, Period }, "Collection time."),
   duration: one(Quantity, "How long it took to collect specimen."),
   quantity: one(Quantity, "The quantity of specimen collected."),
   method: one(CodeableConcept, "Technique used to perform collection."),
   bodySite: one(CodeableConcept, "Anatomical collection site."),
-  fastingStatusCodeableConcept: one(CodeableConcept, "Whether or how long patient abstained from food and/or drink."),
-  fastingStatusDuration: one(Quantity, "Whether or how long patient abstained from food and/or drink."),
-}), { choices: { "collected[x]": ["collectedDateTime", "collectedPeriod"], "fastingStatus[x]": ["fastingStatusCodeableConcept", "fastingStatusDuration"] } });
+  fastingStatus: choice({ CodeableConcept, Duration: Quantity }, "Whether or how long patient abstained from food and/or drink."),
+}));
 
 /** Processing and processing step details. */
 export type SpecimenProcessing = R4.SpecimenProcessing;
@@ -28,9 +26,8 @@ export const SpecimenProcessing: FhirSchema<SpecimenProcessing> = backbone("Spec
   description: one(string, "Textual description of procedure."),
   procedure: one(CodeableConcept, "Indicates the treatment step applied to the specimen."),
   additive: many(Reference, "Material used in the processing step. Refers to: Substance."),
-  timeDateTime: one(dateTime, "Date and time of specimen processing."),
-  timePeriod: one(Period, "Date and time of specimen processing."),
-}), { choices: { "time[x]": ["timeDateTime", "timePeriod"] } });
+  time: choice({ dateTime, Period }, "Date and time of specimen processing."),
+}));
 
 /** Direct container of specimen (tube/slide, etc.). */
 export type SpecimenContainer = R4.SpecimenContainer;
@@ -40,24 +37,23 @@ export const SpecimenContainer: FhirSchema<SpecimenContainer> = backbone("Specim
   type: one(CodeableConcept, "Kind of container directly associated with specimen."),
   capacity: one(Quantity, "Container volume or size."),
   specimenQuantity: one(Quantity, "Quantity of specimen within container."),
-  additiveCodeableConcept: one(CodeableConcept, "Additive associated with container. Refers to: Substance."),
-  additiveReference: one(Reference, "Additive associated with container. Refers to: Substance."),
-}), { choices: { "additive[x]": ["additiveCodeableConcept", "additiveReference"] } });
+  additive: choice({ CodeableConcept, Reference }, "Additive associated with container. Refers to: Substance."),
+}));
 
 /** A sample to be used for analysis. */
 export type Specimen = R4.Specimen;
 export const Specimen: FhirSchema<Specimen> = domainResource("Specimen", "A sample to be used for analysis.", () => ({
   identifier: many(Identifier, "External Identifier."),
   accessionIdentifier: one(Identifier, "Identifier assigned by the lab."),
-  status: one(oneOf("available", "unavailable", "unsatisfactory", "entered-in-error"), "The availability of the specimen."),
+  status: one(listedCode("available", "unavailable", "unsatisfactory", "entered-in-error"), "The availability of the specimen."),
   type: one(CodeableConcept, "Kind of material that forms the specimen."),
   subject: one(Reference, "Where the specimen came from. Refers to: Patient, Group, Device, Substance, Location."),
   receivedTime: one(dateTime, "The time when specimen was received for processing."),
   parent: many(Reference, "Specimen from which this specimen originated. Refers to: Specimen."),
   request: many(Reference, "Why the specimen was collected. Refers to: ServiceRequest."),
-  collection: one(SpecimenCollection, "Collection details."),
-  processing: many(SpecimenProcessing, "Processing and processing step details."),
-  container: many(SpecimenContainer, "Direct container of specimen (tube/slide, etc.)."),
+  collection: one(SpecimenCollection),
+  processing: many(SpecimenProcessing),
+  container: many(SpecimenContainer),
   condition: many(CodeableConcept, "State of the specimen."),
   note: many(Annotation, "Comments."),
 }));

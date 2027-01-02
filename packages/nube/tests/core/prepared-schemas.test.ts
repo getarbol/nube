@@ -255,6 +255,16 @@ describe('a schema as it is checked', () => {
     expect([fillDefaults(Address, {}), fillDefaults(Page, {})]).toEqual([{}, { limit: 25 }]);
   });
 
+  it.each(['example', 'enum', 'const', 'default', 'x-origin'])(
+    'fills the default of a field that is called %s, as a keyword that holds data is',
+    (name) => {
+      const filled = { [name]: 'd' };
+      expect(fillDefaults(Type.Object({ [name]: Type.String({ default: 'd' }) }), {})).toEqual(filled);
+      const held = Type.Object({ [name]: Type.Object({ city: Type.String({ default: 'd' }) }) });
+      expect(fillDefaults(held, { [name]: {} })).toEqual({ [name]: { city: 'd' } });
+    },
+  );
+
   it('reads the names of a closed object once, however many values it checks', () => {
     let reads = 0;
     const fields = { name: Type.String() };

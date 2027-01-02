@@ -84,25 +84,50 @@ export const unsignedInt = Type.Integer({ minimum: 0, maximum: LARGEST });
 export const positiveInt = Type.Integer({ minimum: 1, maximum: LARGEST });
 
 /** One of the codes of a list that FHIR closes. */
-export const oneOf = (...codes: string[]): TSchema => Type.Enum(codes);
+export const listedCode = (...codes: string[]): TSchema => Type.Enum(codes);
 
 /** The type being declared, or one it is inside of, by its name: how a type holds others of its own. */
 export const itself = (name: string): TSchema => Type.Ref(name);
 
+/** What a schema says of itself: what a field that holds it says too, unless it has words of its own. */
+const describe = (schema: TSchema): string => (schema as { description?: string }).description ?? '';
+
 /** A field that holds one value. Memory keeps what TypeBox hides on a schema, such as a rule of its own. */
-export const one = (schema: TSchema, description: string): TSchema =>
+export const one = (schema: TSchema, description = describe(schema)): TSchema =>
   Memory.Update(schema, {}, { description }) as TSchema;
 
 /**
  * A field that holds a list, which is never empty: FHIR leaves the field out. `x-fhir-max` says that FHIR
  * puts no end to it, which lets a tool answer the resource.
  */
-export const many = (schema: TSchema, description: string): TSchema =>
+export const many = (schema: TSchema, description = describe(schema)): TSchema =>
   Type.Array(schema, { minItems: 1, description, 'x-fhir-max': '*' });
 
 /** A field that holds a collection, such as the entries of a `Bundle`, which a tool answers by pages. */
-export const collection = (schema: TSchema, description: string): TSchema =>
+export const collection = (schema: TSchema, description = describe(schema)): TSchema =>
   Type.Array(schema, { minItems: 1, description });
+
+/** What a field holds when a value may be of several types, such as `onset[x]`. */
+export interface Choice {
+  /** The schema of each type, by the name of the type: `{ dateTime, Age: Quantity }`. */
+  readonly types: Readonly<Record<string, TSchema>>;
+  readonly description: string;
+}
+
+/**
+ * A field that a value writes with the name of one of its types, and never with two: `onset` is
+ * `onsetDateTime` or `onsetAge`.
+ */
+export const choice = (types: Choice['types'], description: string): Choice => ({ types, description });
+
+/** What a field holds, when a value never lacks it. */
+export interface Required {
+  readonly isRequired: true;
+  readonly held: TSchema | Choice;
+}
+
+/** A field that a value never lacks, or a choice that it always makes. */
+export const required = (held: TSchema | Choice): Required => ({ isRequired: true, held });
 
 /** A coded value, as a value is once its schema passed. */
 interface Coded {

@@ -91,14 +91,6 @@ const toDayEdge = (moment: Day | Timestamp, timeZone: string, after = 0): Timest
     ? moment.add({ days: after }).toZonedDateTime(timeZone).toInstant()
     : moment;
 
-/** The instants an upper bound that includes its value stops at: a day includes all of itself. */
-const upTo = (moment: Day | Timestamp, timeZone: string): Bounds<Timestamp> =>
-  moment instanceof Temporal.PlainDate ? { lt: toDayEdge(moment, timeZone, 1) } : { lte: moment };
-
-/** The instants a lower bound that leaves its value out starts at: a day leaves out all of itself. */
-const past = (moment: Day | Timestamp, timeZone: string): Bounds<Timestamp> =>
-  moment instanceof Temporal.PlainDate ? { gte: toDayEdge(moment, timeZone, 1) } : { gt: moment };
-
 /**
  * A range of days, or of days and instants, as the instants it covers: a day is whole, from its midnight in
  * the time zone to the next one. So `lte` the 31st includes the 31st, and `gt` the 31st starts on the 1st.
@@ -116,9 +108,11 @@ export const instantBounds = (
 ): Bounds<Timestamp> => {
   const { gt, gte, lt, lte } = bounds ?? {};
   return {
-    ...(gt && past(gt, timeZone)),
+    // A day leaves out all of itself.
+    ...(gt && (gt instanceof Temporal.PlainDate ? { gte: toDayEdge(gt, timeZone, 1) } : { gt })),
     ...(gte && { gte: toDayEdge(gte, timeZone) }),
     ...(lt && { lt: toDayEdge(lt, timeZone) }),
-    ...(lte && upTo(lte, timeZone)),
+    // A day includes all of itself.
+    ...(lte && (lte instanceof Temporal.PlainDate ? { lt: toDayEdge(lte, timeZone, 1) } : { lte })),
   };
 };

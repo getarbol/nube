@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { bound, many, one, oneOf, positiveInt, string } from '../fields';
+import { bound, listedCode, many, one, positiveInt, required, string } from '../fields';
 import { domainResource } from '../resource';
 import { Address, CodeableConcept, ContactPoint, HumanName, Identifier, Money, Period, Quantity, Reference } from './datatypes';
 
@@ -27,18 +27,18 @@ export const InsurancePlanCoverageBenefitLimit: FhirSchema<InsurancePlanCoverage
 /** List of benefits. */
 export type InsurancePlanCoverageBenefit = R4.InsurancePlanCoverageBenefit;
 export const InsurancePlanCoverageBenefit: FhirSchema<InsurancePlanCoverageBenefit> = backbone("InsurancePlanCoverageBenefit", "List of benefits.", () => ({
-  type: one(CodeableConcept, "Type of benefit."),
+  type: required(one(CodeableConcept, "Type of benefit.")),
   requirement: one(string, "Referral requirements."),
-  limit: many(InsurancePlanCoverageBenefitLimit, "Benefit limits."),
-}), { required: ["type"] });
+  limit: many(InsurancePlanCoverageBenefitLimit),
+}));
 
 /** Coverage details. */
 export type InsurancePlanCoverage = R4.InsurancePlanCoverage;
 export const InsurancePlanCoverage: FhirSchema<InsurancePlanCoverage> = backbone("InsurancePlanCoverage", "Coverage details.", () => ({
-  type: one(CodeableConcept, "Type of coverage."),
+  type: required(one(CodeableConcept, "Type of coverage.")),
   network: many(Reference, "What networks provide coverage. Refers to: Organization."),
-  benefit: many(InsurancePlanCoverageBenefit, "List of benefits."),
-}), { required: ["type", "benefit"] });
+  benefit: required(many(InsurancePlanCoverageBenefit)),
+}));
 
 /** Overall costs. */
 export type InsurancePlanPlanGeneralCost = R4.InsurancePlanPlanGeneralCost;
@@ -52,25 +52,25 @@ export const InsurancePlanPlanGeneralCost: FhirSchema<InsurancePlanPlanGeneralCo
 /** List of the costs. */
 export type InsurancePlanPlanSpecificCostBenefitCost = R4.InsurancePlanPlanSpecificCostBenefitCost;
 export const InsurancePlanPlanSpecificCostBenefitCost: FhirSchema<InsurancePlanPlanSpecificCostBenefitCost> = backbone("InsurancePlanPlanSpecificCostBenefitCost", "List of the costs.", () => ({
-  type: one(CodeableConcept, "Type of cost."),
+  type: required(one(CodeableConcept, "Type of cost.")),
   applicability: one(bound(CodeableConcept, { "http://terminology.hl7.org/CodeSystem/applicability": ["in-network", "out-of-network", "other"] }), "Whether the cost applies to in-network or out-of-network providers (in-network; out-of-network; other)."),
   qualifiers: many(CodeableConcept, "Additional information about the cost."),
   value: one(Quantity, "The actual cost value."),
-}), { required: ["type"] });
+}));
 
 /** Benefits list. */
 export type InsurancePlanPlanSpecificCostBenefit = R4.InsurancePlanPlanSpecificCostBenefit;
 export const InsurancePlanPlanSpecificCostBenefit: FhirSchema<InsurancePlanPlanSpecificCostBenefit> = backbone("InsurancePlanPlanSpecificCostBenefit", "Benefits list.", () => ({
-  type: one(CodeableConcept, "Type of specific benefit."),
-  cost: many(InsurancePlanPlanSpecificCostBenefitCost, "List of the costs."),
-}), { required: ["type"] });
+  type: required(one(CodeableConcept, "Type of specific benefit.")),
+  cost: many(InsurancePlanPlanSpecificCostBenefitCost),
+}));
 
 /** Specific costs. */
 export type InsurancePlanPlanSpecificCost = R4.InsurancePlanPlanSpecificCost;
 export const InsurancePlanPlanSpecificCost: FhirSchema<InsurancePlanPlanSpecificCost> = backbone("InsurancePlanPlanSpecificCost", "Specific costs.", () => ({
-  category: one(CodeableConcept, "General category of benefit."),
-  benefit: many(InsurancePlanPlanSpecificCostBenefit, "Benefits list."),
-}), { required: ["category"] });
+  category: required(one(CodeableConcept, "General category of benefit.")),
+  benefit: many(InsurancePlanPlanSpecificCostBenefit),
+}));
 
 /** Plan details. */
 export type InsurancePlanPlan = R4.InsurancePlanPlan;
@@ -79,15 +79,15 @@ export const InsurancePlanPlan: FhirSchema<InsurancePlanPlan> = backbone("Insura
   type: one(CodeableConcept, "Type of plan."),
   coverageArea: many(Reference, "Where product applies. Refers to: Location."),
   network: many(Reference, "What networks provide coverage. Refers to: Organization."),
-  generalCost: many(InsurancePlanPlanGeneralCost, "Overall costs."),
-  specificCost: many(InsurancePlanPlanSpecificCost, "Specific costs."),
+  generalCost: many(InsurancePlanPlanGeneralCost),
+  specificCost: many(InsurancePlanPlanSpecificCost),
 }));
 
 /** Details of a Health Insurance product/plan provided by an organization. */
 export type InsurancePlan = R4.InsurancePlan;
 export const InsurancePlan: FhirSchema<InsurancePlan> = domainResource("InsurancePlan", "Details of a Health Insurance product/plan provided by an organization.", () => ({
   identifier: many(Identifier, "Business Identifier for Product."),
-  status: one(oneOf("draft", "active", "retired", "unknown"), "The current state of the health insurance product."),
+  status: one(listedCode("draft", "active", "retired", "unknown"), "The current state of the health insurance product."),
   type: many(CodeableConcept, "Kind of product."),
   name: one(string, "Official name."),
   alias: many(string, "Alternate names."),
@@ -95,10 +95,10 @@ export const InsurancePlan: FhirSchema<InsurancePlan> = domainResource("Insuranc
   ownedBy: one(Reference, "Plan issuer. Refers to: Organization."),
   administeredBy: one(Reference, "Product administrator. Refers to: Organization."),
   coverageArea: many(Reference, "Where product applies. Refers to: Location."),
-  contact: many(InsurancePlanContact, "Contact for the product."),
+  contact: many(InsurancePlanContact),
   endpoint: many(Reference, "Technical endpoint. Refers to: Endpoint."),
   network: many(Reference, "What networks are Included. Refers to: Organization."),
-  coverage: many(InsurancePlanCoverage, "Coverage details."),
-  plan: many(InsurancePlanPlan, "Plan details."),
+  coverage: many(InsurancePlanCoverage),
+  plan: many(InsurancePlanPlan),
 }));
 

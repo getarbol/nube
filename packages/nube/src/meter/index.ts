@@ -1,7 +1,7 @@
 /** `@arbol-ai/nube/meter`: what `meter.ts` declares, the one file metering needs. */
 import type { RegisteredEnv } from '../core/application/handler';
 import type { MeterConfig } from '../core/execution/metering';
-import { readList, refuseUnknownFields } from '../core/internal/checks';
+import { readList, refuse, refuseUnknownFields } from '../core/internal/checks';
 
 export { deliverUsage } from '../core/execution/metering';
 export type {
@@ -59,35 +59,27 @@ export const defineMeter = <E = RegisteredEnv, const F extends string = string>(
   meter: MeterModule<E, F>,
 ): MeterModule<E, F> => {
   refuseUnknownFields('meter.ts', meter, METER_FIELDS);
-  if (typeof meter.send !== 'function') {
-    throw new TypeError(
-      'meter.ts: send forwards usage to the billing provider: a function that calls it with fetch.',
-    );
-  }
+  refuse(
+    typeof meter.send !== 'function',
+    'meter.ts: send forwards usage to the billing provider: a function that calls it with fetch.',
+  );
   for (const field of ['onEvent', 'check'] as const) {
-    if (meter[field] !== undefined && typeof meter[field] !== 'function') {
-      throw new TypeError(`meter.ts: ${field} is a function.`);
-    }
+    refuse(!['undefined', 'function'].includes(typeof meter[field]), `meter.ts: ${field} is a function.`);
   }
-  if (
+  refuse(
     meter.features !== undefined &&
-    (!Array.isArray(meter.features) ||
-      !readList(meter.features).every((feature) => typeof feature === 'string' && FEATURE.test(feature)))
-  ) {
-    throw new TypeError(
-      'meter.ts: features are names of a letter, then letters, digits, _, -, . or :, up to 64 characters.',
-    );
-  }
-  if (
-    meter.enabled !== undefined &&
-    typeof meter.enabled !== 'boolean' &&
-    typeof meter.enabled !== 'function'
-  ) {
-    throw new TypeError('meter.ts: enabled is a boolean or a function of env.');
-  }
-  if (meter.onCheckError !== undefined && meter.onCheckError !== 'allow' && meter.onCheckError !== 'deny') {
-    throw new TypeError('meter.ts: onCheckError is allow or deny.');
-  }
+      (!Array.isArray(meter.features) ||
+        !readList(meter.features).every((feature) => typeof feature === 'string' && FEATURE.test(feature))),
+    'meter.ts: features are names of a letter, then letters, digits, _, -, . or :, up to 64 characters.',
+  );
+  refuse(
+    !['undefined', 'boolean', 'function'].includes(typeof meter.enabled),
+    'meter.ts: enabled is a boolean or a function of env.',
+  );
+  refuse(
+    ![undefined, 'allow', 'deny'].includes(meter.onCheckError),
+    'meter.ts: onCheckError is allow or deny.',
+  );
   return Object.freeze(meter);
 };
 

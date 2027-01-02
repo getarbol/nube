@@ -36,7 +36,7 @@ const ambient = new Set([
   ].map(([, name]) => name),
 ]);
 /** The names some files export with a keyword, each with the file that declares it. */
-const exportsBy = (files: typeof sources, keyword: string, isType: boolean) =>
+const findExports = (files: typeof sources, keyword: string, isType: boolean) =>
   files.flatMap(({ file, code }) =>
     [...code.matchAll(new RegExp(`^export (?:${keyword}) (\\w+)`, 'gmv'))].map(([, name = '']) => {
       const module = file.replaceAll(/^packages\/nube\/|\.tsx?$/gv, '');
@@ -44,21 +44,22 @@ const exportsBy = (files: typeof sources, keyword: string, isType: boolean) =>
     }),
   );
 /** The file that declares each name these export. A schema and its type share one: the schema is both. */
-const declarationsIn = (files: typeof sources) =>
-  new Map([...exportsBy(files, 'type|interface', true), ...exportsBy(files, 'const|function', false)]);
-const declared = declarationsIn(sources);
+const mapDeclarations = (files: typeof sources) =>
+  new Map([...findExports(files, 'type|interface', true), ...findExports(files, 'const|function', false)]);
+const declared = mapDeclarations(sources);
 
 /**
  * An example as a module: it imports what it takes from the package, as the reader's own file does. Of two
  * with one name, it is the one of the file it documents.
  */
 const toModule = (example: string, file: string): string => {
-  const nearby = declarationsIn(sources.filter((source) => source.file === file));
+  const nearby = mapDeclarations(sources.filter((source) => source.file === file));
   const text = example.replaceAll(/^```\w*$/gmv, '').trim();
   const own = new Set([...text.matchAll(/\b(?:const|function) (\w+)/gv)].map(([, name]) => name));
   const imported = new Set(
     text
-      .match(/(?<![.\w'$])\w+(?![\w:'])/gv)
+      // A name after one dot is a field of another; after three it is spread.
+      .match(/(?<![\w'$]|(?<!\.\.)\.)\w+(?![\w:'])/gv)
       ?.filter((name) => declared.has(name) && !ambient.has(name) && !own.has(name)),
   );
   const imports = [...imported].map((name) => {

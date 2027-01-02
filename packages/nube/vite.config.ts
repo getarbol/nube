@@ -10,7 +10,7 @@ import type { Plugin } from 'vite-plus';
  * chunk has twice.
  */
 const PURE =
-  /^(?:Type(?:\$\d+)?\.\w+|Memory\.Update|define(?:Id|Errors|Profile|Document|Extension|CodeSystem|CodeList)|catalog|element|backbone|(?:domain|base)Resource|fhirObject|defineCodes|documentTypes|createDocumentSchema|sayAll|text|day|one|many|itself|named|diagnosisCoding)(?:\$\d+)?$/v;
+  /^(?:Type(?:\$\d+)?\.\w+|Memory\.Update|define(?:Id|Errors|Profile|Document|Extension|CodeSystem|CodeList)|catalog|element|backbone|(?:domain|base)Resource|fhirObject|defineCodes|documentTypes|createDocumentSchema|fixed|sayAll|text|day|one|many|itself|named|diagnosisCoding)(?:\$\d+)?$/v;
 
 /** The part of a syntax tree this file reads. */
 interface Node {
@@ -75,6 +75,7 @@ const entries = {
   'auth-jwt/index': 'src/auth-jwt/index.ts',
   'auth0/index': 'src/auth0/index.ts',
   'auth0/react': 'src/auth0/react.ts',
+  'autumn/index': 'src/autumn/index.ts',
   'clerk/index': 'src/clerk/index.ts',
   'clerk/react': 'src/clerk/react.ts',
   'cors/index': 'src/cors/index.ts',

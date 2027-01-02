@@ -106,7 +106,7 @@ const decodeClaims = (token: string): Record<string, unknown> =>
   );
 
 /** The answer of the stand-in to one question of WorkOS's API. */
-const answerAt = ({ pathname: path, searchParams: query }: URL, sent: string): unknown => {
+const answerPath = ({ pathname: path, searchParams: query }: URL, sent: string): unknown => {
   if (path === '/user_management/organization_memberships') {
     return { data: [workos.membership] };
   }
@@ -185,7 +185,7 @@ beforeEach(() => {
       expect(new URL(request.url).searchParams.get('resource_type_slug')).toBe('organization');
     }
     expect(request.headers.get('authorization')).toBe('Bearer sk_environment');
-    const answer = answerAt(new URL(request.url), sent);
+    const answer = answerPath(new URL(request.url), sent);
     return answer ? Response.json(answer) : new Response(null, { status: 404 });
   });
 });

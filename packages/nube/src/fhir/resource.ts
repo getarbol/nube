@@ -5,8 +5,8 @@ import { Type } from 'typebox';
 import { UNKNOWN_MODIFIER } from './element';
 import { Element, Extension } from './extension';
 import { fhirObject } from './fhir-object';
-import type { FhirSchema, Fields, Rules } from './fhir-object';
-import { code, id, many, one, uri } from './fields';
+import type { FhirSchema, Fields } from './fhir-object';
+import { code, id, many, one, required, uri } from './fields';
 import { Meta, Narrative } from './r4/datatypes';
 import { RESOURCE_TYPES } from './r4/resource-types';
 
@@ -35,7 +35,7 @@ export type Resource = FhirResource;
 
 /** The fields of every resource. */
 const baseFields = (name: string) => ({
-  resourceType: Type.Literal(name, { description: 'Which resource it is.' }),
+  resourceType: required(Type.Literal(name, { description: 'Which resource it is.' })),
   id: one(id, 'The id of the resource, once a server keeps it.'),
   meta: one(Meta, 'Its version, when it changed and the profiles it follows.'),
   implicitRules: one(uri, 'The rules it was written under, which whoever reads it must know.'),
@@ -45,26 +45,11 @@ const baseFields = (name: string) => ({
 });
 
 /** `Bundle`, `Binary` or `Parameters`, which carry no text and no extension. */
-export const baseResource = <T>(
-  name: string,
-  description: string,
-  fields: Fields,
-  rules: Rules = {},
-): FhirSchema<T> =>
-  fhirObject(name, description, {
-    common: () => baseFields(name),
-    fields,
-    element: Element,
-    rules: { ...rules, required: ['resourceType', ...(rules.required ?? [])] },
-  });
+export const baseResource = <T>(name: string, description: string, fields: Fields): FhirSchema<T> =>
+  fhirObject(name, description, { common: () => baseFields(name), fields, element: Element });
 
 /** Any other resource, such as `Patient`. */
-export const domainResource = <T>(
-  name: string,
-  description: string,
-  fields: Fields,
-  rules: Rules = {},
-): FhirSchema<T> =>
+export const domainResource = <T>(name: string, description: string, fields: Fields): FhirSchema<T> =>
   fhirObject(name, description, {
     common: () => ({
       ...baseFields(name),
@@ -75,5 +60,4 @@ export const domainResource = <T>(
     }),
     fields,
     element: Element,
-    rules: { ...rules, required: ['resourceType', ...(rules.required ?? [])] },
   });

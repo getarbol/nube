@@ -33,21 +33,22 @@ import { Specimen } from '../r4/specimen';
 import { defineDocument } from './document/document';
 import type { DocumentParts, DocumentSchema } from './document/parts';
 import { defineProfile } from './profile';
-import type { Codes, ElementRule } from './rules';
+import { ABSENT, fixed, REQUIRED } from './rules';
+import type { ElementRule } from './rules';
 import type { EmptyReason } from './section';
 import { VitalSigns } from './vital-signs';
 
-const extensionNoteRule: ElementRule = { parts: { url: { min: 1, only: 'http://hl7.org/fhir/StructureDefinition/note' } } };
-const extensionIndividualGenderIdentityRule: ElementRule = { parts: { url: { min: 1, only: 'http://hl7.org/fhir/StructureDefinition/individual-genderIdentity' } } };
-const extensionIndividualPronounsRule: ElementRule = { parts: { url: { min: 1, only: 'http://hl7.org/fhir/StructureDefinition/individual-pronouns' } } };
-const extensionAllergyintoleranceAbatementRule: ElementRule = { parts: { url: { min: 1, only: 'http://hl7.org/fhir/StructureDefinition/allergyintolerance-abatement' } } };
-const extensionFlagPriorityRule: ElementRule = { parts: { url: { min: 1, only: 'http://hl7.org/fhir/StructureDefinition/flag-priority' } } };
-const codesEddMethodUvIps: Codes = [
+const extensionNoteRule: ElementRule = { parts: { url: fixed('http://hl7.org/fhir/StructureDefinition/note') } };
+const extensionIndividualGenderIdentityRule: ElementRule = { parts: { url: fixed('http://hl7.org/fhir/StructureDefinition/individual-genderIdentity') } };
+const extensionIndividualPronounsRule: ElementRule = { parts: { url: fixed('http://hl7.org/fhir/StructureDefinition/individual-pronouns') } };
+const extensionAllergyintoleranceAbatementRule: ElementRule = { parts: { url: fixed('http://hl7.org/fhir/StructureDefinition/allergyintolerance-abatement') } };
+const extensionFlagPriorityRule: ElementRule = { parts: { url: fixed('http://hl7.org/fhir/StructureDefinition/flag-priority') } };
+const codesEddMethodUvIps = [
   ['11778-8', 'Delivery date Estimated'],
   ['11779-6', 'Delivery date Estimated from last menstrual period'],
   ['11780-4', 'Delivery date Estimated from ovulation date'],
-];
-const codesPregnanciesSummaryUvIps: Codes = [
+] as const;
+const codesPregnanciesSummaryUvIps = [
   ['11636-8', '[#] Births.live'],
   ['11637-6', '[#] Births.preterm'],
   ['11638-4', '[#] Births.still living'],
@@ -57,8 +58,8 @@ const codesPregnanciesSummaryUvIps: Codes = [
   ['11613-7', '[#] Abortions.induced'],
   ['11614-5', '[#] Abortions.spontaneous'],
   ['33065-4', '[#] Ectopic pregnancy'],
-];
-const subjectRule: ElementRule = { min: 1, targets: ['PatientIPS'], parts: { reference: { min: 1 } } };
+] as const;
+const subjectRule: ElementRule = { min: 1, targets: ['PatientIPS'], parts: { reference: REQUIRED } };
 const extensionRule: ElementRule = { list: true, slices: { 'section-note': { from: extensionNoteRule } } };
 const authorRule: ElementRule = { list: true, targets: ['Practitioner', 'PractitionerRole', 'Device', 'Patient', 'RelatedPerson', 'Organization'] };
 /** `Composition` as `Composition-uv-ips` asks for it: http://hl7.org/fhir/uv/ips/StructureDefinition/Composition-uv-ips. */
@@ -68,15 +69,15 @@ export const CompositionIPS: FhirSchema<CompositionIPS> = defineProfile(Composit
   url: 'http://hl7.org/fhir/uv/ips/StructureDefinition/Composition-uv-ips',
   parts: {
     status: { min: 1, modifies: true },
-    type: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '60591-5' }] } },
+    type: fixed({ coding: [{ system: 'http://loinc.org', code: '60591-5' }] }),
     subject: subjectRule,
     encounter: { targets: ['Encounter'] },
-    date: { min: 1 },
+    date: REQUIRED,
     author: { list: true, min: 1, targets: ['Practitioner', 'PractitionerRole', 'Device', 'Patient', 'RelatedPerson', 'Organization'] },
-    title: { min: 1 },
-    attester: { list: true, parts: { mode: { min: 1 }, party: { targets: ['Patient', 'RelatedPerson', 'Practitioner', 'PractitionerRole', 'Organization'] } } },
+    title: REQUIRED,
+    attester: { list: true, parts: { mode: REQUIRED, party: { targets: ['Patient', 'RelatedPerson', 'Practitioner', 'PractitionerRole', 'Organization'] } } },
     custodian: { targets: ['Organization'] },
-    relatesTo: { list: true, parts: { code: { min: 1 }, 'target[x]': { min: 1, targets: ['Composition', 'CompositionIPS'] } } },
+    relatesTo: { list: true, parts: { code: REQUIRED, 'target[x]': { min: 1, targets: ['Composition', 'CompositionIPS'] } } },
     event: {
       list: true,
       slices: {
@@ -89,18 +90,18 @@ export const CompositionIPS: FhirSchema<CompositionIPS> = defineProfile(Composit
     section: {
       list: true,
       min: 3,
-      parts: { extension: extensionRule, title: { min: 1 }, code: { min: 1 }, author: authorRule, text: { min: 1 }, section: { list: true, max: 0 } },
+      parts: { extension: extensionRule, title: REQUIRED, code: REQUIRED, author: authorRule, text: REQUIRED, section: ABSENT },
       slices: {
         sectionProblems: {
           min: 1,
           max: 1,
           parts: {
             extension: extensionRule,
-            title: { min: 1 },
-            code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '11450-4' }] } },
+            title: REQUIRED,
+            code: fixed({ coding: [{ system: 'http://loinc.org', code: '11450-4' }] }),
             author: authorRule,
-            text: { min: 1 },
-            section: { list: true, max: 0 },
+            text: REQUIRED,
+            section: ABSENT,
             entry: { list: true, targets: ['Condition', 'DocumentReference'], slices: { problem: { targets: ['ConditionIPS'] } } },
           },
         },
@@ -109,11 +110,11 @@ export const CompositionIPS: FhirSchema<CompositionIPS> = defineProfile(Composit
           max: 1,
           parts: {
             extension: extensionRule,
-            title: { min: 1 },
-            code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '48765-2' }] } },
+            title: REQUIRED,
+            code: fixed({ coding: [{ system: 'http://loinc.org', code: '48765-2' }] }),
             author: authorRule,
-            text: { min: 1 },
-            section: { list: true, max: 0 },
+            text: REQUIRED,
+            section: ABSENT,
             entry: { list: true, targets: ['AllergyIntolerance', 'DocumentReference'], slices: { allergyOrIntolerance: { targets: ['AllergyIntoleranceIPS'] } } },
           },
         },
@@ -122,11 +123,11 @@ export const CompositionIPS: FhirSchema<CompositionIPS> = defineProfile(Composit
           max: 1,
           parts: {
             extension: extensionRule,
-            title: { min: 1 },
-            code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '10160-0' }] } },
+            title: REQUIRED,
+            code: fixed({ coding: [{ system: 'http://loinc.org', code: '10160-0' }] }),
             author: authorRule,
-            text: { min: 1 },
-            section: { list: true, max: 0 },
+            text: REQUIRED,
+            section: ABSENT,
             entry: {
               list: true,
               targets: ['MedicationStatement', 'MedicationRequest', 'MedicationAdministration', 'MedicationDispense', 'DocumentReference'],
@@ -138,11 +139,11 @@ export const CompositionIPS: FhirSchema<CompositionIPS> = defineProfile(Composit
           max: 1,
           parts: {
             extension: extensionRule,
-            title: { min: 1 },
-            code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '11369-6' }] } },
+            title: REQUIRED,
+            code: fixed({ coding: [{ system: 'http://loinc.org', code: '11369-6' }] }),
             author: authorRule,
-            text: { min: 1 },
-            section: { list: true, max: 0 },
+            text: REQUIRED,
+            section: ABSENT,
             entry: { list: true, targets: ['Immunization', 'DocumentReference'], slices: { immunization: { targets: ['ImmunizationIPS'] } } },
           },
         },
@@ -150,11 +151,11 @@ export const CompositionIPS: FhirSchema<CompositionIPS> = defineProfile(Composit
           max: 1,
           parts: {
             extension: extensionRule,
-            title: { min: 1 },
-            code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '30954-2' }] } },
+            title: REQUIRED,
+            code: fixed({ coding: [{ system: 'http://loinc.org', code: '30954-2' }] }),
             author: authorRule,
-            text: { min: 1 },
-            section: { list: true, max: 0 },
+            text: REQUIRED,
+            section: ABSENT,
             entry: {
               list: true,
               targets: ['Observation', 'DiagnosticReport', 'DocumentReference'],
@@ -170,11 +171,11 @@ export const CompositionIPS: FhirSchema<CompositionIPS> = defineProfile(Composit
           max: 1,
           parts: {
             extension: extensionRule,
-            title: { min: 1 },
-            code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '47519-4' }] } },
+            title: REQUIRED,
+            code: fixed({ coding: [{ system: 'http://loinc.org', code: '47519-4' }] }),
             author: authorRule,
-            text: { min: 1 },
-            section: { list: true, max: 0 },
+            text: REQUIRED,
+            section: ABSENT,
             entry: { list: true, targets: ['Procedure', 'DocumentReference'], slices: { procedure: { targets: ['ProcedureIPS'] } } },
           },
         },
@@ -182,11 +183,11 @@ export const CompositionIPS: FhirSchema<CompositionIPS> = defineProfile(Composit
           max: 1,
           parts: {
             extension: extensionRule,
-            title: { min: 1 },
-            code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '46264-8' }] } },
+            title: REQUIRED,
+            code: fixed({ coding: [{ system: 'http://loinc.org', code: '46264-8' }] }),
             author: authorRule,
-            text: { min: 1 },
-            section: { list: true, max: 0 },
+            text: REQUIRED,
+            section: ABSENT,
             entry: { list: true, targets: ['DeviceUseStatement', 'DocumentReference'], slices: { deviceStatement: { targets: ['DeviceUseStatementIPS'] } } },
           },
         },
@@ -194,11 +195,11 @@ export const CompositionIPS: FhirSchema<CompositionIPS> = defineProfile(Composit
           max: 1,
           parts: {
             extension: extensionRule,
-            title: { min: 1 },
-            code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '42348-3' }] } },
+            title: REQUIRED,
+            code: fixed({ coding: [{ system: 'http://loinc.org', code: '42348-3' }] }),
             author: authorRule,
-            text: { min: 1 },
-            section: { list: true, max: 0 },
+            text: REQUIRED,
+            section: ABSENT,
             entry: { list: true, targets: ['Consent', 'DocumentReference'], slices: { advanceDirectivesConsent: { targets: ['Consent'] } } },
           },
         },
@@ -206,11 +207,11 @@ export const CompositionIPS: FhirSchema<CompositionIPS> = defineProfile(Composit
           max: 1,
           parts: {
             extension: extensionRule,
-            title: { min: 1 },
-            code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '104605-1' }] } },
+            title: REQUIRED,
+            code: fixed({ coding: [{ system: 'http://loinc.org', code: '104605-1' }] }),
             author: authorRule,
-            text: { min: 1 },
-            section: { list: true, max: 0 },
+            text: REQUIRED,
+            section: ABSENT,
             entry: { list: true, targets: ['Flag', 'DocumentReference'], slices: { alertsFlag: { targets: ['FlagAlertIPS'] } } },
           },
         },
@@ -218,11 +219,11 @@ export const CompositionIPS: FhirSchema<CompositionIPS> = defineProfile(Composit
           max: 1,
           parts: {
             extension: extensionRule,
-            title: { min: 1 },
-            code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '47420-5' }] } },
+            title: REQUIRED,
+            code: fixed({ coding: [{ system: 'http://loinc.org', code: '47420-5' }] }),
             author: authorRule,
-            text: { min: 1 },
-            section: { list: true, max: 0 },
+            text: REQUIRED,
+            section: ABSENT,
             entry: {
               list: true,
               targets: ['Condition', 'ClinicalImpression', 'DocumentReference'],
@@ -234,11 +235,11 @@ export const CompositionIPS: FhirSchema<CompositionIPS> = defineProfile(Composit
           max: 1,
           parts: {
             extension: extensionRule,
-            title: { min: 1 },
-            code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '11348-0' }] } },
+            title: REQUIRED,
+            code: fixed({ coding: [{ system: 'http://loinc.org', code: '11348-0' }] }),
             author: authorRule,
-            text: { min: 1 },
-            section: { list: true, max: 0 },
+            text: REQUIRED,
+            section: ABSENT,
             entry: { list: true, targets: ['Condition', 'DocumentReference'], slices: { pastProblem: { targets: ['ConditionIPS'] } } },
           },
         },
@@ -246,11 +247,11 @@ export const CompositionIPS: FhirSchema<CompositionIPS> = defineProfile(Composit
           max: 1,
           parts: {
             extension: extensionRule,
-            title: { min: 1 },
-            code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '10162-6' }] } },
+            title: REQUIRED,
+            code: fixed({ coding: [{ system: 'http://loinc.org', code: '10162-6' }] }),
             author: authorRule,
-            text: { min: 1 },
-            section: { list: true, max: 0 },
+            text: REQUIRED,
+            section: ABSENT,
             entry: {
               list: true,
               targets: ['Observation', 'DocumentReference'],
@@ -262,22 +263,22 @@ export const CompositionIPS: FhirSchema<CompositionIPS> = defineProfile(Composit
           max: 1,
           parts: {
             extension: extensionRule,
-            title: { min: 1 },
-            code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '81338-6' }] } },
+            title: REQUIRED,
+            code: fixed({ coding: [{ system: 'http://loinc.org', code: '81338-6' }] }),
             author: authorRule,
-            text: { min: 1 },
-            section: { list: true, max: 0 },
+            text: REQUIRED,
+            section: ABSENT,
           },
         },
         sectionPlanOfCare: {
           max: 1,
           parts: {
             extension: extensionRule,
-            title: { min: 1 },
-            code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '18776-5' }] } },
+            title: REQUIRED,
+            code: fixed({ coding: [{ system: 'http://loinc.org', code: '18776-5' }] }),
             author: authorRule,
-            text: { min: 1 },
-            section: { list: true, max: 0 },
+            text: REQUIRED,
+            section: ABSENT,
             entry: {
               list: true,
               targets: ['CarePlan', 'ImmunizationRecommendation', 'DocumentReference'],
@@ -289,11 +290,11 @@ export const CompositionIPS: FhirSchema<CompositionIPS> = defineProfile(Composit
           max: 1,
           parts: {
             extension: extensionRule,
-            title: { min: 1 },
-            code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '29762-2' }] } },
+            title: REQUIRED,
+            code: fixed({ coding: [{ system: 'http://loinc.org', code: '29762-2' }] }),
             author: authorRule,
-            text: { min: 1 },
-            section: { list: true, max: 0 },
+            text: REQUIRED,
+            section: ABSENT,
             entry: {
               list: true,
               targets: ['Observation', 'DocumentReference'],
@@ -305,11 +306,11 @@ export const CompositionIPS: FhirSchema<CompositionIPS> = defineProfile(Composit
           max: 1,
           parts: {
             extension: extensionRule,
-            title: { min: 1 },
-            code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '8716-3' }] } },
+            title: REQUIRED,
+            code: fixed({ coding: [{ system: 'http://loinc.org', code: '8716-3' }] }),
             author: authorRule,
-            text: { min: 1 },
-            section: { list: true, max: 0 },
+            text: REQUIRED,
+            section: ABSENT,
             entry: { list: true, targets: ['Observation', 'DocumentReference'], slices: { vitalSign: { targets: ['VitalSigns'] } } },
           },
         },
@@ -325,9 +326,9 @@ export const PatientIPS: FhirSchema<PatientIPS> = defineProfile(Patient, {
   parts: {
     extension: { list: true, slices: { genderIdentity: { from: extensionIndividualGenderIdentityRule }, personalPronouns: { from: extensionIndividualPronounsRule } } },
     name: { list: true, min: 1 },
-    birthDate: { min: 1 },
-    communication: { list: true, parts: { language: { min: 1 } } },
-    link: { list: true, modifies: true, parts: { other: { min: 1 }, type: { min: 1 } } },
+    birthDate: REQUIRED,
+    communication: { list: true, parts: { language: REQUIRED } },
+    link: { list: true, modifies: true, parts: { other: REQUIRED, type: REQUIRED } },
   },
 });
 /** `AllergyIntolerance` as `AllergyIntolerance-uv-ips` asks for it: http://hl7.org/fhir/uv/ips/StructureDefinition/AllergyIntolerance-uv-ips. */
@@ -337,7 +338,7 @@ export const AllergyIntoleranceIPS: FhirSchema<AllergyIntoleranceIPS> = definePr
   url: 'http://hl7.org/fhir/uv/ips/StructureDefinition/AllergyIntolerance-uv-ips',
   parts: {
     extension: { list: true, slices: { abatement: { from: extensionAllergyintoleranceAbatementRule, max: 1 } } },
-    code: { min: 1 },
+    code: REQUIRED,
     patient: subjectRule,
     reaction: { list: true, parts: { manifestation: { list: true, min: 1 } } },
   },
@@ -347,7 +348,7 @@ export type ConditionIPS = Condition;
 export const ConditionIPS: FhirSchema<ConditionIPS> = defineProfile(Condition, {
   name: 'ConditionIPS',
   url: 'http://hl7.org/fhir/uv/ips/StructureDefinition/Condition-uv-ips',
-  parts: { code: { min: 1 }, subject: subjectRule },
+  parts: { code: REQUIRED, subject: subjectRule },
 });
 /** `DeviceUseStatement` as `DeviceUseStatement-uv-ips` asks for it: http://hl7.org/fhir/uv/ips/StructureDefinition/DeviceUseStatement-uv-ips. */
 export type DeviceUseStatementIPS = DeviceUseStatement;
@@ -363,13 +364,13 @@ export const DiagnosticReportIPS: FhirSchema<DiagnosticReportIPS> = defineProfil
   url: 'http://hl7.org/fhir/uv/ips/StructureDefinition/DiagnosticReport-uv-ips',
   parts: {
     status: { min: 1, modifies: true },
-    code: { min: 1 },
+    code: REQUIRED,
     subject: subjectRule,
-    'effective[x]': { min: 1 },
+    'effective[x]': REQUIRED,
     performer: { list: true, targets: ['PractitionerIPS', 'PractitionerRoleIPS', 'OrganizationIPS'] },
     specimen: { list: true, targets: ['SpecimenIPS'] },
     result: { list: true, slices: { 'observation-results': { targets: ['ObservationResultsLaboratoryPathologyIPS', 'ObservationResultsRadiologyIPS'] } } },
-    media: { list: true, parts: { link: { min: 1 } } },
+    media: { list: true, parts: { link: REQUIRED } },
   },
 });
 /** `Flag` as `Flag-alert-uv-ips` asks for it: http://hl7.org/fhir/uv/ips/StructureDefinition/Flag-alert-uv-ips. */
@@ -380,8 +381,8 @@ export const FlagAlertIPS: FhirSchema<FlagAlertIPS> = defineProfile(Flag, {
   parts: {
     extension: { list: true, slices: { 'flag-priority': { from: extensionFlagPriorityRule, max: 1 } } },
     status: { min: 1, only: 'active', modifies: true },
-    code: { min: 1 },
-    subject: { min: 1, parts: { reference: { min: 1 } } },
+    code: REQUIRED,
+    subject: { min: 1, parts: { reference: REQUIRED } },
   },
 });
 /** `ImagingStudy` as `ImagingStudy-uv-ips` asks for it: http://hl7.org/fhir/uv/ips/StructureDefinition/ImagingStudy-uv-ips. */
@@ -394,12 +395,7 @@ export const ImagingStudyIPS: FhirSchema<ImagingStudyIPS> = defineProfile(Imagin
     subject: subjectRule,
     series: {
       list: true,
-      parts: {
-        uid: { min: 1 },
-        modality: { min: 1 },
-        performer: { list: true, parts: { actor: { min: 1 } } },
-        instance: { list: true, parts: { uid: { min: 1 }, sopClass: { min: 1 } } },
-      },
+      parts: { uid: REQUIRED, modality: REQUIRED, performer: { list: true, parts: { actor: REQUIRED } }, instance: { list: true, parts: { uid: REQUIRED, sopClass: REQUIRED } } },
     },
   },
 });
@@ -410,11 +406,11 @@ export const ImmunizationIPS: FhirSchema<ImmunizationIPS> = defineProfile(Immuni
   url: 'http://hl7.org/fhir/uv/ips/StructureDefinition/Immunization-uv-ips',
   parts: {
     status: { min: 1, modifies: true },
-    vaccineCode: { min: 1 },
+    vaccineCode: REQUIRED,
     patient: subjectRule,
-    'occurrence[x]': { min: 1 },
-    performer: { list: true, parts: { actor: { min: 1 } } },
-    protocolApplied: { list: true, parts: { 'doseNumber[x]': { min: 1 } } },
+    'occurrence[x]': REQUIRED,
+    performer: { list: true, parts: { actor: REQUIRED } },
+    protocolApplied: { list: true, parts: { 'doseNumber[x]': REQUIRED } },
   },
 });
 /** `Medication` as `Medication-uv-ips` asks for it: http://hl7.org/fhir/uv/ips/StructureDefinition/Medication-uv-ips. */
@@ -422,7 +418,7 @@ export type MedicationIPS = Medication;
 export const MedicationIPS: FhirSchema<MedicationIPS> = defineProfile(Medication, {
   name: 'MedicationIPS',
   url: 'http://hl7.org/fhir/uv/ips/StructureDefinition/Medication-uv-ips',
-  parts: { code: { min: 1 }, ingredient: { list: true, parts: { 'item[x]': { min: 1 } } } },
+  parts: { code: REQUIRED, ingredient: { list: true, parts: { 'item[x]': REQUIRED } } },
 });
 /** `MedicationRequest` as `MedicationRequest-uv-ips` asks for it: http://hl7.org/fhir/uv/ips/StructureDefinition/MedicationRequest-uv-ips. */
 export type MedicationRequestIPS = MedicationRequest;
@@ -435,7 +431,7 @@ export const MedicationRequestIPS: FhirSchema<MedicationRequestIPS> = defineProf
     doNotPerform: { only: false, modifies: true },
     'medication[x]': { min: 1, targets: ['MedicationIPS'] },
     subject: subjectRule,
-    substitution: { parts: { 'allowed[x]': { min: 1 } } },
+    substitution: { parts: { 'allowed[x]': REQUIRED } },
   },
 });
 /** `MedicationStatement` as `MedicationStatement-uv-ips` asks for it: http://hl7.org/fhir/uv/ips/StructureDefinition/MedicationStatement-uv-ips. */
@@ -443,21 +439,21 @@ export type MedicationStatementIPS = MedicationStatement;
 export const MedicationStatementIPS: FhirSchema<MedicationStatementIPS> = defineProfile(MedicationStatement, {
   name: 'MedicationStatementIPS',
   url: 'http://hl7.org/fhir/uv/ips/StructureDefinition/MedicationStatement-uv-ips',
-  parts: { status: { min: 1, modifies: true }, 'medication[x]': { min: 1, targets: ['MedicationIPS'] }, subject: subjectRule, 'effective[x]': { min: 1 } },
+  parts: { status: { min: 1, modifies: true }, 'medication[x]': { min: 1, targets: ['MedicationIPS'] }, subject: subjectRule, 'effective[x]': REQUIRED },
 });
 /** `Practitioner` as `Practitioner-uv-ips` asks for it: http://hl7.org/fhir/uv/ips/StructureDefinition/Practitioner-uv-ips. */
 export type PractitionerIPS = Practitioner;
 export const PractitionerIPS: FhirSchema<PractitionerIPS> = defineProfile(Practitioner, {
   name: 'PractitionerIPS',
   url: 'http://hl7.org/fhir/uv/ips/StructureDefinition/Practitioner-uv-ips',
-  parts: { name: { list: true, min: 1 }, qualification: { list: true, parts: { code: { min: 1 } } } },
+  parts: { name: { list: true, min: 1 }, qualification: { list: true, parts: { code: REQUIRED } } },
 });
 /** `PractitionerRole` as `PractitionerRole-uv-ips` asks for it: http://hl7.org/fhir/uv/ips/StructureDefinition/PractitionerRole-uv-ips. */
 export type PractitionerRoleIPS = PractitionerRole;
 export const PractitionerRoleIPS: FhirSchema<PractitionerRoleIPS> = defineProfile(PractitionerRole, {
   name: 'PractitionerRoleIPS',
   url: 'http://hl7.org/fhir/uv/ips/StructureDefinition/PractitionerRole-uv-ips',
-  parts: { practitioner: { targets: ['PractitionerIPS'] }, organization: { targets: ['OrganizationIPS'] }, notAvailable: { list: true, parts: { description: { min: 1 } } } },
+  parts: { practitioner: { targets: ['PractitionerIPS'] }, organization: { targets: ['OrganizationIPS'] }, notAvailable: { list: true, parts: { description: REQUIRED } } },
 });
 /** `Procedure` as `Procedure-uv-ips` asks for it: http://hl7.org/fhir/uv/ips/StructureDefinition/Procedure-uv-ips. */
 export type ProcedureIPS = Procedure;
@@ -466,9 +462,9 @@ export const ProcedureIPS: FhirSchema<ProcedureIPS> = defineProfile(Procedure, {
   url: 'http://hl7.org/fhir/uv/ips/StructureDefinition/Procedure-uv-ips',
   parts: {
     status: { min: 1, modifies: true },
-    code: { min: 1 },
+    code: REQUIRED,
     subject: subjectRule,
-    'performed[x]': { min: 1 },
+    'performed[x]': REQUIRED,
     performer: {
       list: true,
       parts: {
@@ -476,7 +472,7 @@ export const ProcedureIPS: FhirSchema<ProcedureIPS> = defineProfile(Procedure, {
         onBehalfOf: { targets: ['OrganizationIPS'] },
       },
     },
-    focalDevice: { list: true, parts: { manipulated: { min: 1 } } },
+    focalDevice: { list: true, parts: { manipulated: REQUIRED } },
   },
 });
 /** `Observation` as `Observation-pregnancy-edd-uv-ips` asks for it: http://hl7.org/fhir/uv/ips/StructureDefinition/Observation-pregnancy-edd-uv-ips. */
@@ -489,12 +485,12 @@ export const ObservationPregnancyEddIPS: FhirSchema<ObservationPregnancyEddIPS> 
     code: { min: 1, codes: codesEddMethodUvIps },
     subject: subjectRule,
     'effective[x]': { min: 1, types: ['DateTime'] },
-    bodySite: { max: 0 },
-    method: { max: 0 },
-    specimen: { max: 0 },
-    device: { max: 0 },
-    referenceRange: { list: true, max: 0 },
-    component: { list: true, max: 0, parts: { code: { min: 1 } } },
+    bodySite: ABSENT,
+    method: ABSENT,
+    specimen: ABSENT,
+    device: ABSENT,
+    referenceRange: ABSENT,
+    component: ABSENT,
   },
 });
 /** `Observation` as `Observation-pregnancy-outcome-uv-ips` asks for it: http://hl7.org/fhir/uv/ips/StructureDefinition/Observation-pregnancy-outcome-uv-ips. */
@@ -507,11 +503,11 @@ export const ObservationPregnancyOutcomeIPS: FhirSchema<ObservationPregnancyOutc
     code: { min: 1, codes: codesPregnanciesSummaryUvIps },
     subject: subjectRule,
     'effective[x]': { min: 1, types: ['DateTime'] },
-    bodySite: { max: 0 },
-    specimen: { max: 0 },
-    device: { max: 0 },
-    referenceRange: { list: true, max: 0 },
-    component: { list: true, max: 0, parts: { code: { min: 1 } } },
+    bodySite: ABSENT,
+    specimen: ABSENT,
+    device: ABSENT,
+    referenceRange: ABSENT,
+    component: ABSENT,
   },
 });
 /** `Observation` as `Observation-pregnancy-status-uv-ips` asks for it: http://hl7.org/fhir/uv/ips/StructureDefinition/Observation-pregnancy-status-uv-ips. */
@@ -521,15 +517,15 @@ export const ObservationPregnancyStatusIPS: FhirSchema<ObservationPregnancyStatu
   url: 'http://hl7.org/fhir/uv/ips/StructureDefinition/Observation-pregnancy-status-uv-ips',
   parts: {
     status: { min: 1, modifies: true },
-    code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '82810-3' }] } },
+    code: fixed({ coding: [{ system: 'http://loinc.org', code: '82810-3' }] }),
     subject: subjectRule,
     'effective[x]': { min: 1, types: ['DateTime'] },
-    bodySite: { max: 0 },
-    specimen: { max: 0 },
-    device: { max: 0 },
-    referenceRange: { list: true, max: 0 },
-    hasMember: { list: true, targets: ['ObservationPregnancyEddIPS'], parts: { reference: { min: 1 } } },
-    component: { list: true, max: 0, parts: { code: { min: 1 } } },
+    bodySite: ABSENT,
+    specimen: ABSENT,
+    device: ABSENT,
+    referenceRange: ABSENT,
+    hasMember: { list: true, targets: ['ObservationPregnancyEddIPS'], parts: { reference: REQUIRED } },
+    component: ABSENT,
   },
 });
 /** `Observation` as `Observation-alcoholuse-uv-ips` asks for it: http://hl7.org/fhir/uv/ips/StructureDefinition/Observation-alcoholuse-uv-ips. */
@@ -539,10 +535,10 @@ export const ObservationAlcoholUseIPS: FhirSchema<ObservationAlcoholUseIPS> = de
   url: 'http://hl7.org/fhir/uv/ips/StructureDefinition/Observation-alcoholuse-uv-ips',
   parts: {
     status: { min: 1, modifies: true },
-    code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '74013-4' }] } },
+    code: fixed({ coding: [{ system: 'http://loinc.org', code: '74013-4' }] }),
     subject: subjectRule,
     'effective[x]': { min: 1, types: ['DateTime'] },
-    component: { list: true, max: 0, parts: { code: { min: 1 } } },
+    component: ABSENT,
   },
 });
 /** `Observation` as `Observation-tobaccouse-uv-ips` asks for it: http://hl7.org/fhir/uv/ips/StructureDefinition/Observation-tobaccouse-uv-ips. */
@@ -552,10 +548,10 @@ export const ObservationTobaccoUseIPS: FhirSchema<ObservationTobaccoUseIPS> = de
   url: 'http://hl7.org/fhir/uv/ips/StructureDefinition/Observation-tobaccouse-uv-ips',
   parts: {
     status: { min: 1, modifies: true },
-    code: { min: 1, only: { coding: [{ system: 'http://loinc.org', code: '72166-2' }] } },
+    code: fixed({ coding: [{ system: 'http://loinc.org', code: '72166-2' }] }),
     subject: subjectRule,
     'effective[x]': { min: 1, types: ['DateTime'] },
-    component: { list: true, max: 0, parts: { code: { min: 1 } } },
+    component: ABSENT,
   },
 });
 const performerRule: ElementRule = { list: true, min: 1, targets: ['PractitionerIPS', 'PractitionerRoleIPS', 'OrganizationIPS', 'PatientIPS'] };
@@ -571,13 +567,13 @@ export const ObservationResultsLaboratoryPathologyIPS: FhirSchema<ObservationRes
       min: 1,
       slices: { laboratory: { min: 1, max: 1, only: { coding: [{ system: 'http://terminology.hl7.org/CodeSystem/observation-category', code: 'laboratory' }] } } },
     },
-    code: { min: 1 },
+    code: REQUIRED,
     subject: subjectRule,
     'effective[x]': { min: 1, types: ['DateTime', 'Period'] },
     performer: performerRule,
     specimen: { targets: ['SpecimenIPS'] },
     hasMember: { list: true, targets: ['ObservationResultsLaboratoryPathologyIPS'] },
-    component: { list: true, parts: { code: { min: 1 } } },
+    component: { list: true, parts: { code: REQUIRED } },
   },
 });
 /** `Observation` as `Observation-results-radiology-uv-ips` asks for it: http://hl7.org/fhir/uv/ips/StructureDefinition/Observation-results-radiology-uv-ips. */
@@ -593,13 +589,13 @@ export const ObservationResultsRadiologyIPS: FhirSchema<ObservationResultsRadiol
       min: 1,
       slices: { radiology: { min: 1, max: 1, only: { coding: [{ system: 'http://terminology.hl7.org/CodeSystem/observation-category', code: 'imaging' }] } } },
     },
-    code: { min: 1 },
+    code: REQUIRED,
     subject: subjectRule,
     'effective[x]': { min: 1, types: ['DateTime', 'Period'] },
     performer: performerRule,
     device: { targets: ['DeviceObserverIPS'] },
     hasMember: { list: true, targets: ['ObservationResultsRadiologyIPS'] },
-    component: { list: true, parts: { code: { min: 1 } } },
+    component: { list: true, parts: { code: REQUIRED } },
   },
 });
 /** `Organization` as `Organization-uv-ips` asks for it: http://hl7.org/fhir/uv/ips/StructureDefinition/Organization-uv-ips. */
@@ -607,14 +603,14 @@ export type OrganizationIPS = Organization;
 export const OrganizationIPS: FhirSchema<OrganizationIPS> = defineProfile(Organization, {
   name: 'OrganizationIPS',
   url: 'http://hl7.org/fhir/uv/ips/StructureDefinition/Organization-uv-ips',
-  parts: { name: { min: 1 } },
+  parts: { name: REQUIRED },
 });
 /** `Specimen` as `Specimen-uv-ips` asks for it: http://hl7.org/fhir/uv/ips/StructureDefinition/Specimen-uv-ips. */
 export type SpecimenIPS = Specimen;
 export const SpecimenIPS: FhirSchema<SpecimenIPS> = defineProfile(Specimen, {
   name: 'SpecimenIPS',
   url: 'http://hl7.org/fhir/uv/ips/StructureDefinition/Specimen-uv-ips',
-  parts: { type: { min: 1 }, subject: { targets: ['PatientIPS'], parts: { reference: { min: 1 } } } },
+  parts: { type: REQUIRED, subject: { targets: ['PatientIPS'], parts: { reference: REQUIRED } } },
 });
 /** What the document `Bundle-uv-ips` is written of: http://hl7.org/fhir/uv/ips/StructureDefinition/Bundle-uv-ips. */
 export interface SummaryIPS extends DocumentParts {

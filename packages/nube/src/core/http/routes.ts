@@ -6,9 +6,10 @@ import type { TSchema } from 'typebox';
 
 import type { TokenPolicy } from '../identity/admission';
 import type { OAuthResource } from '../identity/oauth';
+import { refuse } from '../internal/checks';
 import type { SchemaKeywords } from '../schemas/json-schema';
 import type { HttpOptions, HttpRoute, HttpTransport } from './dispatcher';
-import { createHttpRouteResolver, templateParameters } from './paths';
+import { createHttpRouteResolver, isParameter, isVersion, templateParameters } from './paths';
 
 /** The paths an application answers itself, below its base path: discovery and liveness. */
 const NATIVE_PATHS = [
@@ -61,24 +62,12 @@ export const nativePaths = <E>(
   hooks: HttpOptions<E>,
 ): NativePaths<E> => {
   const base = hooks.basePath === '/' ? '' : (hooks.basePath ?? '');
-  if (base && !validPath(base)) {
-    throw new TypeError('HTTP basePath must be an absolute path without a trailing slash or dot segments.');
-  }
-  /** A native path as served below the base path. */
-  const mount = (path: string) => (base ? `${base}${path === '/' ? '' : path}` : path);
-  /** A served path as the native path it is, or null outside the base path. */
-  const local = (path: string): string | null => {
-    if (base === '') {
-      return path;
-    }
-    if (path === base) {
-      return '/';
-    }
-    if (!path.startsWith(`${base}/`)) {
-      return null;
-    }
-    return path.slice(base.length);
-  };
+  refuse(
+    base && !validPath(base),
+    'HTTP basePath must be an absolute path without a trailing slash or dot segments.',
+  );
+  const mount = (path: string) => (base && path === '/' ? base : `${base}${path}`);
+  const local = (path: string) => (ownsPrefix(base, path) ? path.slice(base.length) || '/' : null);
   const restMetadata = base && base !== '/mcp' ? `/.well-known/oauth-protected-resource${base}` : null;
   const reserved = new Set([
     ...NATIVE_PATHS.map(mount),
@@ -87,19 +76,19 @@ export const nativePaths = <E>(
     ...(restMetadata ? [restMetadata] : []),
   ]);
   const health = hooks.healthPath ?? mount('/health');
-  if (
+  refuse(
     !validPath(health) ||
-    (reserved.has(health) && health !== mount('/health')) ||
-    VERSIONED_PATH.test(local(health) ?? '')
-  ) {
-    throw new TypeError('HTTP healthPath must be an unreserved absolute path.');
-  }
+      (reserved.has(health) && health !== mount('/health')) ||
+      VERSIONED_PATH.test(local(health) ?? ''),
+    'HTTP healthPath must be an unreserved absolute path.',
+  );
   reserved.add(health);
   const resources = new Map(Object.entries(tokens.resources ?? {}));
   for (const path of resources.keys()) {
-    if (!validPath(path) || !ownsPrefix('/.well-known/oauth-protected-resource', path) || path === health) {
-      throw new TypeError('OAuth resources require distinct absolute protected-resource discovery paths.');
-    }
+    refuse(
+      !validPath(path) || !ownsPrefix('/.well-known/oauth-protected-resource', path) || path === health,
+      'OAuth resources require distinct absolute protected-resource discovery paths.',
+    );
     reserved.add(path);
   }
   return { base, mount, local, reserved, health, resources, restMetadata };
@@ -122,25 +111,18 @@ export const httpTransports = (
   mcpConfigured = false,
 ): Transports => {
   const byPath = new Map(transports.map((transport) => [transport.path, transport]));
-  const mcpTransports = [...byPath.values()].filter(
+  const [mcp, ...others] = [...byPath.values()].filter(
     (transport) => transport.protocol === 'mcp' || transport.path === '/mcp',
   );
-  if (mcpTransports.length > 1) {
-    throw new TypeError('An HTTP handler may mount only one MCP transport.');
-  }
-  const [mcp] = mcpTransports;
-  if (mcpConfigured && !mcp) {
-    throw new TypeError('MCP configuration requires the optional MCP transport.');
-  }
-  if (byPath.size !== transports.length) {
-    throw new TypeError('Duplicate transport path.');
-  }
+  refuse(others.length > 0, 'An HTTP handler may mount only one MCP transport.');
+  refuse(mcpConfigured && !mcp, 'MCP configuration requires the optional MCP transport.');
+  refuse(byPath.size !== transports.length, 'Duplicate transport path.');
   return { byPath, mcp };
 };
 
 /** A path's segments, every version as `v1`: whatever takes one version takes the others. */
 const comparedSegments = (path: string): string[] =>
-  path.split('/').map((segment) => (/^v[1-9][0-9]*$/v.test(segment) ? 'v1' : segment));
+  path.split('/').map((segment) => (isVersion(segment) ? 'v1' : segment));
 
 /**
  * Whether a plain route's template, `/webhooks/{provider}`, starts with a fixed segment and can match nothing
@@ -153,10 +135,10 @@ export const isFreeTemplate = <E>(
 ): boolean => {
   const own = comparedSegments(template);
   const reaches = (path: string) =>
-    comparedSegments(path).every((segment, index) => own[index] === segment || own[index]?.startsWith('{'));
+    comparedSegments(path).every((segment, index) => own[index] === segment || isParameter(own[index]));
   const owners = ['/v1', `${paths.base}/v1`, '/.well-known', ...transports];
   return (
-    !own[1]?.startsWith('{') &&
+    !isParameter(own[1]) &&
     validPath(template.replaceAll(/\{\w+\}/gv, 'name')) &&
     !owners.some(reaches) &&
     ![...paths.reserved].some((path) => path.split('/').length === own.length && reaches(path))
@@ -187,12 +169,12 @@ interface PlainRouteMatch<E> {
  * Checks that every transport and plain route path is well formed and claims nothing the application, an
  * operation route or another of them already owns; answers the plain route a requested path reaches.
  */
-export const composition = <E>(
+export const createPlainRouter = <E>(
   paths: NativePaths<E>,
   operations: { ownsPath: (path: string) => boolean },
   transports: Transports,
   hooks: Pick<HttpOptions<E>, 'routes'>,
-): { readonly plainRoute: (path: string) => PlainRouteMatch<E> | null } => {
+): ((path: string) => PlainRouteMatch<E> | null) => {
   /** Whether the application, an operation or a versioned route already owns `path`. */
   const owned = (path: string) => {
     const local = paths.local(path) ?? '';
@@ -204,48 +186,36 @@ export const composition = <E>(
     const nested = transportPaths.some(
       (other) => other !== path && (ownsPrefix(other, path) || ownsPrefix(path, other)),
     );
-    if ((!rootMcp && !validPath(path)) || owned(path) || nested) {
-      throw new TypeError(`Transport path is reserved: ${path}`);
-    }
+    refuse((!rootMcp && !validPath(path)) || owned(path) || nested, `Transport path is reserved: ${path}`);
   }
   const declared = Object.entries(hooks.routes ?? {});
   const templates = declared.filter(([path]) => path.includes('{'));
   const taken = templates.find(([path]) => !isFreeTemplate(path, paths, transportPaths));
-  if (taken) {
-    throw new TypeError(`Route path is reserved or malformed: ${taken[0]}`);
-  }
+  refuse(taken, `Route path is reserved or malformed: ${taken?.[0]}`);
   const router = createTemplateResolver(templates);
   const routes = new Map(declared.filter(([path]) => !path.includes('{')));
   for (const path of routes.keys()) {
     // A transport answers exactly its own path, so an explicit route may sit beneath it.
-    if ((path !== '/' && !validPath(path)) || owned(path) || transports.byPath.has(path)) {
-      throw new TypeError(`Route path is reserved or malformed: ${path}`);
-    }
+    refuse(
+      (path !== '/' && !validPath(path)) || owned(path) || transports.byPath.has(path),
+      `Route path is reserved or malformed: ${path}`,
+    );
   }
   /** The route declared at exactly this path. */
   const fixedRoute = (path: string): PlainRouteMatch<E> | null => {
     const route = routes.get(path);
     return route ? { path, route, params: {} } : null;
   };
-  const plainRoute = (path: string): PlainRouteMatch<E> | null => {
-    const exact = fixedRoute(path);
-    if (exact) {
-      return exact;
-    }
-    const found = router.match('GET', path);
+  return (path) => {
+    const found = routes.has(path) ? null : router.match('GET', path);
     if (!found) {
-      return null;
+      return fixedRoute(path);
     }
+    const { definition, parameters } = found;
     // `/webhooks/%73tatus` is `/webhooks/status`: a fixed route wins its path however it is written.
-    return (
-      fixedRoute(decodeURIComponent(path)) ?? {
-        path: found.path,
-        route: found.definition.route,
-        params: found.parameters,
-      }
-    );
+    const written = fixedRoute(decodeURIComponent(path));
+    return written ?? { path: found.path, route: definition.route, params: parameters };
   };
-  return { plainRoute };
 };
 
 /** The parameter's schema in an object input, or in each member of a union. */
@@ -268,27 +238,4 @@ export const pathParameterSchemas = (
     return node.anyOf.flatMap((schema) => pathParameterSchemas(operation, schema, parameter));
   }
   throw new TypeError(`Operation "${operation}": a path with parameters needs an object as its input.`);
-};
-
-/** A segment's words in lowercase: `task-lists`, `task_lists` and `taskLists` are `task` and `lists`. */
-export const segmentWords = (segment: string): string[] =>
-  segment
-    .replaceAll(/([a-z0-9])([A-Z])/gv, '$1 $2')
-    .split(/[\s_\-]+/v)
-    .filter(Boolean)
-    .map((word) => word.toLowerCase());
-
-/**
- * The group a route's path names, its tag in OpenAPI: `Notes` for `/v1/notes/{noteId}` and `Task lists` for
- * `/v1/task-lists`; undefined when only parameters follow the version.
- */
-export const routeGroup = (path: string): string | undefined => {
-  const segments = path.split('/').filter(Boolean);
-  const afterVersion = /^v[1-9][0-9]*$/v.test(segments[0] ?? '') ? segments.slice(1) : segments;
-  const segment = afterVersion.find((part) => !part.startsWith('{'));
-  if (segment === undefined) {
-    return undefined;
-  }
-  const words = segmentWords(segment).join(' ');
-  return words.charAt(0).toUpperCase() + words.slice(1);
 };

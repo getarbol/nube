@@ -338,7 +338,7 @@ describe('tasks in the store', () => {
     const record = taskRecord(ana, { status: 'completed', started: true, result: ok({ rows: 3 }) });
     const store = { get: async () => record } as unknown as TaskStore;
     const env = { NUBE_TASKS: { idFromName: (name: string) => name, get: () => store } };
-    const seenBy = async (credential?: Credential, app = application({ credentials: ['session'] })) => {
+    const readRecord = async (credential?: Credential, app = application({ credentials: ['session'] })) => {
       const authority = {
         surface: 'http' as const,
         scopes: [WRITE],
@@ -347,10 +347,10 @@ describe('tasks in the store', () => {
       };
       return await taskAccess(app, { env, principal: ana, authority })?.get(record.taskId);
     };
-    expect(await seenBy('session')).toBe(record);
-    expect(await seenBy('consent')).toBeUndefined();
-    expect(await seenBy()).toBeUndefined();
-    expect(await seenBy(undefined, application())).toBe(record);
+    expect(await readRecord('session')).toBe(record);
+    expect(await readRecord('consent')).toBeUndefined();
+    expect(await readRecord()).toBeUndefined();
+    expect(await readRecord(undefined, application())).toBe(record);
   });
 
   it('refuses an id of another namespace, or one that is no UUID, without asking the store', async () => {

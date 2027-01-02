@@ -4,35 +4,26 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { boolean, canonical, date, dateTime, many, markdown, one, oneOf, string, uri } from '../fields';
+import { boolean, canonical, choice, date, dateTime, listedCode, many, markdown, one, required, string, uri } from '../fields';
 import { domainResource } from '../resource';
 import { CodeableConcept, ContactDetail, DataRequirement, Expression, Identifier, Period, Quantity, Reference, RelatedArtifact, Timing, UsageContext } from './datatypes';
 
 /** What defines the members of the research element. */
 export type ResearchElementDefinitionCharacteristic = R4.ResearchElementDefinitionCharacteristic;
 export const ResearchElementDefinitionCharacteristic: FhirSchema<ResearchElementDefinitionCharacteristic> = backbone("ResearchElementDefinitionCharacteristic", "What defines the members of the research element.", () => ({
-  definitionCodeableConcept: one(CodeableConcept, "What code or expression defines members? Refers to: ValueSet."),
-  definitionCanonical: one(canonical, "What code or expression defines members? Refers to: ValueSet."),
-  definitionExpression: one(Expression, "What code or expression defines members? Refers to: ValueSet."),
-  definitionDataRequirement: one(DataRequirement, "What code or expression defines members? Refers to: ValueSet."),
+  definition: required(choice({ CodeableConcept, canonical, Expression, DataRequirement }, "What code or expression defines members? Refers to: ValueSet.")),
   usageContext: many(UsageContext, "What code/value pairs define members?"),
   exclude: one(boolean, "Whether the characteristic includes or excludes members."),
   unitOfMeasure: one(CodeableConcept, "What unit is the outcome described in?"),
   studyEffectiveDescription: one(string, "What time period does the study cover."),
-  studyEffectiveDateTime: one(dateTime, "What time period does the study cover."),
-  studyEffectivePeriod: one(Period, "What time period does the study cover."),
-  studyEffectiveDuration: one(Quantity, "What time period does the study cover."),
-  studyEffectiveTiming: one(Timing, "What time period does the study cover."),
+  studyEffective: choice({ dateTime, Period, Duration: Quantity, Timing }, "What time period does the study cover."),
   studyEffectiveTimeFromStart: one(Quantity, "Observation time from study start."),
-  studyEffectiveGroupMeasure: one(oneOf("mean", "median", "mean-of-mean", "mean-of-median", "median-of-mean", "median-of-median"), "Indicates how elements are aggregated within the study effective period."),
+  studyEffectiveGroupMeasure: one(listedCode("mean", "median", "mean-of-mean", "mean-of-median", "median-of-mean", "median-of-median"), "Indicates how elements are aggregated within the study effective period."),
   participantEffectiveDescription: one(string, "What time period do participants cover."),
-  participantEffectiveDateTime: one(dateTime, "What time period do participants cover."),
-  participantEffectivePeriod: one(Period, "What time period do participants cover."),
-  participantEffectiveDuration: one(Quantity, "What time period do participants cover."),
-  participantEffectiveTiming: one(Timing, "What time period do participants cover."),
+  participantEffective: choice({ dateTime, Period, Duration: Quantity, Timing }, "What time period do participants cover."),
   participantEffectiveTimeFromStart: one(Quantity, "Observation time from study start."),
-  participantEffectiveGroupMeasure: one(oneOf("mean", "median", "mean-of-mean", "mean-of-median", "median-of-mean", "median-of-median"), "Indicates how elements are aggregated within the study effective period."),
-}), { choices: { "studyEffective[x]": ["studyEffectiveDateTime", "studyEffectivePeriod", "studyEffectiveDuration", "studyEffectiveTiming"], "participantEffective[x]": ["participantEffectiveDateTime", "participantEffectivePeriod", "participantEffectiveDuration", "participantEffectiveTiming"] }, requiredChoices: { "definition[x]": ["definitionCodeableConcept", "definitionCanonical", "definitionExpression", "definitionDataRequirement"] } });
+  participantEffectiveGroupMeasure: one(listedCode("mean", "median", "mean-of-mean", "mean-of-median", "median-of-mean", "median-of-median"), "Indicates how elements are aggregated within the study effective period."),
+}));
 
 /** The ResearchElementDefinition resource describes a "PICO" element that knowledge (evidence, assertion, recommendation) is about. */
 export type ResearchElementDefinition = R4.ResearchElementDefinition;
@@ -44,10 +35,9 @@ export const ResearchElementDefinition: FhirSchema<ResearchElementDefinition> = 
   title: one(string, "Name for this research element definition (human friendly)."),
   shortTitle: one(string, "Title for use in informal contexts."),
   subtitle: one(string, "Subordinate title of the ResearchElementDefinition."),
-  status: one(oneOf("draft", "active", "retired", "unknown"), "The status of this research element definition."),
+  status: required(one(listedCode("draft", "active", "retired", "unknown"), "The status of this research element definition.")),
   experimental: one(boolean, "For testing purposes, not real usage."),
-  subjectCodeableConcept: one(CodeableConcept, "E.g. Patient, Practitioner, RelatedPerson, Organization, Location, Device. Refers to: Group."),
-  subjectReference: one(Reference, "E.g. Patient, Practitioner, RelatedPerson, Organization, Location, Device. Refers to: Group."),
+  subject: choice({ CodeableConcept, Reference }, "E.g. Patient, Practitioner, RelatedPerson, Organization, Location, Device. Refers to: Group."),
   date: one(dateTime, "Date last changed."),
   publisher: one(string, "Name of the publisher (organization or individual)."),
   contact: many(ContactDetail, "Contact details for the publisher."),
@@ -68,8 +58,8 @@ export const ResearchElementDefinition: FhirSchema<ResearchElementDefinition> = 
   endorser: many(ContactDetail, "Who endorsed the content."),
   relatedArtifact: many(RelatedArtifact, "Additional documentation, citations, etc."),
   library: many(canonical, "Logic used by the ResearchElementDefinition. Refers to: Library."),
-  type: one(oneOf("population", "exposure", "outcome"), "The type of research element, a population, an exposure, or an outcome."),
-  variableType: one(oneOf("dichotomous", "continuous", "descriptive"), "The type of the outcome (e.g. Dichotomous, Continuous, or Descriptive)."),
-  characteristic: many(ResearchElementDefinitionCharacteristic, "What defines the members of the research element."),
-}), { required: ["status", "type", "characteristic"], choices: { "subject[x]": ["subjectCodeableConcept", "subjectReference"] } });
+  type: required(one(listedCode("population", "exposure", "outcome"), "The type of research element, a population, an exposure, or an outcome.")),
+  variableType: one(listedCode("dichotomous", "continuous", "descriptive"), "The type of the outcome (e.g. Dichotomous, Continuous, or Descriptive)."),
+  characteristic: required(many(ResearchElementDefinitionCharacteristic)),
+}));
 

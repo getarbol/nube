@@ -28,7 +28,7 @@ const getFixedReason = ({ parts }: ElementRule): EmptyReason | undefined => {
   return isReason(only) ? only : undefined;
 };
 /** Why a section has nothing: what the visit says, or what the guide always says of an empty list. */
-const reasonFor = (rule: ElementRule, said: unknown): EmptyReason | undefined => {
+const findReason = (rule: ElementRule, said: unknown): EmptyReason | undefined => {
   if (isReason(said)) {
     return said;
   }
@@ -94,7 +94,7 @@ export const writeSection = (
 ): CompositionSection[] => {
   const { code, text } = rule.parts ?? {};
   const held = Array.isArray(said) ? (said as FhirResource[]) : [];
-  const reason = reasonFor(rule, said);
+  const reason = findReason(rule, said);
   if (held.length === 0 && !reason) {
     return [];
   }

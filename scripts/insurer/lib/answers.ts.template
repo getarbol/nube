@@ -1,0 +1,29 @@
+import { Affiliation, PatientSummary, payerMapping, readDay } from '@arbol-ai/nube';
+
+/** The portal writes the month first: 12/26/2026. */
+const day = readDay('MM/DD/YYYY');
+
+/** Who the payer is, where, and when it said so. */
+export const payer = () => ({
+  payerCode: 'EPS999',
+  payerName: 'Salud Ejemplar',
+  timeZone: 'America/Bogota',
+  checkedAt: Temporal.Now.instant(),
+});
+
+/** Where the portal shows each field of an affiliation, by its title there. */
+export const affiliation = payerMapping(Affiliation, {
+  status: { title: 'Condición', words: { 'AL DÍA': 'active', 'RETIRO VOLUNTARIO': 'withdrawn' } },
+  validFrom: { title: 'Vinculado desde', read: day },
+  primaryProviderName: 'Sede asignada',
+  patient: payerMapping(PatientSummary, {
+    documentType: {
+      title: 'Clase',
+      words: { CÉDULA: 'CC', TARJETA: 'TI', EXTRANJERÍA: 'CE' },
+    },
+    documentNumber: 'Identificación',
+    fullName: { title: ['Nombres', 'Apellidos'] },
+    birthDate: { title: 'Nació el', read: day },
+  }),
+  details: { program: { title: 'Programa', description: 'The program of care that the person is in.' } },
+});

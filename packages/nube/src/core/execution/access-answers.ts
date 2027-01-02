@@ -30,7 +30,7 @@ const observed = (answer: Promise<unknown>, onAwaited: () => void): Promise<unkn
 };
 
 /** How a call reads in the source, without the ids it was given: `access.check('edit', 'project', …)`. */
-const writtenAs = (verb: string, asked: readonly unknown[]): string => {
+const describeCall = (verb: string, asked: readonly unknown[]): string => {
   const names = asked.slice(0, verb === 'check' || verb === 'list' ? 2 : 1);
   return `access.${verb}(${names.map((name) => `'${String(name)}'`).join(', ')}, …)`;
 };
@@ -40,10 +40,9 @@ export const awaitedAccess = (access: AccessCheck): { access: AccessCheck; refus
   const unawaited = new Set<ProjectError>();
   const verbs = Object.entries(access).map(([verb, ask]) => {
     const asking = (...asked: unknown[]) => {
-      const call = writtenAs(verb, asked);
       // Made here, so that its stack names the line to correct.
       const mistake = new ProjectError(
-        `${call} was never awaited, so its answer decided nothing. Write await before it.`,
+        `${describeCall(verb, asked)} was never awaited, so its answer decided nothing. Write await before it.`,
       );
       unawaited.add(mistake);
       const answer = (ask as (...given: unknown[]) => Promise<unknown>)(...asked);

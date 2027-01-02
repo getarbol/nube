@@ -22,7 +22,7 @@ const COMPARATORS = { '<': '<', '<=': '<=', '≤': '<=', '>': '>', '>=': '>=', '
 const isUnit = (rest = ''): boolean => rest === '' || readUnit(rest) !== undefined;
 
 /** How numbers are written, and what each means: with thousands apart only where the decimal mark is stated. */
-const numbersWith = (decimal: '.' | ',', thousands?: '.' | ',') => {
+const createNumberPatterns = (decimal: '.' | ',', thousands?: '.' | ',') => {
   const grouped = thousands ? `\\d{1,3}(?:[${thousands}]\\d{3})+(?:[${decimal}]\\d+)?|` : '';
   const amount = `(${grouped}\\d+(?:[${decimal}]\\d+)?)`;
   return {
@@ -55,8 +55,8 @@ export const readObservedValue = (
     return {};
   }
   const { alone, range, ratio, parseNumber } = decimal
-    ? numbersWith(decimal, decimal === ',' ? '.' : ',')
-    : numbersWith('.');
+    ? createNumberPatterns(decimal, decimal === ',' ? '.' : ',')
+    : createNumberPatterns('.');
 
   const [, low = '', high = '', rangeUnit] = range.exec(text) ?? [];
   if (low && parseNumber(low) <= parseNumber(high) && isUnit(rangeUnit)) {

@@ -74,6 +74,7 @@ declare global {
     HOOK_SECRET: string;
     NOTES_WEBHOOK_SECRET: string;
     METER_URL: string;
+    AUTUMN_SECRET_KEY: string;
     METER_KEY: string;
     FILES_SECRET: string;
     CLINIC_API_KEY: string;

@@ -38,6 +38,18 @@ export interface ElementRule {
   readonly modifies?: true;
 }
 
+/** An element that a guide has no place for, such as the phone of a patient in the RDA. */
+export const ABSENT: ElementRule = { max: 0 };
+/** An element that a guide always has. */
+export const REQUIRED: ElementRule = { min: 1 };
+/**
+ * An element that always has the same value, such as the system of a code.
+ *
+ * @example
+ *   fixed('http://loinc.org'); // { min: 1, only: 'http://loinc.org' }
+ */
+export const fixed = (only: unknown): ElementRule => ({ min: 1, only });
+
 /** What a guide asks of the dates of a period. */
 export interface PeriodRule {
   /** Whether each says its day, and not a month or a year alone. */

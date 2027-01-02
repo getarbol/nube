@@ -1,0 +1,18 @@
+# __PROJECT_NAME__
+
+An integration with one payer: whether it covers a person, over HTTP and as an MCP tool.
+
+- **API**: `GET /api/v1/affiliations/lookup?documentType=CC&documentNumber=1020304050`
+- **MCP**: the tool `lookup_affiliation`, at `/mcp`
+- **Permission**: `__PROJECT_NAME__:affiliations:read`, in the name of the organization of the token
+
+## Start
+
+1. Run `__PACKAGE_MANAGER__ install`, then `__RUN__ verify`. It says what is left to write, each with its file.
+2. Write it. [AGENTS.md](AGENTS.md) has the rules, and its table says what goes in each file.
+3. Run `__RUN__ verify` again: the contract, format, lint, types, build and the tests that every integration shares.
+4. Run `__RUN__ dev` and ask the real portal, with the `DEVELOPMENT_TOKEN` of `.dev.vars` as the bearer.
+
+Before deploying, set the public `origin` and `tokens: { issuer }` in `nube.config.ts`. The issuer signs each caller's token, and the token
+says its organization. The [delivery guide](__ROOT__.agents/skills/nube/references/delivery.md) covers Workers Builds, Previews and staging:
+the build command is `__RUN__ verify`, so an integration with something left to write is never deployed.

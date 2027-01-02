@@ -8,7 +8,10 @@ import type { StaticDecode, TSchema } from 'typebox';
 import { Value } from 'typebox/value';
 
 import {
+  ABSENT as NO_PLACE,
   Bundle,
+  defineProfile,
+  fixed,
   guideIssues,
   guideOmissions,
   Icd11,
@@ -17,6 +20,7 @@ import {
   readResource,
   RecordIncompleteError,
   referenceTo,
+  REQUIRED,
 } from '../../../src/fhir';
 import type {
   Composition,
@@ -200,6 +204,37 @@ describe('a resource as a guide asks for it', () => {
     }
   });
 
+  it('asks what a profile of your own does', () => {
+    const system = 'https://registry.example.com/patients';
+    const url = 'https://registry.example.com/fhir/StructureDefinition/RegistryPatient';
+    const RegistryPatient = defineProfile(Patient, {
+      name: 'RegistryPatient',
+      url,
+      parts: {
+        identifier: { list: true, min: 1, parts: { system: fixed(system), value: REQUIRED } },
+        birthDate: REQUIRED,
+        photo: NO_PLACE,
+      },
+    });
+    const ana: Patient = {
+      resourceType: 'Patient',
+      identifier: [{ value: '42' }],
+      birthDate: '1990-04-02',
+      photo: [{ url: 'https://photos.example.com/42' }],
+    };
+    expect(Value.Encode(RegistryPatient, ana)).toStrictEqual({
+      resourceType: 'Patient',
+      meta: { profile: [url] },
+      identifier: [{ system, value: '42' }],
+      birthDate: '1990-04-02',
+    });
+    expect(guideOmissions(RegistryPatient, ana)).toStrictEqual(['/photo']);
+    expect(guideIssues(RegistryPatient, { resourceType: 'Patient' }).map(({ path }) => path)).toStrictEqual([
+      '/identifier',
+      '/birthDate',
+    ]);
+  });
+
   it('tells an insurer from a provider', () => {
     expect(stopping(HealthBenefitPlanAdminOrganizationRDA, insurer)).toStrictEqual([]);
     expect(stopping(CareDeliveryOrganizationRDA, registered)).toStrictEqual([]);
@@ -254,7 +289,7 @@ describe('an extension of a guide', () => {
 });
 
 /** The sections of the first page of a document. */
-const sectionsIn = ({ entry = [] }: Bundle): CompositionSection[] => {
+const listSections = ({ entry = [] }: Bundle): CompositionSection[] => {
   const [first] = entry;
   return first?.resource?.resourceType === 'Composition' ? (first.resource.section ?? []) : [];
 };
@@ -306,7 +341,7 @@ describe('a document as a guide asks for it', () => {
     expect(stopping(schema, said)).toStrictEqual([]);
     const document = Value.Encode(schema, said) as Bundle;
     expect(Value.Check(Bundle, document)).toBe(true);
-    expect(sectionsIn(document)).toHaveLength(sections);
+    expect(listSections(document)).toHaveLength(sections);
     // Everything it points to goes with it.
     const ids = new Set(document.entry?.map(({ resource }) => `#${resource?.id}`));
     const links = JSON.stringify(document).matchAll(/"reference":"(#[^"]+)"/gv);
@@ -404,7 +439,7 @@ describe('a document as a guide asks for it', () => {
   });
 
   it('puts each resource in its section, and in an empty one what the manual of the Ministry fixes', () => {
-    const sections = sectionsIn(Value.Encode(AmbulatoryRDA, visit));
+    const sections = listSections(Value.Encode(AmbulatoryRDA, visit));
     expect(sections).toHaveLength(9);
     expect(sections[0]?.entry).toStrictEqual([{ reference: '#EPS000' }]);
     expect(sections[1]).not.toHaveProperty('entry');
@@ -563,7 +598,7 @@ describe('a document as a guide asks for it', () => {
       value: `urn:uuid:${DOCUMENT}`,
     });
     expect(document.entry?.[1]?.fullUrl).toBe(`https://api.acme.example/fhir/Patient/${PATIENT}`);
-    const sections = sectionsIn(document);
+    const sections = listSections(document);
     expect(sections.map(({ title }) => title)).toStrictEqual([
       'Problems',
       'Allergies',

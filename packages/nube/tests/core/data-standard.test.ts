@@ -187,7 +187,7 @@ describe.each([
 });
 
 describe('the schemas that every service shares', () => {
-  const namesIn = (...entries: object[]) =>
+  const collectNames = (...entries: object[]) =>
     new Set(
       entries
         .flatMap((entry) => Object.values(entry) as { $id?: unknown }[])
@@ -196,8 +196,8 @@ describe('the schemas that every service shares', () => {
 
   it('are those that Nube exports with a name, and none of FHIR', () => {
     const names = new Set(sharedSchemas().map(({ name }) => name));
-    expect(names).toStrictEqual(namesIn(root, schemas));
-    expect([...names.intersection(namesIn(fhir))].toSorted()).toStrictEqual([
+    expect(names).toStrictEqual(collectNames(root, schemas));
+    expect([...names.intersection(collectNames(fhir))].toSorted()).toStrictEqual([
       'ColombianDocument',
       'ColombianDocumentType',
       'IdentityDocument',

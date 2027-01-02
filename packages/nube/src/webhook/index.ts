@@ -160,7 +160,7 @@ export const webhook =
     }
     const sent = parseJson(delivery.body);
     const checked = options.event ? checkSchema(options.event, sent) : { success: true as const, data: sent };
-    if (options.event && !checked.success) {
+    if (!checked.success) {
       const fault = schemaMistake('A webhook was sent what its event does not declare', checked.error.issues);
       logFailure('nube.webhook.rejected', { requestId, reason: 'event' }, fault);
       return new Response(null, { status: 400 });

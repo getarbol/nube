@@ -23,6 +23,7 @@ export type { CodeExtension, GuideExtension } from './guides/extension';
 export { RecordIncompleteError } from './guides/issues';
 export { defineProfile } from './guides/profile';
 export { guideIssues, guideOmissions } from './guides/schema';
+export { ABSENT, fixed, REQUIRED } from './guides/rules';
 export type { DocumentRules, ElementRule, ProfileRules } from './guides/rules';
 export type { EmptyReason } from './guides/section';
 export { readResource } from './read-resource';

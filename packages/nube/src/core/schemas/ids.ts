@@ -109,8 +109,7 @@ const suffixToUuid = (suffix: string): string => {
     }
     buffer &= (1 << bits) - 1;
   }
-  const uuid = `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
-  return uuid;
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 };
 
 /** The 26 characters that encode a UUID: two zero bits, then its 128 bits. */

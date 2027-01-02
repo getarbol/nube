@@ -74,15 +74,15 @@ const findPeriodIssues = (
 };
 
 /** Each value at some fields, and its place: one for each `event` of `event.period`. */
-const valuesAt = (said: unknown, fields: readonly string[], path: string): [string, unknown][] => {
+const listValues = (said: unknown, fields: readonly string[], path: string): [string, unknown][] => {
   if (Array.isArray(said)) {
-    return said.flatMap((one, index) => valuesAt(one, fields, `${path}/${index}`));
+    return said.flatMap((one, index) => listValues(one, fields, `${path}/${index}`));
   }
   const [field, ...rest] = fields;
   if (field === undefined) {
     return [[path, said]];
   }
-  return isObject(said) ? valuesAt(said[field], rest, `${path}/${field}`) : [];
+  return isObject(said) ? listValues(said[field], rest, `${path}/${field}`) : [];
 };
 
 /** What a guide does not take of the periods of a resource, as of a moment if there is one. */
@@ -93,7 +93,7 @@ export const findResourceDateIssues = (
   now?: Temporal.Instant,
 ): GuideIssue[] =>
   Object.entries(periods).flatMap(([place, rule]) =>
-    valuesAt(resource, place.split('.'), at).flatMap(([path, period]) =>
+    listValues(resource, place.split('.'), at).flatMap(([path, period]) =>
       findPeriodIssues(rule, period, path, now),
     ),
   );

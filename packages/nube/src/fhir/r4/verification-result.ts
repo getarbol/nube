@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { date, dateTime, many, one, oneOf, string } from '../fields';
+import { date, dateTime, listedCode, many, one, required, string } from '../fields';
 import { domainResource } from '../resource';
 import { CodeableConcept, Reference, Signature, Timing } from './datatypes';
 
@@ -36,10 +36,10 @@ export const VerificationResultAttestation: FhirSchema<VerificationResultAttesta
 /** Information about the entity validating information. */
 export type VerificationResultValidator = R4.VerificationResultValidator;
 export const VerificationResultValidator: FhirSchema<VerificationResultValidator> = backbone("VerificationResultValidator", "Information about the entity validating information.", () => ({
-  organization: one(Reference, "Reference to the organization validating information. Refers to: Organization."),
+  organization: required(one(Reference, "Reference to the organization validating information. Refers to: Organization.")),
   identityCertificate: one(string, "A digital identity certificate associated with the validator."),
   attestationSignature: one(Signature, "Validator signature."),
-}), { required: ["organization"] });
+}));
 
 /** Describes validation requirements, source(s), status and dates for one or more elements. */
 export type VerificationResult = R4.VerificationResult;
@@ -47,7 +47,7 @@ export const VerificationResult: FhirSchema<VerificationResult> = domainResource
   target: many(Reference, "A resource that was validated."),
   targetLocation: many(string, "The fhirpath location(s) within the resource that was validated."),
   need: one(CodeableConcept, "The frequency with which the target must be validated (none; initial; periodic)."),
-  status: one(oneOf("attested", "validated", "in-process", "req-revalid", "val-fail", "reval-fail"), "The validation status of the target (attested; validated; in process; requires revalidation; validation failed; revalidation failed)."),
+  status: required(one(listedCode("attested", "validated", "in-process", "req-revalid", "val-fail", "reval-fail"), "The validation status of the target (attested; validated; in process; requires revalidation; validation failed; revalidation failed).")),
   statusDate: one(dateTime, "When the validation status was updated."),
   validationType: one(CodeableConcept, "What the target is validated against (nothing; primary source; multiple sources)."),
   validationProcess: many(CodeableConcept, "The primary process by which the target is validated (edit check; value set; primary source; multiple sources; standalone; in context)."),
@@ -55,8 +55,8 @@ export const VerificationResult: FhirSchema<VerificationResult> = domainResource
   lastPerformed: one(dateTime, "The date/time validation was last completed (including failed validations)."),
   nextScheduled: one(date, "The date when target is next validated, if appropriate."),
   failureAction: one(CodeableConcept, "The result if validation fails (fatal; warning; record only; none)."),
-  primarySource: many(VerificationResultPrimarySource, "Information about the primary source(s) involved in validation."),
-  attestation: one(VerificationResultAttestation, "Information about the entity attesting to information."),
-  validator: many(VerificationResultValidator, "Information about the entity validating information."),
-}), { required: ["status"] });
+  primarySource: many(VerificationResultPrimarySource),
+  attestation: one(VerificationResultAttestation),
+  validator: many(VerificationResultValidator),
+}));
 

@@ -1,0 +1,69 @@
+import { PayerDocument } from '@arbol-ai/nube';
+import type { Context, Static } from '@arbol-ai/nube';
+import { UpstreamError } from '@arbol-ai/nube/fetch';
+import { portalSession } from '@arbol-ai/nube/portal';
+
+/** The documents that the portal looks for, by their code here, and how its page calls each. */
+export const Document = PayerDocument(['CC', 'TI', 'CE']);
+export type Document = Static<typeof Document>;
+const SHOWN_AS = { CC: 'CÉDULA', TI: 'TARJETA', CE: 'EXTRANJERÍA' } as const;
+
+/** How entering the portal can fail, besides a portal that does not answer. Each route lists them. */
+export const PORTAL_ERRORS = ['PROVIDER_PROTOCOL_CHANGED', 'AFFILIATION_UNRESOLVED'] as const;
+/** What a function of the portal receives: who asks, with the bindings and those errors. */
+export type PortalContext = Context<(typeof PORTAL_ERRORS)[number]>;
+
+/** What the portal shows, title by title, as it writes it. */
+export type Sheet = Readonly<Record<string, string>>;
+
+/** Each table of a page, as the titles of its rows say. */
+const readTables = async (html: string): Promise<Sheet[]> => {
+  const tables: Record<string, string>[] = [];
+  let title = '';
+  const page = new HTMLRewriter()
+    .on('table', { element: () => void tables.push({}) })
+    .on('th', {
+      element() {
+        title = '';
+      },
+      text({ text }) {
+        title += text;
+      },
+    })
+    .on('td', {
+      element() {
+        Object.assign(tables.at(-1) ?? {}, { [title]: '' });
+      },
+      text({ text }) {
+        const sheet = tables.at(-1) ?? {};
+        sheet[title] += text;
+      },
+    });
+  await page.transform(new Response(html)).text();
+  return tables;
+};
+
+/** What the portal says of a person, or undefined when it says that it knows nobody with that document. */
+export const readAffiliate = async (
+  { errors }: PortalContext,
+  { documentType, documentNumber }: Document,
+): Promise<Sheet | undefined> => {
+  const { visit } = portalSession({ origin: 'https://consultas.salud-ejemplar.example' });
+  const { status, text } = await visit(`/usuarios?${new URLSearchParams({ cedula: documentNumber })}`);
+  if (status !== 200) {
+    throw new UpstreamError('refused', { method: 'GET', status });
+  }
+  if (text.includes('Ningún usuario')) {
+    return undefined;
+  }
+  const people = await readTables(text);
+  if (people.length === 0) {
+    throw errors.PROVIDER_PROTOCOL_CHANGED();
+  }
+  // It looks for the number alone, and lists whoever has it with any type.
+  const [found, ...others] = people.filter((sheet) => sheet.Clase === SHOWN_AS[documentType]);
+  if (!found || others.length > 0) {
+    throw errors.AFFILIATION_UNRESOLVED();
+  }
+  return found;
+};

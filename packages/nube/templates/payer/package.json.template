@@ -1,0 +1,6 @@
+{
+  "dependencies": {
+    "libphonenumber-js": "1.13.19",
+    "tough-cookie": "6.1.1"
+  }
+}

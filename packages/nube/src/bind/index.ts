@@ -142,16 +142,14 @@ const firstSentence = (description: string): string => {
   return sentence.replace(/\.$/v, '');
 };
 /** The resource a route's scope names by default: its first fixed segment after the version, in kebab-case. */
-const routeResource = (path: string): string | undefined => {
-  const segments = path.split('/').filter(Boolean);
-  const resource = segments
-    .slice(/^v[1-9][0-9]*$/v.test(segments[0] ?? '') ? 1 : 0)
-    .find((segment) => !segment.startsWith('{'))
+const routeResource = (path: string): string | undefined =>
+  path
+    .replace(/^\/*v[1-9][0-9]*(?=\/|$)/v, '')
+    .split('/')
+    .find((segment) => segment !== '' && !segment.startsWith('{'))
     ?.replaceAll(/([a-z0-9])([A-Z])/gv, '$1-$2')
     .replaceAll('_', '-')
     .toLowerCase();
-  return resource;
-};
 
 /** Builds an error of the catalog, with the data it declares, when it has some, and the wait. */
 type ErrorBuilder = (...given: [(object & FailureWait)?, FailureWait?]) => OperationError;
@@ -194,6 +192,10 @@ const callProject = async <T>(project: () => T | Promise<T>): Promise<T | Operat
   }
 };
 
+/** That answer as the call's result: a catalog error is its failure. */
+const projectResult = <T>(answer: T | OperationError) =>
+  answer instanceof OperationError ? err(answer.failure) : ok(answer);
+
 /** A byte body as a route reads it: one it may not accept ends the call with its own error. */
 const routeBody = (body: BinaryBody): RouteBody => ({
   async read() {
@@ -215,7 +217,7 @@ const createOperation = (
   middleware: readonly FolderMiddleware[] = [],
 ) => {
   const errors = buildErrors(catalog);
-  const runFrom = async (
+  const runStep = async (
     index: number,
     current: object,
     close: (answer: unknown) => unknown,
@@ -237,9 +239,8 @@ const createOperation = (
         taken.length,
         `A middleware gave next ${taken.join(', ')}, which the context already has. Name what it adds something else.`,
       );
-      pending = runFrom(index + 1, { ...current, ...fields }, close);
-      const downstream = await pending;
-      const answer = { fields, value: downstream };
+      pending = runStep(index + 1, { ...current, ...fields }, close);
+      const answer = { fields, value: await pending };
       continuation = answer;
       return answer;
     };
@@ -271,11 +272,7 @@ const createOperation = (
       ...(page ? { page } : {}),
       ...(context.body ? { body: routeBody(context.body) } : {}),
     };
-    const answer = await runFrom(0, args, close);
-    if (answer instanceof OperationError) {
-      return err(answer.failure);
-    }
-    return ok(answer);
+    return projectResult(await runStep(0, args, close));
   };
 };
 /** The features a contract requires, as its operation holds them: one feature is a list of one. */
@@ -295,17 +292,13 @@ export const bindContext = <E, D extends object>(
   }
   const errors = buildErrors(base.definition.errors);
   type Prepared = Parameters<typeof declaration.prepare>[0];
-  const contextBuilder = base.derive(async (invocation) => {
+  return base.derive(async (invocation) => {
     // These hold every code of the catalog, which the declaration's type narrows to the registered ones.
     const answer = await inSpan('context', () =>
       callProject(() => declaration.prepare({ ...invocation, errors } as unknown as Prepared)),
     );
-    if (answer instanceof OperationError) {
-      return err(answer.failure);
-    }
-    return ok(answer);
+    return projectResult(answer);
   });
-  return contextBuilder;
 };
 
 /** Where a route that moved answers now. */
@@ -411,7 +404,7 @@ export const bindRoute = <
     },
     ...(became ? { became: operationId } : routeTool(mcp, method, operation)),
   };
-  const bound = registerOperation<E, C, Record<never, never>, Name, I, O, Bound>(
+  return registerOperation<E, C, Record<never, never>, Name, I, O, Bound>(
     base,
     // The declaration's type gave `operationId` its literal type, which `Name` takes when it is declared.
     operation as Name,
@@ -421,7 +414,6 @@ export const bindRoute = <
     // value the execution path checks against the output schema.
     createOperation(base.definition.errors, declaration, middleware) as OperationHandler<C, I, O, Bound>,
   );
-  return bound;
 };
 
 /**
@@ -471,7 +463,7 @@ export const bindTool = <E, C, I extends TSchema, O extends TSchema, X, const F 
       ...(unless === undefined ? {} : { unless }),
     },
   };
-  const bound = registerOperation<E, C, Record<never, never>, ToolName<F>, I, O, Bound>(
+  return registerOperation<E, C, Record<never, never>, ToolName<F>, I, O, Bound>(
     base,
     // `toolName` derives at runtime the name `ToolName` derives in the type.
     operation as ToolName<F>,
@@ -479,7 +471,6 @@ export const bindTool = <E, C, I extends TSchema, O extends TSchema, X, const F 
     definition as unknown as OperationDefinition<I, O, Bound> & KnownOperationFields<Bound>,
     createOperation(base.definition.errors, declaration) as OperationHandler<C, I, O, Bound>,
   );
-  return bound;
 };
 
 /**

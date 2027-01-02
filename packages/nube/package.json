@@ -102,6 +102,10 @@
       "types": "./dist/project/index.d.ts",
       "import": "./dist/project/index.js"
     },
+    "./autumn": {
+      "types": "./dist/autumn/index.d.ts",
+      "import": "./dist/autumn/index.js"
+    },
     "./bind": {
       "types": "./dist/bind/index.d.ts",
       "import": "./dist/bind/index.js"

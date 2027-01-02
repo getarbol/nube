@@ -11,6 +11,7 @@ import type { ApplicationConfiguration } from '../../core/application/builder';
 import type { AuthOptions } from '../../core/application/handler';
 import type { CorsOptions } from '../../core/http/cors';
 import type { TokenPolicy } from '../../core/identity/admission';
+import { refuse } from '../../core/internal/checks';
 import type { OwnExports } from '../../workers/runtime';
 import {
   discoverClasses,
@@ -26,16 +27,17 @@ import {
   writeGenerated,
 } from './discover';
 import type { OperationSource } from './discover';
-import { conventionFolder, isVersioned, PROJECT_DIRECTORIES, projectFiles, routePath } from './files';
+import { checkProjectFolder, isVersioned, PROJECT_DIRECTORIES, projectFiles, routePath } from './files';
 import type { ProjectFile } from './files';
 import { mcpMarkdown } from './markdown';
 import {
   applicationModule,
   baseModule,
   configurationModule,
-  entryModule,
+  ENTRY_MODULE,
   environmentModule,
   folderModules,
+  generatedModule,
   httpModule,
   markdownModule,
   registerModule,
@@ -146,25 +148,25 @@ export interface PreparedProject {
 }
 
 /** The root modules a project may have, each at most once: `errors.ts`, `auth.ts`, … */
-export const ROOT_MODULES = ['errors', 'auth', 'context', 'capture', 'meter', 'features', 'policy'];
+export const ROOT_MODULES = ['errors', 'auth', 'context', 'capture', 'meter', 'features', 'policy'] as const;
+export type RootModule = (typeof ROOT_MODULES)[number];
 
 /** Whether the project is a web app. */
 const discoverWebApp = (root: string, project: ProjectOptions): boolean => {
   if (!project.worker.webApp) {
     return false;
   }
-  const { basePath } = project.worker.http;
-  if (basePath === '' || basePath === '/') {
-    throw new TypeError('A web app answers at the root: keep the API below http.basePath, /api by default.');
-  }
+  refuse(
+    ['', '/'].includes(project.worker.http.basePath),
+    'A web app answers at the root: keep the API below http.basePath, /api by default.',
+  );
   for (const directory of ['app', 'public']) {
-    conventionFolder(root, directory);
+    checkProjectFolder(root, join(root, directory));
   }
-  if (!existsSync(join(root, 'app/routes/__root.tsx'))) {
-    throw new TypeError(
-      'index.html makes this project a web app, whose pages TanStack Router serves from app/routes/: add app/routes/__root.tsx, or remove index.html.',
-    );
-  }
+  refuse(
+    !existsSync(join(root, 'app/routes/__root.tsx')),
+    'index.html makes this project a web app, whose pages TanStack Router serves from app/routes/: add app/routes/__root.tsx, or remove index.html.',
+  );
   return true;
 };
 
@@ -173,40 +175,36 @@ const discoverWebApp = (root: string, project: ProjectOptions): boolean => {
  * names the scopes that type `permissions`; `features.ts` names the features that type `requires`.
  */
 const applicationModules = (root: string, project: ProjectOptions): ApplicationModules => {
-  const found = Object.fromEntries(ROOT_MODULES.map((name) => [name, rootModule(root, name)]));
-  const { errors, context, capture, meter, features, policy } = found;
+  const found = Object.fromEntries(ROOT_MODULES.map((name) => [name, rootModule(root, name)])) as Record<
+    RootModule,
+    string | undefined
+  >;
+  const { auth: file, features } = found;
   const former = rootModule(root, 'verifier');
-  if (former) {
-    throw new TypeError(
-      `${former} is not read: its default export goes in auth.ts, beside Scope. Move defineAuth there and delete ${former}.`,
-    );
-  }
-  const file = found.auth;
+  refuse(
+    former,
+    `${former} is not read: its default export goes in auth.ts, beside Scope. Move defineAuth there and delete ${former}.`,
+  );
   const scopes = file && exportsConst(root, join(root, file), 'Scope') ? file : undefined;
   const auth = file && exportsDefault(root, join(root, file)) ? file : undefined;
-  if (features && !exportsConst(root, join(root, features), 'Feature')) {
-    throw new TypeError(
-      `${features} names the features an organization can have enabled: export const Feature = defineFeatures({ features, resolve }).`,
-    );
-  }
-  if (!meter && project.application.meter) {
-    throw new TypeError(
-      'meter: { queue: true } in nube.config.ts delivers the usage meter.ts declares: add meter.ts with defineMeter.',
-    );
-  }
-  for (const module of [errors, context, capture, meter, features, policy]) {
+  refuse(
+    features && !exportsConst(root, join(root, features), 'Feature'),
+    `${features} names the features an organization can have enabled: export const Feature = defineFeatures({ features, resolve }).`,
+  );
+  refuse(
+    !found.meter && project.application.meter,
+    'meter: { queue: true } in nube.config.ts delivers the usage meter.ts declares: add meter.ts with defineMeter.',
+  );
+  for (const module of Object.values(found)) {
     if (module) {
       readProjectModule(root, join(root, module), 'config');
     }
   }
-  return { errors, auth, context, capture, meter, scopes, features, policy };
+  return { ...found, auth, scopes };
 };
 
 /** Whether a module of `routes/` is a folder's middleware. */
-const isMiddleware = ({ name }: ProjectFile): boolean => {
-  const own = name.split('/').at(-1);
-  return own === '_middleware';
-};
+const isMiddleware = ({ name }: ProjectFile): boolean => /(?:^|\/)_middleware$/v.test(name);
 
 /**
  * Refuses middleware no route would run: it wraps the API routes below its folder, and a plain route has
@@ -214,11 +212,10 @@ const isMiddleware = ({ name }: ProjectFile): boolean => {
  */
 const checkMiddleware = (name: string): void => {
   const folder = name.split('/').filter((segment) => !segment.startsWith('('));
-  if (folder.length > 1 && !isVersioned(name)) {
-    throw new TypeError(
-      `routes/${name}.ts wraps no API route: middleware belongs at routes/ or below a version, such as routes/v1/_middleware.ts.`,
-    );
-  }
+  refuse(
+    folder.length > 1 && !isVersioned(name),
+    `routes/${name}.ts wraps no API route: middleware belongs at routes/ or below a version, such as routes/v1/_middleware.ts.`,
+  );
 };
 
 /** Whether a module of `routes/` answers a WebSocket upgrade: `<name>.upgrade.ts`. */
@@ -241,17 +238,15 @@ const conventionFiles = (root: string, mode: string) => {
 
 /** Refuses what a build could not serve: a generated folder that is a link, or a folder whose files moved. */
 const checkProject = (root: string, output: string): void => {
-  if (existsSync(output) && lstatSync(output).isSymbolicLink()) {
-    throw new TypeError('The generated .nube directory cannot be a symlink.');
-  }
-  if (existsSync(join(root, 'middleware'))) {
-    throw new TypeError('Middleware belongs in routes/**/_middleware.ts.');
-  }
-  if (existsSync(join(root, 'pages'))) {
-    throw new TypeError(
-      'pages/ is part of routes/ now: move pages/hooks/lab-results.post.ts to routes/hooks/lab-results.post.ts, and pages/index.ts to routes/index.get.ts. Their addresses stay the same.',
-    );
-  }
+  refuse(
+    existsSync(output) && lstatSync(output).isSymbolicLink(),
+    'The generated .nube directory cannot be a symlink.',
+  );
+  refuse(existsSync(join(root, 'middleware')), 'Middleware belongs in routes/**/_middleware.ts.');
+  refuse(
+    existsSync(join(root, 'pages')),
+    'pages/ is part of routes/ now: move pages/hooks/lab-results.post.ts to routes/hooks/lab-results.post.ts, and pages/index.ts to routes/index.get.ts. Their addresses stay the same.',
+  );
 };
 
 /**
@@ -301,13 +296,12 @@ export const prepareProject = (
   const tools = discoverTools(root, files.mcp, application);
   // A route or a tool that MCP serves, or what describes the server, needs the MCP transport.
   const describesMcp = described !== undefined || project.application.mcp !== undefined;
-  const servesMcp = routes.mcp || tools.modules.length > 0 || describesMcp;
+  const servesMcp = describesMcp || [...routes, ...tools].some(({ mcp }) => mcp);
 
   const worker = new Imports(output);
   const sockets = upgrades.map(({ file, name }, index) => {
     const path = routePath(name.slice(0, -'.upgrade'.length));
-    const imported = worker.add(`socket_${index}`, file);
-    return `${JSON.stringify(path)}: ${imported}`;
+    return `${JSON.stringify(path)}: ${worker.add(`socket_${index}`, file)}`;
   });
   const plain = discoverPlainRoutes(root, plainRoutes, worker, {
     http: project.worker.http,
@@ -315,8 +309,7 @@ export const prepareProject = (
   });
   const crons = files.crons.map(({ file, name }, index) => {
     worker.add(`cron_${index}, { cron as schedule_${index} }`, file);
-    const quotedName = JSON.stringify(name);
-    return `{ name: ${quotedName}, cron: schedule_${index}, handler: cron_${index} }`;
+    return `{ name: ${JSON.stringify(name)}, cron: schedule_${index}, handler: cron_${index} }`;
   });
   const queueName = project.worker.queues?.named ?? ((name: string) => name);
   const queues = discoverEvents(
@@ -325,49 +318,36 @@ export const prepareProject = (
     worker,
   );
   const email = discoverEvents('email', files.email, worker);
-  const classes = new Set(['NubeTasks']);
-  // A class whose `this.env` lacks a binding the Worker takes from its own exports is completed with it.
-  const completes = Object.keys(project.worker.ownExports ?? {}).length > 0;
-  const withEnv = (imported: string) => (completes ? `worker.complete(${imported})` : imported);
-  const workflows = discoverClasses('workflows', files.workflows, worker, {
-    classes,
-    exported: (imported, name) => `worker.workflow(${JSON.stringify(name)}, ${imported})`,
-  });
-  const durableObjects = discoverClasses('durable-objects', files['durable-objects'], worker, {
-    classes,
-    exported: withEnv,
-  });
-  const entrypoints = discoverClasses('entrypoints', files.entrypoints, worker, {
-    classes,
-    exported: withEnv,
-  });
+  const classes = discoverClasses(files, worker, Object.keys(project.worker.ownExports ?? {}).length > 0);
   const ownBindings = [
-    ...durableObjectBindings(project, files['durable-objects'], new Imports(output)),
-    ...workflowBindings(files.workflows, new Imports(output)),
-    ...queueBindings(project.worker.queues?.bound ?? {}, files.queues, new Imports(output)),
+    ...durableObjectBindings(project, files['durable-objects'], output),
+    ...workflowBindings(files.workflows, output),
+    ...queueBindings(project.worker.queues?.bound ?? {}, files.queues, output),
   ];
   const webApp = discoverWebApp(root, project);
 
-  const generated: Record<string, string> = {
-    'config.ts': configurationModule(mode, project),
-    'env.d.ts': environmentModule(mode, project, ownBindings),
-    ...folderModules(mode, output, folders),
-    'base.ts': baseModule(mode, project, modules, described !== undefined),
-    'register.d.ts': registerModule(mode, modules),
-    'app.ts': applicationModule(mode, application.lines, routes.modules, tools.modules),
+  const lines = {
+    'config.ts': configurationModule(project),
+    'env.d.ts': environmentModule(project, ownBindings),
+    ...folderModules(output, folders),
+    'base.ts': baseModule(project, modules, described !== undefined),
+    'register.d.ts': registerModule(modules),
+    'app.ts': applicationModule(application.lines, routes, tools),
     'worker.ts': workerModule(mode, project, {
       imports: worker.lines,
       servesMcp,
       surfaces: { plainRoutes: plain.entries, upgrades: sockets, crons, queues, email },
-      classes: [...workflows, ...durableObjects, ...entrypoints],
+      classes,
     }),
-    'http.ts': httpModule(mode, servesMcp),
-    'entry.ts': entryModule(mode),
-    ...(described ? { 'mcp.ts': markdownModule(mode, described) } : {}),
+    'http.ts': httpModule(servesMcp),
+    'entry.ts': ENTRY_MODULE,
+    ...(described ? { 'mcp.ts': markdownModule(described) } : {}),
   };
-  // Only a project with mcp/ Markdown has mcp.ts.
-  const changed = write && writeGenerated(output, generated, ['mcp.ts']);
-  const prepared: PreparedProject = {
+  const generated = Object.fromEntries(
+    Object.entries(lines).map(([name, module]) => [name, generatedModule(mode, module)]),
+  );
+  const changed = write && writeGenerated(output, generated);
+  return {
     directory: root,
     basePath: project.worker.http.basePath,
     mode,
@@ -390,7 +370,7 @@ export const prepareProject = (
     webApp,
     mcp: servesMcp,
     plainRoutes: plain.paths.toSorted(),
-    operations: [...routes.sources, ...tools.sources],
+    operations: [...routes, ...tools].map(({ source }) => source),
     files: Object.values(files)
       .flat()
       .map(({ file }) => file),
@@ -401,5 +381,4 @@ export const prepareProject = (
       middleware: middleware.length,
     },
   };
-  return prepared;
 };

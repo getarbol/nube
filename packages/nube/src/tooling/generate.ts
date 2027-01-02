@@ -9,8 +9,9 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { clientMethod, resourceMethod, routeName, snakeCase } from '../core/http/names';
 import type { HttpMethod } from '../core/http/names';
 import { operationPathParameters } from '../core/http/paths';
-import { isKebabCase } from '../core/internal/checks';
+import { isKebabCase, refuse } from '../core/internal/checks';
 import { extendModule, PRINT_WIDTH } from './module-text';
+import { FILE_METHODS } from './prepare/discover';
 import {
   checkProjectFolder,
   checkSchedule,
@@ -24,8 +25,6 @@ import {
 import { isUnderMember, sketchRoute } from './route-sketch';
 import type { RouteSketch } from './route-sketch';
 
-/** The methods a route file may answer, by the suffix its name takes. */
-const METHODS = ['get', 'post', 'put', 'patch', 'delete'] as const;
 /** An MCP tool name a route declares: lowercase words joined by single underscores. */
 const TOOL_NAME = /^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$/v;
 /** The base path a project serves its API below unless its configuration moves it. */
@@ -54,10 +53,7 @@ const jsDoc = (sentence: string): string[] => {
 /** A contract field whose value is text, as the formatter writes it: a long text on a line of its own. */
 const textField = (indent: string, name: string, text: string): string[] => {
   const line = `${indent}${name}: '${text}',`;
-  if (line.length <= PRINT_WIDTH) {
-    return [line];
-  }
-  return [`${indent}${name}:`, `${indent}  '${text}',`];
+  return line.length <= PRINT_WIDTH ? [line] : [`${indent}${name}:`, `${indent}  '${text}',`];
 };
 
 /**
@@ -70,25 +66,20 @@ const routeSegments = (path: string): string[] => {
     .split('/')
     .filter(Boolean)
     .map((segment) => {
-      const parameter =
-        /^(?:\{([a-zA-Z][a-zA-Z0-9_]*)\}|[:$]([a-zA-Z][a-zA-Z0-9_]*)|\[([a-zA-Z][a-zA-Z0-9_]*)\])$/v.exec(
+      const { parameter } =
+        /^(?:\{(?<parameter>[a-zA-Z]\w*)\}|[:$](?<parameter>[a-zA-Z]\w*)|\[(?<parameter>[a-zA-Z]\w*)\])$/v.exec(
           segment,
-        );
-      if (parameter) {
-        return `$${parameter[1] ?? parameter[2] ?? parameter[3]}`;
-      }
-      if (!/^[a-zA-Z0-9_\-]+$/v.test(segment)) {
-        throw new TypeError(
-          `Use letters, digits, _ and - in a fixed segment, and {name} for a parameter: ${segment}`,
-        );
-      }
-      return segment;
+        )?.groups ?? {};
+      refuse(
+        !parameter && !/^[\w\-]+$/v.test(segment),
+        `Use letters, digits, _ and - in a fixed segment, and {name} for a parameter: ${segment}`,
+      );
+      return parameter ? `$${parameter}` : segment;
     });
-  if (!/^v[1-9][0-9]*$/v.test(segments[0] ?? '') || segments.length < 2) {
-    throw new TypeError(
-      `An API route lives below its version, such as /v1/tasks: ${path}. For a webhook or another caller without a token of yours, write routes/hooks/lab-results.post.ts yourself, as docs/guides/webhooks.md shows.`,
-    );
-  }
+  refuse(
+    segments.length < 2 || !isVersioned(segments.join('/')),
+    `An API route lives below its version, such as /v1/tasks: ${path}. For a webhook or another caller without a token of yours, write routes/hooks/lab-results.post.ts yourself, as docs/guides/webhooks.md shows.`,
+  );
   return segments;
 };
 
@@ -98,13 +89,9 @@ const routeSegments = (path: string): string[] => {
  */
 const writeModule = (root: string, path: string, text: string): string => {
   const target = resolve(root, path);
-  if (relative(root, target).startsWith('..')) {
-    throw new TypeError(`${path} is outside the project.`);
-  }
+  refuse(relative(root, target).startsWith('..'), `${path} is outside the project.`);
   checkProjectFolder(root, dirname(target));
-  if (existsSync(target) || lstatSync(target, { throwIfNoEntry: false })) {
-    throw new TypeError(`${path} exists; edit it instead.`);
-  }
+  refuse(lstatSync(target, { throwIfNoEntry: false }), `${path} exists; edit it instead.`);
   mkdirSync(dirname(target), { recursive: true });
   writeFileSync(target, text, { flag: 'wx' });
   return target;
@@ -139,13 +126,13 @@ const hasResourceNames = (root: string): boolean => {
 
 /** The call the generated client gives a route. */
 const clientCall = (
-  { method, path }: { method: HttpMethod; path: string },
+  name: string,
+  address: { method: HttpMethod; path: string },
   parameters: readonly string[],
   byResource: boolean,
 ): string => {
-  const name = routeName(method, path);
-  const flat = clientMethod(name, path);
-  const names = byResource ? resourceMethod(name, { method, path }, false) : [flat.group, flat.method];
+  const flat = clientMethod(name, address.path);
+  const names = byResource ? resourceMethod(name, address, false) : [flat.group, flat.method];
   const input = parameters.length > 0 ? `{ ${parameters.join(', ')} }` : '{}';
   // A path that starts with a parameter has a group no dot can name.
   const place = names.map((one) => (/^\w+$/v.test(one) ? `.${one}` : `['${one}']`)).join('');
@@ -169,13 +156,15 @@ const checkUnclaimed = (root: string, method: string, path: string): void => {
  */
 export const generateRoute = (directory: string, method: string, path: string, mcp?: string | boolean) => {
   const root = resolve(directory);
-  const verb = method.toLowerCase();
-  if (!METHODS.some((known) => known === verb)) {
-    throw new TypeError(`Choose a route method: ${METHODS.join(', ')}.`);
+  const httpMethod = FILE_METHODS.find((known) => known === method.toUpperCase());
+  if (!httpMethod) {
+    throw new TypeError(`Choose a route method: ${FILE_METHODS.join(', ').toLowerCase()}.`);
   }
-  if (typeof mcp === 'string' && !TOOL_NAME.test(mcp)) {
-    throw new TypeError(`Name an MCP tool in snake_case, such as get_task: ${mcp}`);
-  }
+  const verb = httpMethod.toLowerCase();
+  refuse(
+    typeof mcp === 'string' && !TOOL_NAME.test(mcp),
+    `Name an MCP tool in snake_case, such as get_task: ${mcp}`,
+  );
   const segments = routeSegments(path);
   const servedPath = routePath(segments.join('/'));
   // The template rules the Worker applies when it starts, such as safe parameter names.
@@ -184,11 +173,11 @@ export const generateRoute = (directory: string, method: string, path: string, m
   const folder = join('routes', ...segments);
   const isFolder =
     existsSync(join(root, folder)) || !(segments.at(-1)?.startsWith('$') || isUnderMember(segments));
-  const call = `${verb.toUpperCase()} ${API_BASE_PATH}${servedPath}`;
-  const httpMethod = verb.toUpperCase() as HttpMethod;
-  const tool = mcp === true ? snakeCase(routeName(httpMethod, servedPath)) : mcp;
+  const call = `${httpMethod} ${API_BASE_PATH}${servedPath}`;
+  const name = routeName(httpMethod, servedPath);
+  const tool = mcp === true ? snakeCase(name) : mcp;
   const exposure = tool ? `${call}, also the MCP tool ${tool}` : call;
-  const { lines, imports, library, calls } = sketchRoute(root, segments, verb, call);
+  const { lines, imports, library, calls } = sketchRoute(root, segments, { method: verb, name, call });
   for (const { path: module } of library) {
     checkProjectFolder(root, join(root, module));
   }
@@ -206,30 +195,26 @@ export const generateRoute = (directory: string, method: string, path: string, m
   );
   const file = writeModule(root, isFolder ? join(folder, `index.${verb}.ts`) : `${folder}.${verb}.ts`, text);
   writeLibrary(root, library);
+  const address = { method: httpMethod, path: servedPath };
   const serves: RouteSurfaces = {
     http: call,
     ...(tool ? { mcp: tool } : {}),
     ...(existsSync(join(root, 'index.html'))
-      ? {
-          client: clientCall({ method: httpMethod, path: servedPath }, parameters, hasResourceNames(root)),
-        }
+      ? { client: clientCall(name, address, parameters, hasResourceNames(root)) }
       : {}),
   };
   return {
     file,
     library: library.map(({ path: module, names, isNew }) => ({ file: join(root, module), names, isNew })),
     ...(calls ? { calls } : {}),
-    method: httpMethod,
-    path: servedPath,
+    ...address,
     serves,
   };
 };
 
 /** Writes `mcp/tools/<name>.ts`, an MCP tool only agents call, named `<name>` in snake_case. */
 export const generateTool = (directory: string, name: string) => {
-  if (!isKebabCase(name)) {
-    throw new TypeError(`Name a tool file in kebab-case, such as summarize-tasks: ${name}`);
-  }
+  refuse(!isKebabCase(name), `Name a tool file in kebab-case, such as summarize-tasks: ${name}`);
   const tool = name.replaceAll('-', '_');
   const text = [
     "import { defineTool, t } from '@arbol-ai/nube';",
@@ -404,14 +389,14 @@ const ADDRESS = /^[a-z0-9._+\-]{1,64}@[a-z0-9\-]+(?:\.[a-z0-9\-]+)+$/v;
  * the trigger, the export and the binding it needs from the file.
  */
 export const generatePiece = (directory: string, kind: PieceKind, name: string, schedule = '0 8 * * *') => {
-  if (kind === 'email' ? !ADDRESS.test(name) : !isKebabCase(name)) {
-    const example =
-      kind === 'email'
-        ? 'the address it receives, support@example.com'
-        : 'kebab-case, such as process-lab-request';
-    throw new TypeError(`Name the file after ${example}: ${name}`);
-  }
-  checkSchedule(join(PIECES[kind].folder, `${name}.ts`), schedule);
+  const isAddress = kind === 'email';
+  refuse(
+    !(isAddress ? ADDRESS.test(name) : isKebabCase(name)),
+    `Name the file after ${isAddress ? 'the address it receives, support@example.com' : 'kebab-case, such as process-lab-request'}: ${name}`,
+  );
+  const { folder, text, next }: Piece = PIECES[kind];
+  const path = join(folder, `${name}.ts`);
+  checkSchedule(path, schedule);
   const pascal = exportedClass(name);
   const names: PieceNames = {
     name,
@@ -420,7 +405,6 @@ export const generatePiece = (directory: string, kind: PieceKind, name: string, 
     binding: exportBinding(name),
     schedule,
   };
-  const { folder, text, next }: Piece = PIECES[kind];
-  const file = writeModule(resolve(directory), join(folder, `${name}.ts`), `${text(names).join('\n')}\n`);
+  const file = writeModule(resolve(directory), path, `${text(names).join('\n')}\n`);
   return { file, kind, next: next(names) };
 };

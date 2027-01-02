@@ -120,14 +120,14 @@ const createHandler = (options: TestHandlerOptions<Record<string, string>> = {})
   });
 
 /** A request to the service, with its reader's token unless `authorization` says otherwise. */
-const requestTo = (
+const createRequest = (
   path: string,
   { headers, ...init }: RequestInit & { headers?: Record<string, string> } = {},
 ) => new Request(`${ORIGIN}${path}`, { ...init, headers: { authorization: `Bearer ${TOKEN}`, ...headers } });
 
 /** An MCP request of these messages: one, or a batch as a 2025-03-26 client sends it. */
 const mcpRequest = (messages: unknown) =>
-  requestTo('/mcp', {
+  createRequest('/mcp', {
     method: 'POST',
     headers: {
       accept: 'application/json, text/event-stream',
@@ -168,7 +168,7 @@ describe("an invocation's span", () => {
   });
 
   it('says which operation answered, for whom and how it ended, around the span of each step', async () => {
-    const { span, response } = await traced(requestTo(`/api/v1/notes/${NOTE}`));
+    const { span, response } = await traced(createRequest(`/api/v1/notes/${NOTE}`));
     expect(response.status).toBe(200);
     expect(span).toEqual({
       name: 'GET /api/v1/notes/{noteId}',
@@ -187,28 +187,28 @@ describe("an invocation's span", () => {
   it.each([
     {
       refused: 'without a token',
-      request: () => requestTo(`/api/v1/notes/${NOTE}`, { headers: { authorization: '' } }),
+      request: () => createRequest(`/api/v1/notes/${NOTE}`, { headers: { authorization: '' } }),
       name: 'GET /api/v1/notes/{noteId}',
       code: 'UNAUTHORIZED',
       reason: 'missing',
     },
     {
       refused: 'for its input',
-      request: () => requestTo(`/api/v1/notes/${NOTE}?noteId=${DOWN}`),
+      request: () => createRequest(`/api/v1/notes/${NOTE}?noteId=${DOWN}`),
       name: 'GET /api/v1/notes/{noteId}',
       code: 'INVALID_INPUT',
       reason: undefined,
     },
     {
       refused: 'for its method',
-      request: () => requestTo(`/api/v1/notes/${NOTE}`, { method: 'DELETE' }),
+      request: () => createRequest(`/api/v1/notes/${NOTE}`, { method: 'DELETE' }),
       name: 'DELETE',
       code: 'HTTP_METHOD_NOT_ALLOWED',
       reason: undefined,
     },
     {
       refused: 'at a path nothing answers',
-      request: () => requestTo('/api/v1/people/ana@example.test'),
+      request: () => createRequest('/api/v1/people/ana@example.test'),
       name: 'GET',
       code: 'NOT_FOUND',
       reason: undefined,
@@ -223,7 +223,7 @@ describe("an invocation's span", () => {
   });
 
   it('is an error when the server failed', async () => {
-    const { span } = await traced(requestTo(`/api/v1/notes/${DOWN}`));
+    const { span } = await traced(createRequest(`/api/v1/notes/${DOWN}`));
     expect(span.attributes).toMatchObject({
       'nube.outcome': 'failure',
       'error.type': 'UPSTREAM_UNAVAILABLE',
@@ -236,7 +236,7 @@ describe("an invocation's span", () => {
     { path: '/files/ana@example.test', name: 'POST /files/{fileId}', outcome: 'success', type: undefined },
     { path: '/broken', name: 'POST /broken', outcome: 'failure', type: 'INTERNAL_ERROR' },
   ])('names a plain route by the path it was declared at: $name', async ({ path, name, outcome, type }) => {
-    const { span } = await traced(requestTo(path, { method: 'POST' }));
+    const { span } = await traced(createRequest(path, { method: 'POST' }));
     expect(span.name).toBe(name);
     expect(span.attributes).toMatchObject({ 'nube.surface': 'route', 'nube.outcome': outcome });
     expect(span.attributes['error.type']).toBe(type);
@@ -244,11 +244,11 @@ describe("an invocation's span", () => {
   });
 
   it('names a document, and a preflight by the operation the browser asks for', async () => {
-    const health = await traced(requestTo('/api/health'));
+    const health = await traced(createRequest('/api/health'));
     expect(health.span.name).toBe('GET /api/health');
     expect(health.span.attributes['nube.outcome']).toBe('success');
     const preflight = await traced(
-      requestTo(`/api/v1/notes/${NOTE}`, {
+      createRequest(`/api/v1/notes/${NOTE}`, {
         method: 'OPTIONS',
         headers: { origin: 'https://app.example.test', 'access-control-request-method': 'GET' },
       }),
@@ -302,7 +302,7 @@ describe("an invocation's span", () => {
       throw new Error('tracing unavailable');
     };
     observeThrough(workersRuntime(false));
-    const response = await createHandler()(requestTo(`/api/v1/notes/${NOTE}`), {});
+    const response = await createHandler()(createRequest(`/api/v1/notes/${NOTE}`), {});
     expect(response.status).toBe(200);
     expect(nativeTraceId()).toBeNull();
   });
@@ -312,7 +312,7 @@ describe('the trace id', () => {
   it('is the active span’s, and none is made up when there is no span', async () => {
     expect(nativeTraceId()).toBeNull();
     const { invocation } = recordSpans();
-    const { response } = await invocation(requestTo('/'), async () => Response.json(nativeTraceId()));
+    const { response } = await invocation(createRequest('/'), async () => Response.json(nativeTraceId()));
     expect(await response.json()).toBe(TRACE_ID);
   });
 });
@@ -322,7 +322,7 @@ describe('annotate', () => {
   const annotated = () => {
     const calls: AnnotatedCall[] = [];
     const handler = createHandler({ annotate: (call) => calls.push(call) });
-    return { calls, get: (noteId: string) => handler(requestTo(`/api/v1/notes/${noteId}`), {}) };
+    return { calls, get: (noteId: string) => handler(createRequest(`/api/v1/notes/${noteId}`), {}) };
   };
 
   it('names the call by its route template before it runs, then reports its outcome', async () => {

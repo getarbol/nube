@@ -3,7 +3,7 @@
 import type * as R4 from 'fhir/r4';
 
 import type { FhirSchema } from '../fhir-object';
-import { boolean, many, one, string } from '../fields';
+import { boolean, many, one, required, string } from '../fields';
 import { domainResource } from '../resource';
 import { Attachment, CodeableConcept, Identifier, Reference } from './datatypes';
 
@@ -17,6 +17,6 @@ export const BodyStructure: FhirSchema<BodyStructure> = domainResource("BodyStru
   locationQualifier: many(CodeableConcept, "Body site modifier."),
   description: one(string, "Text description."),
   image: many(Attachment, "Attached images."),
-  patient: one(Reference, "Who this is about. Refers to: Patient."),
-}), { required: ["patient"] });
+  patient: required(one(Reference, "Who this is about. Refers to: Patient.")),
+}));
 

@@ -1,9 +1,19 @@
 /**
  * Prepares the packages before they are built, as `bun run build` runs it: copies the canonical Agent Skill
- * into Nube with the documentation inside it, and the repository's LICENSE into each package. An agent then
- * reads the pages of the version it has installed, without a network.
+ * into Nube with the documentation inside it, what every insurer shares of `examples/payer` into its
+ * template, and the repository's LICENSE into each package. An agent then reads the pages of the version it
+ * has installed, without a network.
  */
-import { copyFileSync, cpSync, existsSync, globSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  cpSync,
+  existsSync,
+  globSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { posix } from 'node:path';
 
 const SKILL = '.agents/skills/nube/';
@@ -43,13 +53,37 @@ const installedPage = (file: string, page: string): string =>
     return `](${inside ? posix.relative(posix.dirname(page), inside) : `${REPOSITORY}${linked}`}`;
   });
 
-// Never edit the copies: edit .agents/skills, docs and LICENSE.
+/** The files of `examples/payer` that are the same in every insurer, by the layer of the starter they go in. */
+const SHARED_BY_INSURERS = {
+  payer: ['routes/v1/affiliations/lookup.get.ts', 'tests/integration.test.ts', 'tests/support/service.ts'],
+  authorizations: ['routes/v1/authorizations/index.get.ts'],
+};
+
+/** A file of the example as every insurer has it: what it sends goes to a website, and not to a function. */
+const adaptExampleFile = (file: string): string => {
+  const adapted = readFileSync(`examples/payer/${file}`, 'utf-8')
+    .replace("import * as network from '#lib/invented-portal';\n", '')
+    .replace("spyOn(network, 'askPortal')", "spyOn(globalThis, 'fetch')");
+  if (/network|invented-portal/v.test(adapted)) {
+    throw new Error(`examples/payer/${file} says more of its invented portal than this script takes out.`);
+  }
+  return adapted;
+};
+
+// Never edit the copies: edit .agents/skills, docs, examples/payer and LICENSE.
 rmSync('packages/nube/skills', { recursive: true, force: true });
 cpSync(SKILL, COPY, { recursive: true });
 for (const file of globSync(['docs/**/*.md', `${SKILL}**/*.md`])) {
   const page = installedPath(file) ?? file;
   cpSync(file, posix.join(COPY, page));
   writeFileSync(posix.join(COPY, page), installedPage(file, page));
+}
+for (const [layer, files] of Object.entries(SHARED_BY_INSURERS)) {
+  for (const file of files) {
+    const copy = `packages/nube/templates/${layer}/${file}.template`;
+    mkdirSync(posix.dirname(copy), { recursive: true });
+    writeFileSync(copy, adaptExampleFile(file));
+  }
 }
 for (const name of ['nube', 'create-nube']) {
   copyFileSync('LICENSE', `packages/${name}/LICENSE`);

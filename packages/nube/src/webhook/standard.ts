@@ -56,13 +56,7 @@ const refusalReason = (error: unknown): WebhookSignatureFailureReason => {
   if (error.message.startsWith('Message timestamp too')) {
     return 'expired';
   }
-  if (error.message === 'No matching signature found') {
-    return 'mismatch';
-  }
-  if (error.message === 'Missing required headers') {
-    return 'missing';
-  }
-  return 'malformed';
+  return error.message === 'No matching signature found' ? 'mismatch' : 'malformed';
 };
 
 /**

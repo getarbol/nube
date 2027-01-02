@@ -104,8 +104,10 @@ Declare what a billable call uses in its contract, never by calling a provider f
 - Guard spending with `meter: { check: true }` or `usage.check()` and a `check` in `meter.ts`; a
   refusal answers 402 `USAGE_LIMIT_REACHED`. Keep `onCheckError: 'allow'` unless a provider
   outage must stop paid work.
-- In `send`, try every event before you throw: a batch mixes organizations, and one the provider refuses must not hold
-  back the others. Count usage beyond the balance too, as the guide's Autumn example does.
+- For Autumn, spread `autumnMeter((env) => ({ secretKey: env.AUTUMN_SECRET_KEY }))`, of `@arbol-ai/nube/autumn`, in `defineMeter`. Never
+  write its requests by hand.
+- In a `send` of your own, try every event before you throw: a batch mixes organizations, and one the provider refuses must
+  not hold back the others. Count usage beyond the balance too.
 - Labels are ids and short codes, never text a person wrote. Usage that must never be lost goes
   to the service's own database in the same transaction.
 - Capture records carry each call's `usage` with the same ids: reconcile billing against the data

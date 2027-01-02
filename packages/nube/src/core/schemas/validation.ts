@@ -8,7 +8,7 @@ import { isPlain } from '../internal/checks';
 import { SchemaValidationError } from './input';
 import { decodeIssues, jsonPointer } from './issues';
 import type { StaticDecode } from './json-schema';
-import { admitsValue, DecodeUnsafe, fillDefaults, hasCodec, Value, withoutUnknownKeys } from './typebox';
+import { admitsValue, fillDefaults, hasCodec, runCodecs, Value, withoutUnknownKeys } from './typebox';
 
 /**
  * Whether a value is a bounded plain JSON tree, which TypeBox's traversals expect and every transport admits:
@@ -25,10 +25,7 @@ const boundedInput = (value: unknown, depth = 0, parents = new Set<object>()): b
   if (typeof value === 'number') {
     return Number.isFinite(value);
   }
-  if (typeof value !== 'object' || parents.has(value)) {
-    return false;
-  }
-  if (!Array.isArray(value) && !isPlain(value)) {
+  if (typeof value !== 'object' || parents.has(value) || !(Array.isArray(value) || isPlain(value))) {
     return false;
   }
   // JSON.parse keeps "__proto__" as an own key, and copying it by assignment would make it the copy's
@@ -62,12 +59,9 @@ const admitSchema = <Schema extends TSchema>(
   if (!admitsValue(schema, checked)) {
     Value.Assert(schema, checked);
   }
-  if (!hasCodec(schema)) {
-    return { value: checked as StaticDecode<Schema>, checked };
-  }
   // Decoding changes objects in place: what the schema checked stays as it was checked.
-  const decoded = DecodeUnsafe({}, schema, Value.Clone(checked)) as StaticDecode<Schema>;
-  return { value: decoded, checked };
+  const decoded = hasCodec(schema) ? runCodecs(schema, Value.Clone(checked)) : checked;
+  return { value: decoded as StaticDecode<Schema>, checked };
 };
 
 /** Field issues a refusal carries: enough to correct the input, never an input value. */
@@ -94,9 +88,9 @@ export const decodeInput = <Schema extends TSchema>(schema: Schema, input: unkno
  * any codec ran, the one shape the schema's own keywords describe.
  */
 export const admitInput = <Schema extends TSchema>(schema: Schema, input: unknown) => {
-  let admitted: { value: StaticDecode<Schema>; checked: unknown };
   try {
-    admitted = admitSchema(schema, input);
+    const { value, checked } = admitSchema(schema, input);
+    return { ok: true as const, value, checked };
   } catch (error) {
     const refused = decodeIssues(error);
     if (!refused) {
@@ -116,7 +110,6 @@ export const admitInput = <Schema extends TSchema>(schema: Schema, input: unknow
       },
     };
   }
-  return { ok: true as const, value: admitted.value, checked: admitted.checked };
 };
 
 /**
@@ -157,8 +150,7 @@ export const checkSchema = <S extends TSchema>(
     if (!issues) {
       throw error;
     }
-    const validationError = new SchemaValidationError(issues);
-    return { success: false, error: validationError };
+    return { success: false, error: new SchemaValidationError(issues) };
   }
 };
 

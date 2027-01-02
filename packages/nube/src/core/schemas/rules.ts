@@ -9,7 +9,7 @@ import { jsonPointer, schemaIssues } from './issues';
  * The rules a schema states, read at build: `maxLenght: 80` or `format: 'emial'` would limit nothing, and
  * nobody would know.
  */
-import { schemaPattern } from './json-schema';
+import { readFields, schemaPattern } from './json-schema';
 import { fillDefaults, Value } from './typebox';
 
 /** What a schema may say of any value: JSON Schema 2020-12, OpenAPI 3.1 and the mark of a secret. */
@@ -56,8 +56,8 @@ const unreadKeywords = (node: JsonSchema): string[] => {
 const patternError = (pattern: string): string | undefined => {
   try {
     // JSON Schema patterns are ECMA-262 regular expressions, read as Unicode: compiling one is the check.
-    const compiled = schemaPattern(pattern);
-    return compiled.source === undefined ? 'It has no source' : undefined;
+    schemaPattern(pattern);
+    return undefined;
   } catch (error) {
     return error instanceof Error ? error.message : String(error);
   }
@@ -106,12 +106,12 @@ const wrongLimits = (node: JsonSchema): string[] => {
 };
 
 /** What is wrong with the patterns of a node: they do not compile. */
-const wrongPatterns = ({ pattern, patternProperties }: JsonSchema): string[] =>
+const wrongPatterns = (node: JsonSchema): string[] =>
   [
-    ...Object.keys(isRecord(patternProperties) ? patternProperties : {}).map(
+    ...Object.keys(readFields(node, 'patternProperties')).map(
       (keys) => ['the pattern of its keys', keys] as const,
     ),
-    ...(typeof pattern === 'string' ? [['its pattern', pattern] as const] : []),
+    ...(typeof node.pattern === 'string' ? [['its pattern', node.pattern] as const] : []),
   ].flatMap(([owner, source]) => {
     const error = patternError(source);
     return error === undefined ? [] : [`${owner} does not compile: ${error}`];

@@ -132,7 +132,7 @@ const app = base
   )
   .build();
 /** A caller with these scopes. */
-const callerWith = (scope: string) => {
+const createCaller = (scope: string) => {
   const dispatch = createTestHandler(app, {
     basePath: '/api',
     transports: [mcp({ scope: false })],
@@ -148,8 +148,8 @@ const callerWith = (scope: string) => {
       {},
     );
 };
-const reader = callerWith('notebook:notes:read');
-const librarian = callerWith(`notebook:notes:read ${AUTHORS_READ}`);
+const reader = createCaller('notebook:notes:read');
+const librarian = createCaller(`notebook:notes:read ${AUTHORS_READ}`);
 const readAnswer = async (response: Promise<Response>) =>
   (await (await response).json()) as Record<string, unknown>;
 

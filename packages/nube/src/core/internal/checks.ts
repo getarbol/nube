@@ -85,10 +85,7 @@ export const readList = (value: unknown): readonly unknown[] => (Array.isArray(v
  * credentials.
  */
 export const isHttpsOrigin = (value: unknown): value is string =>
-  typeof value === 'string' &&
-  value.startsWith('https:') &&
-  URL.canParse(value) &&
-  new URL(value).origin === value;
+  typeof value === 'string' && value.startsWith('https:') && URL.parse(value)?.origin === value;
 
 /** A `.` or `..` in a path, spelled either way: a URL resolves it to an address the caller did not write. */
 const DOT_SEGMENT = /[\/\\](?:\.|%2e){1,2}(?:[\/\\?#]|$)/iv;

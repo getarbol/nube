@@ -108,7 +108,7 @@ const show = async () => {
 };
 const click = () => act(() => Promise.resolve(document.querySelector('button')?.click()));
 /** The address that comes back to a page of the app. */
-const backTo = (page: string) => `${location.origin}/callback?${new URLSearchParams({ page })}`;
+const buildCallback = (page: string) => `${location.origin}/callback?${new URLSearchParams({ page })}`;
 
 describe('clerkSession', () => {
   it("loads the instance's SDK once somebody must sign in, without its telemetry", async () => {
@@ -139,9 +139,9 @@ describe('clerkSession', () => {
   it('signs in whoever has no session, and comes back to their page', async () => {
     const sdk = serve(null);
     await show();
-    expect(sdk.redirectToSignIn).toHaveBeenCalledExactlyOnceWith({ redirectUrl: backTo(PAGE) });
+    expect(sdk.redirectToSignIn).toHaveBeenCalledExactlyOnceWith({ redirectUrl: buildCallback(PAGE) });
 
-    history.replaceState(null, '', backTo(PAGE));
+    history.replaceState(null, '', buildCallback(PAGE));
     serve(createSession('user_ana'));
     await show();
     expect(location.href).toBe(`${location.origin}${PAGE}`);
@@ -152,12 +152,12 @@ describe('clerkSession', () => {
     const sdk = serve(pending);
     await show();
     expect(getToken).not.toHaveBeenCalled();
-    expect(sdk.redirectToTasks).toHaveBeenCalledExactlyOnceWith({ redirectUrl: backTo(PAGE) });
+    expect(sdk.redirectToTasks).toHaveBeenCalledExactlyOnceWith({ redirectUrl: buildCallback(PAGE) });
     expect(sdk.redirectToSignIn).not.toHaveBeenCalled();
   });
 
   it('never goes round: whoever comes back without a session sees that the sign-in failed', async () => {
-    history.replaceState(null, '', backTo(PAGE));
+    history.replaceState(null, '', buildCallback(PAGE));
     const sdk = serve(null);
     await show();
     expect(document.body.textContent).toContain('We could not sign you in');
@@ -178,11 +178,11 @@ describe('clerkSession', () => {
   );
 
   it('reads the address after Clerk has taken its own from it', async () => {
-    history.replaceState(null, '', `${backTo('/notes')}&__clerk_db_jwt=dvb_TEST`);
+    history.replaceState(null, '', `${buildCallback('/notes')}&__clerk_db_jwt=dvb_TEST`);
     const sdk = serve(createSession('user_ana'));
     const start = sdk.load.getMockImplementation();
     sdk.load.mockImplementation(async () => {
-      history.replaceState(null, '', backTo('/notes'));
+      history.replaceState(null, '', buildCallback('/notes'));
       await start?.();
     });
     await show();

@@ -168,7 +168,8 @@ authorization.read(sheet, { ...own, services: rows.map((row) => service.read(row
 
 A list of authorizations with `details` of the payer has a name of its own: `List(authorization.schema, { $id: 'FamisanarAuthorizationList' })`.
 
-[`examples/payer`](../../examples/payer) has it all: a status of each kind, a newborn, a word that nobody has mapped, and its tests.
+[`examples/payer`](../../examples/payer) has it all: a status of each kind, a newborn, a word that nobody has mapped, and its tests. To start one of your own,
+run `bun create nube acme-insurer --payer`, as [Build a provider integration](provider-integrations.md#start) shows.
 
 A portal that does not answer is an error, `UPSTREAM_UNAVAILABLE`, never a `status`.
 

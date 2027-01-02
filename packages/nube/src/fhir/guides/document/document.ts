@@ -8,9 +8,9 @@ import type { Written } from '../../../core/schemas/writer';
 import { Bundle } from '../../r4/bundle';
 import { parseTimestampOrNow } from '../dates';
 import { findSchemaIssues, leftOut, missing } from '../issues';
-import { assignIds, plainId, referencesIn, relativeUrl, withLinks, withPlainIds } from '../page';
+import { assignIds, listReferences, plainId, relativeUrl, withLinks, withPlainIds } from '../page';
 import type { Page } from '../page';
-import { writeWith } from '../profile';
+import { applyProfile } from '../profile';
 import type { DocumentRules } from '../rules';
 import { guideSchema } from '../schema';
 import { buildComposition, relocateNote } from './composition';
@@ -36,7 +36,7 @@ const FIELDS = [
 ];
 
 /** The addresses a document reaches from some of its own, one step at a time. A reader finds no other. */
-const reachedFrom = (
+const findReached = (
   addresses: readonly string[],
   pages: ReadonlyMap<string, Page>,
   reached: ReadonlySet<string> = new Set(),
@@ -44,8 +44,8 @@ const reachedFrom = (
   const next = new Set(addresses.filter((address) => pages.has(address) && !reached.has(address)));
   return next.size === 0
     ? reached
-    : reachedFrom(
-        [...next].flatMap((address) => referencesIn(pages.get(address)?.resource)),
+    : findReached(
+        [...next].flatMap((address) => listReferences(pages.get(address)?.resource)),
         pages,
         new Set([...reached, ...next]),
       );
@@ -71,8 +71,8 @@ const writeDocument = (plan: Plan, original: Visit): Written => {
       !one || written.findIndex((other) => other.address === address) === index,
   );
   const pages = new Map(once.flatMap(({ address, page: one }) => (one ? [[address, one] as const] : [])));
-  const first = writeWith(page, buildComposition(plan, visit), '', now);
-  const reached = reachedFrom(referencesIn(first.json), pages);
+  const first = applyProfile(page, buildComposition(plan, visit), '', now);
+  const reached = findReached(listReferences(first.json), pages);
   const held = [...pages].flatMap(([address, one]) => (reached.has(address) ? [one] : []));
   const unread = [...pages].flatMap(([address, { at }]) => (reached.has(address) ? [] : [at]));
   const own = new Set([...FIELDS, ...Object.keys(takes), ...(registeredId ? [] : ['url'])]);

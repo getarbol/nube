@@ -12,7 +12,7 @@ import { checkDirectory, runDev, WorkspaceError } from './workspace';
 /** The help the command prints for `--help` or a usage mistake. */
 const USAGE = [
   'Usage: nube init <new-directory> [--name <name>] [--no-web] [--no-mcp] [--no-monorepo]',
-  '                                 [--package-manager bun|pnpm|npm]',
+  '                                 [--payer [--authorizations]] [--package-manager bun|pnpm|npm]',
   '       nube gen route <method> <path> [--mcp | --tool <mcp_tool_name>] [--root <directory>]',
   '       nube gen tool <name> [--root <directory>]',
   "       nube gen cron <name> ['0 8 * * *'] [--root <directory>]",
@@ -27,7 +27,8 @@ const USAGE = [
   '       nube crons [directory] [--push]',
   '',
   'init      creates a workspace with its first app in apps/, or adds an app to the workspace it runs in: an API',
-  '          whose greeting route is also an MCP tool, and a React app unless --no-web.',
+  '          whose greeting route is also an MCP tool, and a React app unless --no-web. --payer makes an integration',
+  '          with a payer instead: who it covers and, with --authorizations, what it authorized.',
   'gen       writes one file: a route, whose handler you write, or an MCP tool, a cron, a queue consumer, a Workflow, a',
   '          Durable Object or an email handler that runs as it is, bound to env with its trigger declared.',
   "skills    links the installed Nube skill into the project's .agents and .claude skill folders.",
@@ -42,32 +43,29 @@ const USAGE = [
   'Each command says what it did; with --json it prints that as JSON instead, for scripts.',
 ].join('\n');
 
-/** How `prepare` names the modules of each convention it counts, one and many. */
-const MODULES: Readonly<Record<string, readonly [string, string]>> = {
-  routes: ['route', 'routes'],
-  mcp: ['standalone MCP tool', 'standalone MCP tools'],
-  plainRoutes: ['plain route', 'plain routes'],
-  middleware: ['middleware module', 'middleware modules'],
-  crons: ['cron', 'crons'],
-  workflows: ['workflow', 'workflows'],
-  queues: ['queue', 'queues'],
-  email: ['email handler', 'email handlers'],
-  'durable-objects': ['Durable Object', 'Durable Objects'],
-  entrypoints: ['entrypoint', 'entrypoints'],
-  app: ['app page', 'app pages'],
+/** How `prepare` names a module of each convention it counts. */
+const MODULES: Readonly<Record<string, string>> = {
+  routes: 'route',
+  mcp: 'standalone MCP tool',
+  plainRoutes: 'plain route',
+  middleware: 'middleware module',
+  crons: 'cron',
+  workflows: 'workflow',
+  queues: 'queue',
+  email: 'email handler',
+  'durable-objects': 'Durable Object',
+  entrypoints: 'entrypoint',
 };
 
+/** A count and its noun: `1 operation`, `2 operations`. */
+const counted = (count: number, noun: string): string => `${count} ${noun}${count === 1 ? '' : 's'}`;
+
 /** The modules `prepare` found, as a person reads them: `5 routes, 1 MCP tool`, or `no modules`. */
-const modules = (counts: Readonly<Record<string, number>>): string => {
-  const found = Object.entries(counts).flatMap(([kind, count]) => {
-    const [one, many] = MODULES[kind] ?? [kind, kind];
-    return count > 0 ? [`${count} ${count === 1 ? one : many}`] : [];
-  });
-  if (found.length === 0) {
-    return 'no modules';
-  }
-  return found.join(', ');
-};
+const modules = (counts: Readonly<Record<string, number>>): string =>
+  Object.entries(counts)
+    .filter(([, count]) => count > 0)
+    .map(([kind, count]) => counted(count, MODULES[kind] ?? kind))
+    .join(', ') || 'no modules';
 
 /** A path as the person running the command reads it: relative to where they are. */
 const shown = (path: string): string => relative(process.cwd(), path) || '.';
@@ -78,6 +76,8 @@ const OPTIONS = {
   web: { type: 'boolean', default: true },
   mcp: { type: 'boolean' },
   monorepo: { type: 'boolean', default: true },
+  payer: { type: 'boolean', default: false },
+  authorizations: { type: 'boolean', default: false },
   'package-manager': { type: 'string', default: 'bun' },
   tool: { type: 'string' },
   root: { type: 'string', default: '.' },
@@ -100,9 +100,6 @@ interface Report {
   /** Whether it found what it was asked to refuse, so the command exits with 1. */
   failed?: boolean;
 }
-
-/** A count and its noun: `1 operation`, `2 operations`. */
-const counted = (count: number, noun: string): string => `${count} ${noun}${count === 1 ? '' : 's'}`;
 
 /** `nube check` */
 const checkContract = async (
@@ -135,9 +132,17 @@ const init = async ([target]: readonly string[], flags: Flags): Promise<Report> 
     throw new TypeError('Use --package-manager bun, pnpm or npm.');
   }
   const name = flags.name ?? basename(resolve(target));
-  const { mcp, web, monorepo } = flags;
-  const details = scaffold(target, name, { mcp: mcp !== false, web, monorepo, packageManager });
-  const serves = details.mcp ? 'an API and its MCP server' : 'an API';
+  const { mcp, web, monorepo, payer, authorizations } = flags;
+  const details = scaffold(target, name, {
+    mcp: mcp !== false,
+    web,
+    monorepo,
+    payer,
+    authorizations,
+    packageManager,
+  });
+  const api = details.payer ? 'an integration with a payer' : 'an API';
+  const serves = details.mcp ? `${api} and its MCP server` : api;
   const app = details.web ? ' with a web app' : '';
   return {
     details,
@@ -213,11 +218,7 @@ const prepare = async ([directory = '.']: readonly string[], { mode }: Flags): P
 /** `nube openapi` */
 const openapi = async ([directory = '.']: readonly string[], flags: Flags): Promise<Report> => {
   const { writeOpenApi } = await import('./openapi');
-  const details = await writeOpenApi(directory, {
-    ...(flags.out === undefined ? {} : { out: flags.out }),
-    ...(flags.mode === undefined ? {} : { mode: flags.mode }),
-    check: flags.check,
-  });
+  const details = await writeOpenApi(directory, flags);
   const file = shown(details.file);
   if (flags.check && details.changed) {
     const sentence = `${file} differs from what the routes declare; run nube openapi.`;

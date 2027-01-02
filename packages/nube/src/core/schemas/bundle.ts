@@ -4,8 +4,9 @@
  */
 import { StringKey } from 'typebox';
 
-import { isRecord } from '../internal/checks';
+import { isRecord, readList, refuse } from '../internal/checks';
 import { standardValues } from './choices';
+import { COMPONENTS, copyTree, readFields } from './json-schema';
 import { ownWords, WORDS } from './named';
 
 /** A JSON Schema node, as a reader of a published schema sees it. */
@@ -23,13 +24,13 @@ export const JSON_TYPES: ReadonlySet<unknown> = new Set([
 /** Where a standalone schema keeps the definitions its `$ref`s name. */
 const DEFINITIONS = '#/$defs/';
 /** The keywords that hold one schema for each name, and how a path names what each holds. */
-const SCHEMA_MAPS = {
+export const SCHEMA_MAPS = {
   properties: (path: string, name: string) => `${path}.${name}`,
   patternProperties: (path: string) => `${path}[]`,
   $defs: (path: string, name: string) => `${name} (a definition of ${path})`,
 } as const;
 /** The keywords that hold a list of schemas, each one choice. */
-const SCHEMA_LISTS = ['anyOf', 'oneOf', 'allOf'] as const;
+export const SCHEMA_LISTS = ['anyOf', 'oneOf', 'allOf'] as const;
 /** The keywords that hold one schema, or a list of them. */
 const SCHEMA_SLOTS = [...SCHEMA_LISTS, 'items', 'prefixItems', 'additionalProperties', 'not'] as const;
 
@@ -51,7 +52,7 @@ export const ANY_KEY = '';
  * own.
  */
 export const readMap = (node: JsonSchema): [pattern: string, held: unknown] | undefined => {
-  const patterns = isRecord(node.patternProperties) ? Object.entries(node.patternProperties) : [];
+  const patterns = Object.entries(readFields(node, 'patternProperties'));
   return patterns.length === 1 && node.properties === undefined ? patterns[0] : undefined;
 };
 
@@ -59,7 +60,7 @@ export const readMap = (node: JsonSchema): [pattern: string, held: unknown] | un
  * The schemas a keyword holds, a list or one for each name, each as `change` leaves it: the same value when
  * none did.
  */
-const changedSchemas = (
+const changeEach = (
   held: unknown[] | JsonSchema,
   change: (schema: unknown, name: string) => unknown,
 ): unknown[] | JsonSchema => {
@@ -72,7 +73,7 @@ const changedSchemas = (
 };
 
 /** The keywords of a node below which `change` changed a schema, each with what it now holds. */
-export const schemasIn = (
+export const changeSchemas = (
   node: JsonSchema,
   change: (schema: unknown, keyword: string, name?: string) => unknown,
 ): JsonSchema => {
@@ -82,7 +83,7 @@ export const schemasIn = (
     }
     const holdsSeveral = Array.isArray(held) || keyword in SCHEMA_MAPS;
     const after = holdsSeveral
-      ? changedSchemas(held, (schema, name) => change(schema, keyword, name))
+      ? changeEach(held, (schema, name) => change(schema, keyword, name))
       : change(held, keyword);
     return after === held ? [] : [[keyword, after] as const];
   });
@@ -91,15 +92,11 @@ export const schemasIn = (
 
 /** A schema, or the definition under its listing's `$defs` that its local `$ref` names. */
 export const localDefinition = (node: JsonSchema, listing: JsonSchema): JsonSchema => {
-  const reference = typeof node.$ref === 'string' ? node.$ref : '';
-  const definitions = isRecord(listing.$defs) ? listing.$defs : {};
+  const reference = String(node.$ref);
   const named = reference.startsWith(DEFINITIONS)
-    ? definitions[reference.slice(DEFINITIONS.length)]
+    ? readFields(listing, '$defs')[reference.slice(DEFINITIONS.length)]
     : undefined;
-  if (!isRecord(named)) {
-    return node;
-  }
-  return named;
+  return isRecord(named) ? named : node;
 };
 
 /** Whether a node's `$ref` names a schema outside its standalone listing, which no reader may fetch. */
@@ -112,16 +109,10 @@ export type SchemaAt = readonly [schema: unknown, path: string];
 /** The schemas directly below a node, in the order it declares them. */
 const schemasBelow = (node: JsonSchema, path: string): SchemaAt[] => {
   const named = Object.entries(SCHEMA_MAPS).flatMap(([key, buildPath]) =>
-    Object.entries(isRecord(node[key]) ? node[key] : {}).map(([name, child]): SchemaAt => [
-      child,
-      buildPath(path, name),
-    ]),
+    Object.entries(readFields(node, key)).map(([name, child]): SchemaAt => [child, buildPath(path, name)]),
   );
   const choices = SCHEMA_LISTS.flatMap((key) =>
-    (Array.isArray(node[key]) ? node[key] : []).map((child, index): SchemaAt => [
-      child,
-      `${path} (choice ${index + 1})`,
-    ]),
+    readList(node[key]).map((child, index): SchemaAt => [child, `${path} (choice ${index + 1})`]),
   );
   const positions = ([node.items, node.prefixItems].find(Array.isArray) ?? []).map(
     (child, index): SchemaAt => [child, `${path}[${index}]`],
@@ -142,13 +133,13 @@ const schemasBelow = (node: JsonSchema, path: string): SchemaAt[] => {
 export interface SchemaPlace {
   readonly node: unknown;
   readonly path: string;
-  readonly parent?: JsonSchema;
+  readonly parent: JsonSchema | undefined;
 }
 /** A schema and each one below it, once, in the order they are declared. */
 export const schemaPlaces = (listing: unknown, root: string): SchemaPlace[] => {
   const seen = new Set<unknown>();
-  const placesFrom = (place: SchemaPlace): SchemaPlace[] => {
-    const { node, path } = place;
+  const collectPlaces = (node: unknown, path: string, parent?: JsonSchema): SchemaPlace[] => {
+    const place = { node, path, parent };
     if (!isRecord(node)) {
       return [place];
     }
@@ -156,27 +147,20 @@ export const schemaPlaces = (listing: unknown, root: string): SchemaPlace[] => {
       return [];
     }
     seen.add(node);
-    const below = schemasBelow(node, path);
-    return [place, ...below.flatMap(([child, at]) => placesFrom({ node: child, path: at, parent: node }))];
+    return [place, ...schemasBelow(node, path).flatMap(([child, at]) => collectPlaces(child, at, node))];
   };
-  return placesFrom({ node: listing, path: root });
+  return collectPlaces(listing, root);
 };
 
 /** The fewest fields with which an object that two places say needs a name. A smaller one says itself. */
 export const NAMED_FROM = 4;
 /** What a schema admits, as text: two that differ only in their words have the same one. */
-const withoutAnnotations = (value: unknown): unknown => {
-  if (Array.isArray(value)) {
-    return value.map(withoutAnnotations);
-  }
-  return isRecord(value)
-    ? Object.fromEntries(
-        Object.entries(value).flatMap(([key, held]) =>
-          ANNOTATIONS.has(key) && typeof held !== 'object' ? [] : [[key, withoutAnnotations(held)]],
-        ),
-      )
-    : value;
-};
+const withoutAnnotations = (value: unknown): unknown =>
+  copyTree(value, (node) =>
+    Object.fromEntries(
+      Object.entries(node).filter(([key, held]) => !ANNOTATIONS.has(key) || typeof held === 'object'),
+    ),
+  );
 /**
  * The objects that have no `$id` and that several places say, each with its places. The document writes it
  * whole in each one, and a generated client gives each a type of its own.
@@ -190,7 +174,7 @@ export const repeatedObjects = (schemas: readonly SchemaAt[]): string[][] => {
     }
     if (typeof node.$id === 'string') {
       named.add(node.$id);
-    } else if (Object.keys(isRecord(node.properties) ? node.properties : {}).length >= NAMED_FROM) {
+    } else if (Object.keys(readFields(node, 'properties')).length >= NAMED_FROM) {
       const shape = canonical(withoutAnnotations(node));
       const known = places.getOrInsert(shape, []);
       known.push(path);
@@ -251,7 +235,7 @@ const withoutNames = (schema: unknown): unknown => {
   }
   const admitted = Object.entries({
     ...schema,
-    ...schemasIn(schema, (below) => withoutNames(below)),
+    ...changeSchemas(schema, withoutNames),
   }).filter(([key]) => key !== '$id' && key !== 'secret' && !ANNOTATIONS.has(key) && !key.startsWith('x-'));
   const { const: only, ...standard } = standardValues(
     standardTuple(standardMap(Object.fromEntries(admitted))),
@@ -276,18 +260,14 @@ export const readShape = (schema: unknown): string =>
 /** What was already published of each object: as a schema, and as the schemas of several names. */
 type Published = Readonly<Record<'schema' | 'names', Map<object, unknown>>> & {
   /** The own words of each shared schema, by its `$id`. */
-  readonly words?: Map<string, JsonSchema>;
+  readonly words: Map<string, JsonSchema>;
 };
 
 /**
  * A copy as its readers get it: without `secret`, and each map, tuple and list of values as the standard
  * writes one. `named` is whether the keys are names of schemas.
  */
-const published = (
-  node: unknown,
-  known: Published = { schema: new Map(), names: new Map() },
-  named = false,
-): unknown => {
+const published = (node: unknown, known: Published, named = false): unknown => {
   if (Array.isArray(node)) {
     return node.map((element) => published(element, known));
   }
@@ -312,7 +292,7 @@ const published = (
   copies.set(node, copy);
   const words = ownWords(node);
   if (words && typeof node.$id === 'string') {
-    known.words?.set(node.$id, words);
+    known.words.set(node.$id, words);
   }
   return copy;
 };
@@ -338,11 +318,8 @@ type Scope = ReadonlyMap<string, string>;
 
 /** Whether a schema is TypeBox's Cyclic: a reference to one of the definitions it carries. */
 const isCyclic = (schema: JsonSchema): schema is JsonSchema & { $ref: string; $defs: JsonSchema } => {
-  const definitions = schema.$defs as JsonSchema | undefined;
-  const cyclic = Boolean(
-    definitions && typeof schema.$ref === 'string' && Object.hasOwn(definitions, schema.$ref),
-  );
-  return cyclic;
+  const { $ref: reference, $defs: definitions } = schema;
+  return isRecord(definitions) && typeof reference === 'string' && Object.hasOwn(definitions, reference);
 };
 
 /** A schema's fields that decide which values validate, and those that only describe one use of it. */
@@ -359,22 +336,18 @@ const hasSameFields = (one: JsonSchema, other: JsonSchema): boolean => {
   return names.length === Object.keys(other).length && names.every((name) => one[name] === other[name]);
 };
 
-/** A reference outside any definition, resolved once every variant is known. */
-const pending = (id: string): string => `${PLACEHOLDER}${id}`;
-
 /** A value's JSON with sorted keys, so two equal schemas have one text. */
 export const canonical = (value: unknown): string => {
   if (Array.isArray(value)) {
     const elements = value.map(canonical).join(',');
     return `[${elements}]`;
   }
-  if (value && typeof value === 'object') {
-    const fields = value as Record<string, unknown>;
+  if (isRecord(value)) {
     // By code unit: a locale's order would load its collation data while every isolate starts.
-    const members = Object.keys(fields)
-      .filter((key) => fields[key] !== undefined)
+    const members = Object.keys(value)
+      .filter((key) => value[key] !== undefined)
       .toSorted()
-      .map((key) => `${JSON.stringify(key)}:${canonical(fields[key])}`)
+      .map((key) => `${JSON.stringify(key)}:${canonical(value[key])}`)
       .join(',');
     return `{${members}}`;
   }
@@ -382,22 +355,15 @@ export const canonical = (value: unknown): string => {
 };
 
 /** Every object found in a value, each once, itself included and first, whatever lists and fields it is below. */
-const objectsIn = (value: unknown): JsonSchema[] => {
-  const seen = new Set<object>();
-  const visit = (held: unknown): void => {
-    if (!held || typeof held !== 'object' || seen.has(held)) {
-      return;
-    }
-    seen.add(held);
-    for (const child of Object.values(held)) {
-      visit(child);
-    }
-  };
-  visit(value);
-  return [...seen].filter((held): held is JsonSchema => !Array.isArray(held));
+const collectObjects = (value: unknown, seen = new Set<object>()): JsonSchema[] => {
+  if (typeof value !== 'object' || value === null || seen.has(value)) {
+    return [];
+  }
+  seen.add(value);
+  const below = Object.values(value).flatMap((held) => collectObjects(held, seen));
+  return isRecord(value) ? [value, ...below] : below;
 };
 
-const COMPONENTS = '#/components/schemas/';
 /** What each component says of itself: its own words, or those that all its references share. */
 const componentWords = (nodes: readonly JsonSchema[], own: ReadonlyMap<string, JsonSchema>) => {
   const uses = Map.groupBy(
@@ -412,8 +378,8 @@ const componentWords = (nodes: readonly JsonSchema[], own: ReadonlyMap<string, J
     );
   return new Map([...uses].map(([id, held]) => [id, own.get(id) ?? wordsInAll(held)]));
 };
-/** A copy of a value where a reference says only what its component does not. */
-const withoutRepeats = (value: unknown, words: ReadonlyMap<string, JsonSchema>): unknown => {
+/** A copy of a value where a reference says only what its component does not. `named` is as in `published`. */
+const withoutRepeats = (value: unknown, words: ReadonlyMap<string, JsonSchema>, named = false): unknown => {
   if (Array.isArray(value)) {
     return value.map((element) => withoutRepeats(element, words));
   }
@@ -426,38 +392,29 @@ const withoutRepeats = (value: unknown, words: ReadonlyMap<string, JsonSchema>):
     Object.entries(value).flatMap(([key, held]) =>
       said && key in said && canonical(said[key]) === canonical(held)
         ? []
-        : [[key, holdsData(key) ? held : withoutRepeats(held, words)]],
+        : [
+            [
+              key,
+              !named && holdsData(key)
+                ? held
+                : withoutRepeats(held, words, !named && Object.hasOwn(SCHEMA_MAPS, key)),
+            ],
+          ],
     ),
   );
 };
 
 /** Every plain `$id` the values name, which bundling makes components of. */
-export const schemaIds = (schemas: readonly unknown[]): Set<string> => {
-  const ids = new Set<string>();
-  for (const { $id: id } of objectsIn(schemas)) {
-    if (typeof id === 'string' && SCHEMA_ID.test(id)) {
-      ids.add(id);
-    }
-  }
-  return ids;
-};
+export const schemaIds = (schemas: readonly unknown[]): Set<string> =>
+  new Set(
+    collectObjects(schemas)
+      .map(({ $id: id }) => id)
+      .filter((id): id is string => typeof id === 'string' && SCHEMA_ID.test(id)),
+  );
 
 /** A copy of a value with every `$ref` passed through `replace`. */
-const replaceReferences = (value: unknown, replace: (reference: string) => string): unknown => {
-  if (Array.isArray(value)) {
-    return value.map((element) => replaceReferences(element, replace));
-  }
-  if (!value || typeof value !== 'object') {
-    return value;
-  }
-  const replaced = Object.fromEntries(
-    Object.entries(value).map(([key, child]) => [
-      key,
-      key === '$ref' && typeof child === 'string' ? replace(child) : replaceReferences(child, replace),
-    ]),
-  );
-  return replaced;
-};
+const replaceReferences = (value: unknown, replace: (reference: string) => string): unknown =>
+  copyTree(value, (node) => (typeof node.$ref === 'string' ? { ...node, $ref: replace(node.$ref) } : node));
 
 /**
  * Bundles `$id`-named schemas (TypeBox Cyclic/Ref) into components so that every reference in an OpenAPI
@@ -505,16 +462,16 @@ export const bundleSchemas = (
   };
 
   /** A reference to the component a named schema is, which registers its one shape the first time. */
-  const rewriteNamed = ({ $id: id, ...rest }: JsonSchema & { $id: string }, scope: Scope): object => {
+  const rewriteNamed = (id: string, { $id: _id, ...rest }: JsonSchema, scope: Scope): object => {
     const { constraints, annotations } = splitAnnotations(rest);
-    const target = `#/components/schemas/${id}`;
+    const target = `${COMPONENTS}${id}`;
     const same = settled.get(id);
     if (same !== undefined && hasSameFields(same, constraints)) {
       return { $ref: target, ...annotations };
     }
     const around = borrowed;
     borrowed = new Set();
-    const self = `#/components/schemas/${PLACEHOLDER}self`;
+    const self = `${COMPONENTS}${PLACEHOLDER}self`;
     const shaped = rewrite(constraints, new Map([...scope, [id, self]]));
     const shape = canonical(shaped);
     const known = shapes.get(id);
@@ -543,7 +500,7 @@ export const bundleSchemas = (
       const known = scope.get(child);
       awaitsDefinition ||= known === undefined;
       borrowed.add(child);
-      return known ?? pending(child);
+      return known ?? `${PLACEHOLDER}${child}`;
     }
     return rewrite(child, scope);
   };
@@ -556,20 +513,18 @@ export const bundleSchemas = (
     if (Array.isArray(value)) {
       return value.map((element) => rewrite(element, scope));
     }
-    if (!value || typeof value !== 'object') {
+    if (!isRecord(value)) {
       return value;
     }
-    const record = value as JsonSchema;
-    if (isCyclic(record)) {
-      return rewriteCyclic(record, scope);
+    if (isCyclic(value)) {
+      return rewriteCyclic(value, scope);
     }
-    if (typeof record.$id === 'string' && ids.has(record.$id)) {
-      return rewriteNamed({ ...record, $id: record.$id }, scope);
+    if (typeof value.$id === 'string' && ids.has(value.$id)) {
+      return rewriteNamed(value.$id, value, scope);
     }
-    const rewrittenRecord = Object.fromEntries(
-      Object.entries(record).map(([key, child]) => [key, rewriteField(key, child, scope)]),
+    return Object.fromEntries(
+      Object.entries(value).map(([key, child]) => [key, rewriteField(key, child, scope)]),
     );
-    return rewrittenRecord;
   };
 
   const rewritten = schemas.map((schema, index) => {
@@ -585,10 +540,8 @@ export const bundleSchemas = (
       return reference;
     }
     const id = reference.slice(PLACEHOLDER.length);
-    if (!shapes.has(id)) {
-      throw new TypeError(`Schema reference "${id}" does not name exactly one definition.`);
-    }
-    return `#/components/schemas/${id}`;
+    refuse(!shapes.has(id), `Schema reference "${id}" does not name exactly one definition.`);
+    return `${COMPONENTS}${id}`;
   };
   for (const [name, schema] of Object.entries(components)) {
     components[name] = replaceReferences(schema, resolve);
@@ -596,7 +549,7 @@ export const bundleSchemas = (
   const bundled = awaitsDefinition
     ? rewritten.map((schema) => replaceReferences(schema, resolve))
     : rewritten;
-  const said = componentWords(objectsIn([bundled, components]), words);
+  const said = componentWords(collectObjects([bundled, components]), words);
   return {
     values: bundled.map((schema) => withoutRepeats(schema, said)),
     components: Object.fromEntries(
@@ -613,38 +566,21 @@ export const bundleSchemas = (
  * resolves no components meets, the same as before the schema was named.
  */
 const inlineSchemaNames = (value: unknown): unknown => {
-  const nodes = objectsIn(value);
+  const nodes = collectObjects(value);
   if (!nodes.some((node) => '$id' in node)) {
     return value;
   }
   const references = new Set(nodes.map(({ $ref: reference }) => reference));
-  /** A copy of a node without the `$id`s nothing refers to. */
-  const strip = (node: unknown): unknown => {
-    if (Array.isArray(node)) {
-      return node.map(strip);
-    }
-    if (!node || typeof node !== 'object') {
-      return node;
-    }
-    const kept = Object.fromEntries(
-      Object.entries(node)
-        .filter(
-          ([key, child]) =>
-            !(key === '$id' && typeof child === 'string' && SCHEMA_ID.test(child) && !references.has(child)),
-        )
-        .map(([key, child]) => [key, strip(child)]),
-    );
-    return kept;
-  };
-  return strip(value);
+  return copyTree(value, (node) => {
+    const { $id: id, ...unnamed } = node;
+    return typeof id === 'string' && SCHEMA_ID.test(id) && !references.has(id) ? unnamed : node;
+  });
 };
 
 /** Points each component reference at the schema's own `$defs`. */
 const local = (node: unknown): unknown =>
   replaceReferences(node, (reference) =>
-    reference.startsWith('#/components/schemas/')
-      ? `#/$defs/${reference.slice('#/components/schemas/'.length)}`
-      : reference,
+    reference.startsWith(COMPONENTS) ? reference.replace(COMPONENTS, DEFINITIONS) : reference,
   );
 
 /** The longest listing that writes each named definition where it is used, in characters. */
@@ -658,8 +594,8 @@ const inlineLength = ({ values, components }: ReturnType<typeof bundleSchemas>):
   const lengths = new Map<string, number>();
   const measureSchema = (schema: unknown): number => {
     let { length } = JSON.stringify(schema);
-    for (const { $ref: reference } of objectsIn(schema)) {
-      const name = typeof reference === 'string' ? reference.replace('#/components/schemas/', '') : '';
+    for (const { $ref: reference } of collectObjects(schema)) {
+      const name = typeof reference === 'string' ? reference.replace(COMPONENTS, '') : '';
       const component = components[name];
       if (component !== undefined && !lengths.has(name)) {
         lengths.set(name, 0);
@@ -683,7 +619,5 @@ export const standaloneSchema = (value: unknown): unknown => {
   if (Object.keys(components).length === 0) {
     return values[0];
   }
-  const schema = local(values[0]) as Record<string, unknown>;
-  const definitions = local(components);
-  return { ...schema, $defs: definitions };
+  return { ...(local(values[0]) as JsonSchema), $defs: local(components) };
 };

@@ -8,7 +8,7 @@ import { unheard } from '../core/internal/wait';
 const BUILT = 'script[type="module"][src^="/assets/"], script[type="importmap"]';
 
 /** The files of its version that a page names, one name for each and the whole map as another. */
-const filesNamedIn = (page: Document): string[] =>
+const readFileNames = (page: Document): string[] =>
   [...page.querySelectorAll(BUILT)].map((script) => script.getAttribute('src') ?? script.textContent);
 
 /** Loads the app again when the site now names files that this page was not opened with. */
@@ -17,8 +17,8 @@ const compareWithTheSite = async (): Promise<void> => {
   if (!answer.ok) {
     return;
   }
-  const opened = filesNamedIn(document);
-  const current = filesNamedIn(new DOMParser().parseFromString(await answer.text(), 'text/html'));
+  const opened = readFileNames(document);
+  const current = readFileNames(new DOMParser().parseFromString(await answer.text(), 'text/html'));
   if (current.some((name) => !opened.includes(name))) {
     location.reload();
   }

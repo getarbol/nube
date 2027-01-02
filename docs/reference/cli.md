@@ -9,6 +9,7 @@ specified, commands work in the current directory. Pass `--json` for machine-rea
 | `bun create nube acme`                             | Create a workspace with its first app in `apps/acme`, asking what it serves; `--yes` takes the defaults                               |
 | `bun create nube apps/laboratory`                  | Inside a workspace, add an app to it                                                                                                  |
 | `bun create nube acme --no-monorepo`               | Create one project on its own; `--no-web` and `--no-mcp` leave those out                                                              |
+| `bun create nube acme-insurer --payer`             | Create an integration with a payer, with what is left to write marked; `--authorizations` adds what it authorized                     |
 | `nube init <dir> [--package-manager pnpm]`         | The same with the installed version, for `bun` unless you say `pnpm` or `npm`                                                         |
 | `nube gen route get '/v1/notes/$noteId'`           | Write a route and the function it calls, in `lib/notes/`; `--mcp` makes it an MCP tool too, and `--tool read_note` one with that name |
 | `nube gen tool find-notes`                         | Write a tool only agents call                                                                                                         |

@@ -134,7 +134,7 @@ const pascal = (text: string): string =>
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
     .join('');
 /** A name with the capitals its publisher gives it: `PractitionerRole`, of `us-core-practitionerrole`. */
-const casedAs = (text: string, name: string, type: string): string => {
+const matchCase = (text: string, name: string, type: string): string => {
   const at = name.toLowerCase().indexOf(text.toLowerCase());
   return at === -1 ? text.replace(new RegExp(type, 'iv'), type) : name.slice(at, at + text.length);
 };
@@ -173,7 +173,7 @@ const GUIDES: Record<string, Guide> = {
     version: '2.0.1',
     source: { package: 'https://hl7.org/fhir/uv/ips/2.0.1/package.tgz' },
     license: 'HL7, CC0 1.0',
-    toName: ({ id, name, type }) => `${casedAs(pascal(id.replace('-uv-ips', '')), name, type)}IPS`,
+    toName: ({ id, name, type }) => `${matchCase(pascal(id.replace('-uv-ips', '')), name, type)}IPS`,
     profiles: () => false,
     documents: { SummaryIPS: 'Bundle-uv-ips' },
     documentTitle: () => 'International Patient Summary',
@@ -184,7 +184,7 @@ const GUIDES: Record<string, Guide> = {
     version: '9.0.0',
     source: { package: 'https://hl7.org/fhir/us/core/STU9/package.tgz' },
     license: 'HL7, CC0 1.0',
-    toName: ({ id, name, type }) => `UsCore${casedAs(pascal(id.replace('us-core-', '')), name, type)}`,
+    toName: ({ id, name, type }) => `UsCore${matchCase(pascal(id.replace('us-core-', '')), name, type)}`,
     profiles: ({ type }) => type !== 'Extension',
     documents: {},
     documentTitle: (short) => short,
@@ -295,7 +295,7 @@ const isEmpty = (rule: Rule): boolean =>
   Object.keys(rule).every((key) => key === 'list' || key === 'modifies' || (key === 'min' && rule.min === 0));
 
 /** The types FHIR lets a choice have, by its place in its own type: `Observation.value[x]`. */
-const choicesAt = (path: string): string[] => {
+const listChoices = (path: string): string[] => {
   const [type = '', ...names] = path.split('.');
   const choice = names.pop()?.replace('[x]', '') ?? '';
   let held = (fhir as unknown as Record<string, Shape | undefined>)[type];
@@ -312,7 +312,7 @@ const choicesAt = (path: string): string[] => {
 const typesTaken = ({ id, max, base, type = [] }: Element): string[] => {
   const taken =
     id.endsWith('[x]') && max !== '0' ? type.map(({ code }) => pascal(readLastSegment(code))) : [];
-  const all = choicesAt(base?.path ?? '');
+  const all = listChoices(base?.path ?? '');
   // The value of an extension is of any type, and FHIR lists none.
   return all.length > 0 && taken.length >= all.length ? [] : taken;
 };
@@ -321,12 +321,23 @@ const typesTaken = ({ id, max, base, type = [] }: Element): string[] => {
 const withCommon = (ofList: Record<string, Rule>, slice: Rule): Rule =>
   Object.keys(ofList).length === 0 ? slice : { ...slice, parts: { ...ofList, ...slice.parts } };
 
+/** What is left to say of a field that the guide has no place for. */
+const withoutDetails = ({ max, modifies }: Rule): Rule => ({ max, ...(modifies ? { modifies } : {}) });
+/**
+ * Whether a field is of a choice that the guide has no place for: `multipleBirthBoolean`, of
+ * `multipleBirth[x]`.
+ */
+const isOfAbsentChoice = (fields: Record<string, Rule>, name: string): boolean =>
+  Object.entries(fields).some(
+    ([choice, { max }]) =>
+      max === 0 && choice.endsWith('[x]') && new RegExp(`^${choice.slice(0, -3)}[A-Z]`, 'v').test(name),
+  );
 /** A rule without what says nothing, and with the code of each coding whose system the guide fixes. */
 const pruned = ({ parts: fields = {}, slices: kinds = {}, ...own }: Rule): Rule => {
   const parts = Object.fromEntries(
     Object.entries(fields).flatMap(([name, part]) => {
-      const kept = pruned(part);
-      return isEmpty(kept) ? [] : [[name, kept]];
+      const kept = part.max === 0 ? withoutDetails(part) : pruned(part);
+      return isEmpty(kept) || isOfAbsentChoice(fields, name) ? [] : [[name, kept]];
     }),
   );
   if (parts.system?.only !== undefined && parts.value === undefined) {
@@ -458,7 +469,16 @@ class RuleTexts {
   }
 
   /** What an element holds, as the text of a literal, with a place for each rule inside it. */
-  writeText(held: object): string {
+  writeText(held: Rule): string {
+    const { min, max, only, ...others } = held;
+    if (Object.keys(others).length === 0) {
+      if (max === 0) {
+        return 'ABSENT';
+      }
+      if (min === 1 && max === undefined) {
+        return only === undefined ? 'REQUIRED' : `fixed(${JSON.stringify(only)})`;
+      }
+    }
     const fields = Object.entries(held).map(([key, inner]: [string, unknown]) => {
       if (key === 'parts' || key === 'slices') {
         return `${key}: ${this.writeFields(inner as Record<string, Rule>)}`;
@@ -516,6 +536,9 @@ class RuleTexts {
 const everyConcept = (concepts: Concept[]): Concept[] =>
   concepts.flatMap((concept) => [concept, ...everyConcept(concept.concept ?? [])]);
 
+/** The type of one code of a constant that lists them. */
+const codeType = (constant: string): string => `(typeof ${constant})[number][0]`;
+
 /** A guide as the text of its module. */
 const writeModule = (guide: Guide, resources: Resource[]): string => {
   const kept = <Type extends Resource['resourceType']>(type: Type) =>
@@ -535,8 +558,6 @@ const writeModule = (guide: Guide, resources: Resource[]): string => {
   /** The constants of the module that its profiles name, each after those it names itself. */
   const constants = new Map<string, string>();
 
-  /** The codes of each constant that has them. */
-  const codesIn = new Map<string, [code: string, display: string][]>();
   /** The types of FHIR that the module names, and those whose schema it needs. */
   const types = new Set<string>();
   const schemas = new Set<string>();
@@ -560,8 +581,7 @@ const writeModule = (guide: Guide, resources: Resource[]): string => {
       return undefined;
     }
     const name = `codes${pascal(readLastSegment(url))}`;
-    codesIn.set(name, codes as [string, string][]);
-    constants.set(name, `const ${name}: Codes = ${JSON.stringify(codes)};`);
+    constants.set(name, `const ${name} = ${JSON.stringify(codes)} as const;`);
     // One that the guide makes and takes whole is also of whoever writes a visit, once for each system.
     const list = pascal(readLastSegment(system?.url ?? ''));
     if (
@@ -569,11 +589,10 @@ const writeModule = (guide: Guide, resources: Resource[]): string => {
       codes.length === all.length &&
       !constants.has(list)
     ) {
-      const type = codes.map(([code]) => `'${code}'`).join(' | ');
       constants.set(
         list,
         `/** The codes of \`${list}\`: ${system.url}. */
-export const ${list}: CodeList<${type}> = defineCodeList('${list}', '${system.url}', ${name});`,
+export const ${list}: CodeList<${codeType(name)}> = defineCodeList('${list}', '${system.url}', ${name});`,
       );
     }
     return { [CONSTANT]: name };
@@ -634,8 +653,7 @@ export const ${list}: CodeList<${type}> = defineCodeList('${list}', '${system.ur
     const rule = parts[`value${pascal(type.code)}`];
     if (type.code === 'Coding' || type.code === 'CodeableConcept') {
       const codes = rule?.codes ?? rule?.parts?.coding?.codes;
-      const listed = codes && codesIn.get(codes[CONSTANT]);
-      return listed ? [listed.map(([code]) => `'${code}'`).join(' | ')] : ['Coding', true];
+      return codes ? [codeType(codes[CONSTANT])] : ['Coding', true];
     }
     const primitive = PRIMITIVES[type.code] ?? (/^[a-z]/v.test(type.code) ? 'string' : undefined);
     if (!primitive) {
@@ -716,7 +734,7 @@ export const ${name}: FhirSchema<${name}> = defineProfile(${type}, { name: '${na
   };
 
   /** The profiles of the guide that a profile points to, but for another document. */
-  const pointedBy = ({ snapshot }: Definition): Definition[] =>
+  const listPointed = ({ snapshot }: Definition): Definition[] =>
     snapshot.element
       .flatMap(({ type = [] }) => type.flatMap(({ targetProfile = [] }) => targetProfile))
       .flatMap((address) => findDefinition(address) ?? [])
@@ -740,15 +758,15 @@ export const ${name}: FhirSchema<${name}> = defineProfile(${type}, { name: '${na
   };
   /** The fields of a document, as an interface: what its first page names, and each of its sections. */
   const documentFields = ({ snapshot }: Definition): string[] => {
-    const elementAt = (id: string): Element | undefined =>
+    const findElement = (id: string): Element | undefined =>
       snapshot.element.find((held) => held.id === `Composition.${id}`);
-    const isAsked = (id: string): boolean => (elementAt(id)?.min ?? 0) > 0;
+    const isAsked = (id: string): boolean => (findElement(id)?.min ?? 0) > 0;
     const arrayType = (type: string): string => (type.includes(' | ') ? `(${type})[]` : `${type}[]`);
     /** A field with what an editor says of it. */
     const said = (words: string, field: string): string => `/** ${words} */\n${field}`;
-    const only = readFixedValue(elementAt('status') ?? ({} as Element));
-    const author = pointedTypes([elementAt('author')].flatMap((held) => held ?? []));
-    const refused = ['encounter', 'relatesTo'].filter((id) => elementAt(id)?.max === '0');
+    const only = readFixedValue(findElement('status') ?? ({} as Element));
+    const author = pointedTypes([findElement('author')].flatMap((held) => held ?? []));
+    const refused = ['encounter', 'relatesTo'].filter((id) => findElement(id)?.max === '0');
     if (isAsked('encounter')) {
       types.add('Encounter');
     }
@@ -786,7 +804,7 @@ export const ${name}: FhirSchema<${name}> = defineProfile(${type}, { name: '${na
         const field = readLastSegment(
           name.replace(/^section:section(.)/v, (_whole, first: string) => first.toLowerCase()),
         );
-        const entry = elementAt(`${name}.entry`);
+        const entry = findElement(`${name}.entry`);
         const entries = snapshot.element.filter(
           (held) =>
             held.id === `Composition.${name}.entry` ||
@@ -795,10 +813,10 @@ export const ${name}: FhirSchema<${name}> = defineProfile(${type}, { name: '${na
         const sliced = entries.filter((held) => held.id !== entry?.id);
         const type = arrayType(pointedTypes(sliced.length > 0 ? sliced : entries));
         // When the guide fixes the reason, an empty list says it.
-        const fixedReason = readFixedValue(elementAt(`${name}.emptyReason.coding.code`) ?? ({} as Element));
+        const fixedReason = readFixedValue(findElement(`${name}.emptyReason.coding.code`) ?? ({} as Element));
         const takesReason =
-          elementAt(`${name}.emptyReason`)?.max !== '0' && entry?.min === 0 && fixedReason === undefined;
-        const code = readFixedValue(elementAt(`${name}.code`) ?? ({} as Element)) as
+          findElement(`${name}.emptyReason`)?.max !== '0' && entry?.min === 0 && fixedReason === undefined;
+        const code = readFixedValue(findElement(`${name}.code`) ?? ({} as Element)) as
           | { coding?: Concept[] }
           | undefined;
         const [coding] = code?.coding ?? [];
@@ -811,12 +829,12 @@ export const ${name}: FhirSchema<${name}> = defineProfile(${type}, { name: '${na
   const writeDocument = (name: string, id: string): void => {
     const bundle = [...definitions.values()].find((held) => held.id === id);
     const elements = bundle?.snapshot.element ?? [];
-    const definitionsAt = (addresses: string[]): Definition[] =>
+    const findDefinitions = (addresses: string[]): Definition[] =>
       addresses.flatMap((address) => findDefinition(address) ?? []);
     const entries = listEntries(elements);
     const others = entries.filter(({ code }) => code !== 'Composition');
     const [first] = entries.flatMap(({ code, profile }) =>
-      code === 'Composition' ? definitionsAt(profile) : [],
+      code === 'Composition' ? findDefinitions(profile) : [],
     );
     if (!first || !bundle) {
       throw new Error(`${id} has no Composition.`);
@@ -825,7 +843,7 @@ export const ${name}: FhirSchema<${name}> = defineProfile(${type}, { name: '${na
     const { url } = bundle;
     const { short = '' } = first.snapshot.element.find((held) => held.id === 'Composition.title') ?? {};
     const listed = others.flatMap(({ code, profile }): (Definition | string)[] => {
-      const known = definitionsAt(profile);
+      const known = findDefinitions(profile);
       const ofHl7 = profile.flatMap((address) => HL7_PROFILES[address.split('|')[0] ?? ''] ?? []);
       const isBare = known.length + ofHl7.length === 0 && code !== 'Resource';
       if (isBare) {
@@ -834,11 +852,11 @@ export const ${name}: FhirSchema<${name}> = defineProfile(${type}, { name: '${na
       return isBare ? [code] : [...known, ...ofHl7];
     });
     const required = others.flatMap(({ profile, isAsked }) =>
-      isAsked ? definitionsAt(profile).slice(0, 1).map(guide.toName) : [],
+      isAsked ? findDefinitions(profile).slice(0, 1).map(guide.toName) : [],
     );
     // The Composition points to some that the list of the Bundle does not name, such as the Encounter of the RDA.
-    const pointed = pointedBy(first);
-    pointed.push(...pointed.filter(({ type }) => type === 'Encounter').flatMap(pointedBy));
+    const pointed = listPointed(first);
+    pointed.push(...pointed.filter(({ type }) => type === 'Encounter').flatMap(listPointed));
     const profiles = [...listed, ...pointed].map((held) =>
       typeof held === 'string' ? held : writeProfile(held),
     );
@@ -867,6 +885,7 @@ export const ${name}: DocumentSchema<${name}> = defineDocument({ name: '${name}'
   const isNamed = (name: string): boolean => all.some((text) => text.includes(name));
   const renames = `/** What the guide names in another way than HL7 and WHO do. */
 const renames = ${JSON.stringify(guide.renames)};`;
+  const shorthands = ['ABSENT', 'fixed', 'REQUIRED'].filter((name) => isNamed(name));
   const kinds = ['GuideExtension', 'CodeExtension'].filter((name) => isNamed(`: ${name}`));
   const kebab = (type: string): string => type.replaceAll(/\B[A-Z]/gv, '-$&').toLowerCase();
   const imported = [...schemas].toSorted().map((type) => `import { ${type} } from '../r4/${kebab(type)}';`);
@@ -882,7 +901,7 @@ ${typed.length > 0 ? `import type { ${typed.join(', ')} } from 'fhir/r4';\n` : '
 import type { FhirSchema } from '../fhir-object';
 ${imported.join('\n')}
 ${documents ? `import { defineDocument } from './document/document';\nimport type { DocumentParts, DocumentSchema } from './document/parts';\n` : ''}${kinds.length > 0 ? `import { defineExtension } from './extension';\nimport type { ${kinds.toSorted().join(', ')} } from './extension';\n` : ''}${isNamed('defineCodeList(') ? "import { defineCodeList } from './code-list';\nimport type { CodeList } from './code-list';\n" : ''}import { defineProfile } from './profile';
-${guide.registeredIds ? `import { registeredId } from '${guide.registeredIds}';\n` : ''}import type { ${isNamed(': Codes') ? 'Codes, ' : ''}ElementRule } from './rules';
+${guide.registeredIds ? `import { registeredId } from '${guide.registeredIds}';\n` : ''}${shorthands.length > 0 ? `import { ${shorthands.join(', ')} } from './rules';\n` : ''}import type { ElementRule } from './rules';
 ${isNamed('EmptyReason;') ? "import type { EmptyReason } from './section';\n" : ''}${isNamed(' VitalSigns,') ? "import { VitalSigns } from './vital-signs';\n" : ''}
 ${[...(guide.renames ? [renames] : []), ...all].join('\n')}
 `;

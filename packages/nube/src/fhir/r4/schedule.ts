@@ -3,7 +3,7 @@
 import type * as R4 from 'fhir/r4';
 
 import type { FhirSchema } from '../fhir-object';
-import { boolean, many, one, string } from '../fields';
+import { boolean, many, one, required, string } from '../fields';
 import { domainResource } from '../resource';
 import { CodeableConcept, Identifier, Period, Reference } from './datatypes';
 
@@ -15,8 +15,8 @@ export const Schedule: FhirSchema<Schedule> = domainResource("Schedule", "A cont
   serviceCategory: many(CodeableConcept, "High-level category."),
   serviceType: many(CodeableConcept, "Specific service."),
   specialty: many(CodeableConcept, "Type of specialty needed."),
-  actor: many(Reference, "Resource(s) that availability information is being provided for. Refers to: Patient, Practitioner, PractitionerRole, RelatedPerson, Device, HealthcareService, Location."),
+  actor: required(many(Reference, "Resource(s) that availability information is being provided for. Refers to: Patient, Practitioner, PractitionerRole, RelatedPerson, Device, HealthcareService, Location.")),
   planningHorizon: one(Period, "Period of time covered by schedule."),
   comment: one(string, "Comments on availability."),
-}), { required: ["actor"] });
+}));
 

@@ -5,13 +5,13 @@
  * there. CONTRIBUTING.md has the settings.
  */
 import { strict as assert } from 'node:assert';
-import { execFileSync, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 
 import { callTool, checkApp, checkService, eventually, isBehindAccess } from './check-app';
+import { installArchive, readJson, runCommand, tryCommand } from './project';
 
 /** Outside this repository, whose workspace a project of its own cannot be in. */
 const DIRECTORY = join(tmpdir(), 'nube-cloud');
@@ -20,10 +20,6 @@ const STARTER = join(DIRECTORY, 'project-nube-starter');
 const EXAMPLES = join(DIRECTORY, 'examples');
 /** The secrets the examples declare. Each build makes new ones, so only the check that follows it can come in. */
 const SECRETS = join(DIRECTORY, 'secrets.json');
-
-const inherit = (command: string, args: readonly string[], cwd: string): void => {
-  execFileSync(command, args, { cwd, stdio: 'inherit' });
-};
 
 /** Writes a file again with each text replaced, which has to be there. */
 const rewrite = (file: string, replacements: Readonly<Record<string, string>>): void => {
@@ -44,27 +40,21 @@ const rewrite = (file: string, replacements: Readonly<Record<string, string>>): 
 const buildOrigin = (worker: string) => `${worker}.example.workers.dev`;
 
 const buildStarter = (): void => {
-  inherit(
-    'node',
-    [
-      resolve('packages/create-nube/dist/index.js'),
-      STARTER,
-      '--name',
-      'project-nube-starter',
-      '--yes',
-      '--no-monorepo',
-    ],
-    resolve('.'),
-  );
-  const file = join(STARTER, 'package.json');
-  const manifest = JSON.parse(readFileSync(file, 'utf-8'));
-  manifest.dependencies['@arbol-ai/nube'] = `file:${ARCHIVE}`;
-  writeFileSync(file, `${JSON.stringify(manifest, null, 2)}\n`);
+  const creator = resolve('packages/create-nube/dist/index.js');
+  runCommand(resolve('.'), 'node', [
+    creator,
+    STARTER,
+    '--name',
+    'project-nube-starter',
+    '--yes',
+    '--no-monorepo',
+  ]);
+  installArchive(STARTER, ARCHIVE);
   rewrite(join(STARTER, 'nube.config.ts'), {
     'nube-starter.example.com': buildOrigin('project-nube-starter'),
   });
-  inherit('bun', ['install', '--ignore-scripts'], STARTER);
-  inherit('bun', ['run', 'verify'], STARTER);
+  runCommand(STARTER, 'bun', ['install', '--ignore-scripts']);
+  runCommand(STARTER, 'bun', ['run', 'verify']);
 };
 
 /**
@@ -93,7 +83,7 @@ const buildExample = (example: string): void => {
     "name: 'clinic-": "name: 'nube-clinic-",
   });
   cpSync(resolve('examples/tsconfig.json'), join(EXAMPLES, 'tsconfig.json'));
-  const { devDependencies } = JSON.parse(readFileSync(resolve('package.json'), 'utf-8'));
+  const { devDependencies } = readJson('package.json');
   writeFileSync(
     join(EXAMPLES, 'package.json'),
     JSON.stringify({ name: 'examples', private: true, workspaces: ['clinic', 'payer'], devDependencies }),
@@ -106,13 +96,13 @@ const buildExample = (example: string): void => {
   const declared = readFileSync(join(EXAMPLES, example, 'nube.config.ts'), 'utf-8');
   const own = Object.entries(secrets).filter(([name]) => declared.includes(`${name}: bindings.secret()`));
   writeFileSync(SECRETS, JSON.stringify(Object.fromEntries(own)), { mode: 0o600 });
-  inherit('bun', ['install', '--ignore-scripts'], EXAMPLES);
-  inherit('bun', ['x', 'vp', 'build'], join(EXAMPLES, example));
+  runCommand(EXAMPLES, 'bun', ['install', '--ignore-scripts']);
+  runCommand(join(EXAMPLES, example), 'bun', ['x', 'vp', 'build']);
 };
 
 /** Runs a command that ends in `cf`, which prints what it made, and answers the address it says. */
 const upload = (cwd: string, command: string, args: readonly string[]): string => {
-  const { status, stdout, stderr } = spawnSync(command, args, { cwd, encoding: 'utf-8' });
+  const { status, stdout, stderr } = tryCommand(cwd, command, args);
   // It says what it made beside its answer, on the other stream.
   const printed = `${stdout}${stderr}`;
   console.info(printed);
@@ -157,12 +147,12 @@ const exampleProject = (example: string, { path, key, tool, input, answer }: Age
     build: () => buildExample(example),
     deploy: () => upload(cwd, 'bunx', [...DEPLOY, ...secrets]),
     preview: () => {
-      inherit('bun', ['x', 'vp', 'build', '--mode', 'preview'], cwd);
+      runCommand(cwd, 'bun', ['x', 'vp', 'build', '--mode', 'preview']);
       return upload(cwd, 'bunx', ['cf', 'previews', 'deploy', '--prebuilt', '--mode', 'preview', ...secrets]);
     },
     check: async (url) => {
       await checkService(url, path);
-      const secret = (JSON.parse(readFileSync(SECRETS, 'utf-8')) as Record<string, string>)[key] ?? '';
+      const secret = (readJson(SECRETS) as Record<string, string>)[key] ?? '';
       await eventually(async () => assert.match(await callTool(url, secret, tool, input), answer));
       console.info(`${url} answered ${tool} to an agent with an API key.`);
     },
@@ -208,7 +198,7 @@ if (!project || (command !== 'build' && command !== 'deploy' && command !== 'pre
 if (command === 'build') {
   rmSync(DIRECTORY, { recursive: true, force: true });
   mkdirSync(DIRECTORY, { recursive: true });
-  inherit('bun', ['pm', 'pack', '--quiet', '--filename', ARCHIVE], resolve('packages/nube'));
+  runCommand(resolve('packages/nube'), 'bun', ['pm', 'pack', '--quiet', '--filename', ARCHIVE]);
   project.build();
 } else {
   const url = project[command]();

@@ -3,7 +3,7 @@
 import type * as R4 from 'fhir/r4';
 
 import type { FhirSchema } from '../fhir-object';
-import { date, dateTime, many, markdown, one, oneOf, string, uri } from '../fields';
+import { date, dateTime, listedCode, many, markdown, one, required, string, uri } from '../fields';
 import { domainResource } from '../resource';
 import { Annotation, CodeableConcept, ContactDetail, Identifier, Period, Reference, RelatedArtifact, UsageContext } from './datatypes';
 
@@ -17,7 +17,7 @@ export const Evidence: FhirSchema<Evidence> = domainResource("Evidence", "The Ev
   title: one(string, "Name for this evidence (human friendly)."),
   shortTitle: one(string, "Title for use in informal contexts."),
   subtitle: one(string, "Subordinate title of the Evidence."),
-  status: one(oneOf("draft", "active", "retired", "unknown"), "The status of this evidence."),
+  status: required(one(listedCode("draft", "active", "retired", "unknown"), "The status of this evidence.")),
   date: one(dateTime, "Date last changed."),
   publisher: one(string, "Name of the publisher (organization or individual)."),
   contact: many(ContactDetail, "Contact details for the publisher."),
@@ -35,8 +35,8 @@ export const Evidence: FhirSchema<Evidence> = domainResource("Evidence", "The Ev
   reviewer: many(ContactDetail, "Who reviewed the content."),
   endorser: many(ContactDetail, "Who endorsed the content."),
   relatedArtifact: many(RelatedArtifact, "Additional documentation, citations, etc."),
-  exposureBackground: one(Reference, "What population? Refers to: EvidenceVariable."),
+  exposureBackground: required(one(Reference, "What population? Refers to: EvidenceVariable.")),
   exposureVariant: many(Reference, "What exposure? Refers to: EvidenceVariable."),
   outcome: many(Reference, "What outcome? Refers to: EvidenceVariable."),
-}), { required: ["status", "exposureBackground"] });
+}));
 

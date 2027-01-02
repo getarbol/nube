@@ -23,7 +23,9 @@ import {
   listObjects,
   listPeople,
   pageOfTuples,
+  readId,
   takeInOrder,
+  toTupleName,
   writeTuples,
 } from './fga';
 import type { AskFga, Tuple } from './fga';
@@ -76,19 +78,26 @@ const USER_LENGTH = 512;
 /** That of who has a role: a group is an object too. */
 const HOLDER_LENGTH = { user: USER_LENGTH, group: OBJECT_LENGTH };
 
-/** A resource or a person as a tuple names them. */
-const toTupleName = ({ type, id }: Resource): string => `${type}:${id}`;
 /** Whether a store can hold it. Nobody was ever granted, nor given, what it cannot. */
 const isHeld = (named: Resource, length = OBJECT_LENGTH): boolean =>
   HELD_ID.test(named.id) && toTupleName(named).length <= length;
-/** The id in such a name. */
-const idIn = (name: string): string => name.slice(name.indexOf(':') + 1);
-/** Who calls, as a tuple names them: `user:auth0|ana`, or `service:<client id>`. */
-const callerName = ({ actorKind, actorId }: Principal): string =>
-  toTupleName({ type: actorKind, id: actorId });
-/** Whether a store can hold who calls. */
-const isCallerHeld = ({ actorKind, actorId }: Principal): boolean =>
-  isHeld({ type: actorKind, id: actorId }, USER_LENGTH);
+/**
+ * Who calls, as a tuple names them: `user:auth0|ana`, or `service:<client id>`. Undefined for one that no
+ * store can hold.
+ */
+const nameCaller = ({ actorKind, actorId }: Principal): string | undefined => {
+  const caller = { type: actorKind, id: actorId };
+  return isHeld(caller, USER_LENGTH) ? toTupleName(caller) : undefined;
+};
+/** The caller's organization, as a tuple names it. */
+const nameOrganization = ({ organizationId }: Principal): string =>
+  toTupleName({ type: ORGANIZATION, id: organizationId });
+/** What says that a resource is of the caller's organization, by what it is in or by itself. */
+const ownTuple = (principal: Principal, resource: Resource): Tuple => ({
+  user: nameOrganization(principal),
+  relation: ORGANIZATION,
+  object: toTupleName(resource),
+});
 /** Who has a role, as a tuple names them: a person, or all who are in a group. */
 const holderName = ({ type, id }: AccessGrant['subject']): string =>
   type === 'group' ? `group:${id}#${MEMBER}` : `user:${id}`;
@@ -109,22 +118,19 @@ const isPlacement = (tuple: Tuple, parents: readonly string[] = []): boolean =>
 /** Whether each resource is of the caller's organization. */
 const areOwn = async (
   ask: AskFga,
-  { organizationId }: Principal,
+  principal: Principal,
   resources: readonly Resource[],
 ): Promise<boolean[]> => {
-  const user = toTupleName({ type: ORGANIZATION, id: organizationId });
-  const asked = resources
-    .filter((resource) => resource.type !== ORGANIZATION && isHeld(resource))
-    .map(toTupleName);
+  const asked = resources.filter((resource) => resource.type !== ORGANIZATION && isHeld(resource));
   const answers = await holds(
     ask,
-    asked.map((resource) => ({ user, relation: ORGANIZATION, object: resource })),
+    asked.map((resource) => ownTuple(principal, resource)),
   );
   // An organization is asked of nobody: the caller's own is its token's.
   return resources.map((resource) =>
     resource.type === ORGANIZATION
-      ? resource.id === organizationId
-      : answers[asked.indexOf(toTupleName(resource))] === true,
+      ? resource.id === principal.organizationId
+      : answers[asked.indexOf(resource)] === true,
   );
 };
 
@@ -170,18 +176,19 @@ type Role = Pick<AccessPerson, 'role' | 'group'>;
  */
 const peopleOfOrganization = async (
   ask: AskFga,
-  { actorId, organizationId }: Principal,
+  principal: Principal,
   { listed, given, relation }: { listed: readonly string[]; given: readonly Tuple[]; relation: string },
 ): Promise<AccessPerson[]> => {
-  const own = given
-    .filter(({ user }) => user.startsWith('user:'))
-    .map(({ user, relation: role }) => [idIn(user), { role }] as const);
-  const named = new Map<string, Role>(own);
-  const isEveryoneNamed = listed.every((id) => named.has(id));
+  const own = new Map<string, Role>(
+    given
+      .filter(({ user }) => user.startsWith('user:'))
+      .map(({ user, relation: role }) => [readId(user), { role }]),
+  );
+  const isEveryoneNamed = listed.every((id) => own.has(id));
   const groups = isEveryoneNamed ? [] : given.filter(({ user }) => user.startsWith('group:'));
   // The caller's token says that they are of it, whether the store was told or not.
-  const others = listed.filter((id) => id !== actorId);
-  const organization = toTupleName({ type: ORGANIZATION, id: organizationId });
+  const others = listed.filter((id) => id !== principal.actorId);
+  const organization = nameOrganization(principal);
   const answers = await holds(ask, [
     ...others.map((id) => ({ user: `user:${id}`, relation: MEMBER, object: organization })),
     ...groups.map(({ user, object }) => ({ user, relation, object })),
@@ -191,7 +198,7 @@ const peopleOfOrganization = async (
   const able = groups.filter((_, index) => answers[others.length + index]);
   const ofGroups = await Promise.all(
     able.map(async ({ user, relation: role }) => {
-      const id = idIn(user).replace(`#${MEMBER}`, '');
+      const id = readId(user).replace(`#${MEMBER}`, '');
       const people = await listPeople(ask, { type: 'group', id, relation: MEMBER });
       // A store knows a group by its id alone.
       return people.map((person) => [person, { role, group: { id, name: id } }] as const);
@@ -222,7 +229,9 @@ const forget = async (
       });
       const children = found.filter(({ object }) => !seen.has(object));
       await Promise.all(
-        children.map(async ({ object }) => await forget(ask, { type, id: idIn(object) }, { parents, seen })),
+        children.map(
+          async ({ object }) => await forget(ask, { type, id: readId(object) }, { parents, seen }),
+        ),
       );
       // What was forgotten is in no page, so the first one holds others.
       isMore = next !== undefined && children.length > 0;
@@ -287,27 +296,18 @@ export const auth0Policy = <E = RegisteredEnv, S extends Auth0PolicySettings = A
     context: AccessContext<E>,
   ): Promise<string[]> => {
     const { principal } = context;
+    const user = nameCaller(principal);
     const isItself = resource.type === ORGANIZATION;
-    if (
-      !isHeld(resource) ||
-      !isCallerHeld(principal) ||
-      (isItself && resource.id !== principal.organizationId)
-    ) {
+    if (!isHeld(resource) || !user || (isItself && resource.id !== principal.organizationId)) {
       return [];
     }
     const { ask, relation } = openStore(context);
-    const named = { object: toTupleName(resource) };
-    const own = {
-      ...named,
-      user: toTupleName({ type: ORGANIZATION, id: principal.organizationId }),
-      relation: ORGANIZATION,
-    };
     const asked = actions.map((action) => ({
-      ...named,
-      user: callerName(principal),
+      user,
       relation: relation(action, resource.type),
+      object: toTupleName(resource),
     }));
-    const answers = await holds(ask, isItself ? asked : [...asked, own]);
+    const answers = await holds(ask, isItself ? asked : [...asked, ownTuple(principal, resource)]);
     const isOwn = isItself || answers.at(-1) === true;
     return isOwn ? actions.filter((_, index) => answers[index]) : [];
   };
@@ -322,24 +322,24 @@ export const auth0Policy = <E = RegisteredEnv, S extends Auth0PolicySettings = A
     },
     async search({ action, resource: { type, parent } }, context) {
       const { principal } = context;
-      if (!isCallerHeld(principal) || (parent && !isHeld(parent))) {
+      const user = nameCaller(principal);
+      if (!user || (parent && !isHeld(parent))) {
         return [];
       }
       const { ask, relation } = openStore(context);
-      const organization = toTupleName({ type: ORGANIZATION, id: principal.organizationId });
       /** What is in the parent, and nothing further down; without one, all that the organization has. */
       const inside = async (): Promise<string[]> => {
         if (!parent) {
-          return await listObjects(ask, { user: organization, relation: ORGANIZATION, type });
+          return await listObjects(ask, { user: nameOrganization(principal), relation: ORGANIZATION, type });
         }
         const [placed, [isOwn]] = await Promise.all([
           everyTuple(ask, { user: toTupleName(parent), relation: parent.type, object: `${type}:` }),
           areOwn(ask, principal, [parent]),
         ]);
-        return isOwn ? placed.map(({ object }) => idIn(object)) : [];
+        return isOwn ? placed.map(({ object }) => readId(object)) : [];
       };
       const [reached, own] = await Promise.all([
-        listObjects(ask, { user: callerName(principal), relation: relation(action.name, type), type }),
+        listObjects(ask, { user, relation: relation(action.name, type), type }),
         inside(),
       ]);
       const held = new Set(own);
@@ -408,7 +408,6 @@ export const auth0Policy = <E = RegisteredEnv, S extends Auth0PolicySettings = A
         return false;
       }
       const { ask } = openStore(context);
-      const organization = { type: ORGANIZATION, id: principal.organizationId };
       const isCaller = subject.type === 'user' && subject.id === principal.actorId;
       /** Whether whoever is given the role is of the organization. The caller's token says that they are. */
       const isOfOrganization = async (): Promise<boolean | undefined> => {
@@ -419,7 +418,7 @@ export const auth0Policy = <E = RegisteredEnv, S extends Auth0PolicySettings = A
           subject.type === 'group'
             ? await areOwn(ask, principal, [subject])
             : await holds(ask, [
-                { user: holderName(subject), relation: MEMBER, object: toTupleName(organization) },
+                { user: holderName(subject), relation: MEMBER, object: nameOrganization(principal) },
               ]);
         return is;
       };

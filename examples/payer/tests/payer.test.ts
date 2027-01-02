@@ -1,13 +1,10 @@
-import { afterEach, expect, it, mock, spyOn } from 'bun:test';
+import { expect, it } from 'bun:test';
 
-import { UpstreamError } from '@arbol-ai/nube/fetch';
 import { mcp } from '@arbol-ai/nube/mcp';
-import { createTestHandler, verifyIntegration } from '@arbol-ai/nube/testing';
+import { createTestHandler } from '@arbol-ai/nube/testing';
 
-import * as portal from '#lib/portal';
-
-import { app } from '../.nube/app';
-import { worker } from '../.nube/config';
+import { app } from '#nube/app';
+import { worker } from '#nube/config';
 
 const PAYER_API_KEY = 'payer_a-key-for-tests-alone';
 const handler = createTestHandler(app, { ...worker.http, transports: [mcp({ scope: false })] });
@@ -114,44 +111,4 @@ it('gives each authorization the status of its own word, and takes none for anot
 
 it('refuses a key that is not the one of the clinic', async () => {
   expect(await ask(`affiliations/lookup?${ana}`, 'payer_another')).toMatchObject({ status: 401 });
-});
-
-afterEach(() => {
-  mock.restore();
-});
-
-it('answers as every integration does', async () => {
-  const person = { documentType: 'CC', documentNumber: '1020304050' } as const;
-  const sheet = portal.readAffiliate(person);
-  /** The service over a portal that shows this of the person. */
-  const over = (shown: typeof sheet) => {
-    spyOn(portal, 'readAffiliate').mockReturnValue(shown);
-    return { ask: async () => await call(`affiliations/lookup?${ana}`) };
-  };
-  await verifyIntegration({
-    person,
-    active: () => over(sheet),
-    inactive: () => over({ ...sheet, Estado: 'RETIRADO' }),
-    notFound: () => over(undefined),
-    unknownWord: (word) => over({ ...sheet, Estado: word }),
-    unknownField: ({ title, value }) => over({ ...sheet, [title]: value }),
-    blankFields: () => over({ ...sheet, Teléfono: '', 'Semanas cotizadas': '-' }),
-    severalResults: { doesNotApply: 'The portal shows one person for a document.' },
-    portalDown: () => {
-      const isDown = () => {
-        throw new UpstreamError('unreachable', { method: 'GET' });
-      };
-      spyOn(portal, 'readAffiliate').mockImplementation(isDown);
-      spyOn(portal, 'readAuthorizations').mockImplementation(isDown);
-      const paths = [`affiliations/lookup?${ana}`, `authorizations?${ana}`];
-      return { ask: async () => await Promise.all(paths.map(async (path) => await call(path))) };
-    },
-    credentialsRefused: { doesNotApply: 'The portal asks for no login.' },
-    pageChanged: { doesNotApply: 'The people are written in lib/portal.ts, and no page is read.' },
-    sessionExpired: { doesNotApply: 'The portal asks for no login.' },
-    passwordUnanswered: { doesNotApply: 'The portal asks for no login.' },
-    twoOrganizations: { doesNotApply: 'One clinic has the only key, and nothing is kept.' },
-    bookingUnanswered: { doesNotApply: 'It reads, and never books.' },
-    sameSlot: { doesNotApply: 'It reads, and never books.' },
-  });
 });

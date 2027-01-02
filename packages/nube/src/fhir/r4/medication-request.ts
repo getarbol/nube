@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { boolean, canonical, dateTime, many, one, oneOf, unsignedInt, uri } from '../fields';
+import { boolean, canonical, choice, dateTime, listedCode, many, one, required, unsignedInt, uri } from '../fields';
 import { domainResource } from '../resource';
 import { Annotation, CodeableConcept, Dosage, Identifier, Period, Quantity, Reference } from './datatypes';
 
@@ -18,7 +18,7 @@ export const MedicationRequestDispenseRequestInitialFill: FhirSchema<MedicationR
 /** Medication supply authorization. */
 export type MedicationRequestDispenseRequest = R4.MedicationRequestDispenseRequest;
 export const MedicationRequestDispenseRequest: FhirSchema<MedicationRequestDispenseRequest> = backbone("MedicationRequestDispenseRequest", "Medication supply authorization.", () => ({
-  initialFill: one(MedicationRequestDispenseRequestInitialFill, "First fill details."),
+  initialFill: one(MedicationRequestDispenseRequestInitialFill),
   dispenseInterval: one(Quantity, "Minimum period of time between dispenses."),
   validityPeriod: one(Period, "Time period supply is authorized for."),
   numberOfRepeatsAllowed: one(unsignedInt, "Number of refills authorized."),
@@ -30,26 +30,23 @@ export const MedicationRequestDispenseRequest: FhirSchema<MedicationRequestDispe
 /** Any restrictions on medication substitution. */
 export type MedicationRequestSubstitution = R4.MedicationRequestSubstitution;
 export const MedicationRequestSubstitution: FhirSchema<MedicationRequestSubstitution> = backbone("MedicationRequestSubstitution", "Any restrictions on medication substitution.", () => ({
-  allowedBoolean: one(boolean, "Whether substitution is allowed or not."),
-  allowedCodeableConcept: one(CodeableConcept, "Whether substitution is allowed or not."),
+  allowed: required(choice({ boolean, CodeableConcept }, "Whether substitution is allowed or not.")),
   reason: one(CodeableConcept, "Why should (not) substitution be made."),
-}), { requiredChoices: { "allowed[x]": ["allowedBoolean", "allowedCodeableConcept"] } });
+}));
 
 /** An order or request for both supply of the medication and the instructions for administration of the medication to a patient. */
 export type MedicationRequest = R4.MedicationRequest;
 export const MedicationRequest: FhirSchema<MedicationRequest> = domainResource("MedicationRequest", "An order or request for both supply of the medication and the instructions for administration of the medication to a patient.", () => ({
   identifier: many(Identifier, "External ids for this request."),
-  status: one(oneOf("active", "on-hold", "cancelled", "completed", "entered-in-error", "stopped", "draft", "unknown"), "A code specifying the current state of the order."),
+  status: required(one(listedCode("active", "on-hold", "cancelled", "completed", "entered-in-error", "stopped", "draft", "unknown"), "A code specifying the current state of the order.")),
   statusReason: one(CodeableConcept, "Reason for current status."),
-  intent: one(oneOf("proposal", "plan", "order", "original-order", "reflex-order", "filler-order", "instance-order", "option"), "Whether the request is a proposal, plan, or an original order."),
+  intent: required(one(listedCode("proposal", "plan", "order", "original-order", "reflex-order", "filler-order", "instance-order", "option"), "Whether the request is a proposal, plan, or an original order.")),
   category: many(CodeableConcept, "Type of medication usage."),
-  priority: one(oneOf("routine", "urgent", "asap", "stat"), "Indicates how quickly the Medication Request should be addressed with respect to other requests."),
+  priority: one(listedCode("routine", "urgent", "asap", "stat"), "Indicates how quickly the Medication Request should be addressed with respect to other requests."),
   doNotPerform: one(boolean, "True if request is prohibiting action."),
-  reportedBoolean: one(boolean, "Reported rather than primary record. Refers to: Patient, Practitioner, PractitionerRole, RelatedPerson, Organization."),
-  reportedReference: one(Reference, "Reported rather than primary record. Refers to: Patient, Practitioner, PractitionerRole, RelatedPerson, Organization."),
-  medicationCodeableConcept: one(CodeableConcept, "Medication to be taken. Refers to: Medication."),
-  medicationReference: one(Reference, "Medication to be taken. Refers to: Medication."),
-  subject: one(Reference, "Who or group medication request is for. Refers to: Patient, Group."),
+  reported: choice({ boolean, Reference }, "Reported rather than primary record. Refers to: Patient, Practitioner, PractitionerRole, RelatedPerson, Organization."),
+  medication: required(choice({ CodeableConcept, Reference }, "Medication to be taken. Refers to: Medication.")),
+  subject: required(one(Reference, "Who or group medication request is for. Refers to: Patient, Group.")),
   encounter: one(Reference, "Encounter created as part of encounter/admission/stay. Refers to: Encounter."),
   supportingInformation: many(Reference, "Information to support ordering of the medication."),
   authoredOn: one(dateTime, "When request was initially authored."),
@@ -67,10 +64,10 @@ export const MedicationRequest: FhirSchema<MedicationRequest> = domainResource("
   insurance: many(Reference, "Associated insurance coverage. Refers to: Coverage, ClaimResponse."),
   note: many(Annotation, "Information about the prescription."),
   dosageInstruction: many(Dosage, "How the medication should be taken."),
-  dispenseRequest: one(MedicationRequestDispenseRequest, "Medication supply authorization."),
-  substitution: one(MedicationRequestSubstitution, "Any restrictions on medication substitution."),
+  dispenseRequest: one(MedicationRequestDispenseRequest),
+  substitution: one(MedicationRequestSubstitution),
   priorPrescription: one(Reference, "An order/prescription that is being replaced. Refers to: MedicationRequest."),
   detectedIssue: many(Reference, "Clinical Issue with action. Refers to: DetectedIssue."),
   eventHistory: many(Reference, "A list of events of interest in the lifecycle. Refers to: Provenance."),
-}), { required: ["status", "intent", "subject"], choices: { "reported[x]": ["reportedBoolean", "reportedReference"] }, requiredChoices: { "medication[x]": ["medicationCodeableConcept", "medicationReference"] } });
+}));
 

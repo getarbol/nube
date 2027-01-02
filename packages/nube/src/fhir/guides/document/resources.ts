@@ -15,23 +15,23 @@ import type { Plan } from './plan';
 export interface VisitResource extends Pick<Page, 'at' | 'resource'> {
   readonly takes?: readonly string[] | undefined;
 }
-export const listResourcesAt = (at: string, held: unknown, takes?: readonly string[]): VisitResource[] => {
+export const collectResources = (at: string, held: unknown, takes?: readonly string[]): VisitResource[] => {
   if (Array.isArray(held)) {
-    return held.flatMap((one, index) => listResourcesAt(`${at}/${index}`, one, takes));
+    return held.flatMap((one, index) => collectResources(`${at}/${index}`, one, takes));
   }
   return typeof held === 'object' && held !== null ? [{ at, resource: held as FhirResource, takes }] : [];
 };
 /** Every resource of a visit, in the order of the document. One may be in several places. */
 export const listResources = ({ page, sections, takes }: Plan, visit: Visit): VisitResource[] => {
   const party = page.parts.attester?.parts?.party?.targets;
-  const inField = (field: string) => listResourcesAt(`/${field}`, visit[field], takes[field]);
+  const inField = (field: string) => collectResources(`/${field}`, visit[field], takes[field]);
   return [
     ...Object.keys(NAMED).flatMap(inField),
     ...(visit.attester ?? []).flatMap((one, index) =>
-      listResourcesAt(`/attester/${index}/party`, one.party, party),
+      collectResources(`/attester/${index}/party`, one.party, party),
     ),
     ...sections.flatMap(({ field }) => inField(field)),
-    ...listResourcesAt('/included', visit.included),
+    ...collectResources('/included', visit.included),
   ];
 };
 

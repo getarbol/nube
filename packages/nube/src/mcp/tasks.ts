@@ -110,8 +110,7 @@ export const readTaskSubscription = (request: Request, body: string): TaskSubscr
   ) {
     return undefined;
   }
-  const declared = declaresTasks(params?._meta);
-  return { id, taskIds: notifications.taskIds, declared };
+  return { id, taskIds: notifications.taskIds, declared: declaresTasks(params?._meta) };
 };
 
 /** How a task subscription is served. */
@@ -132,9 +131,10 @@ interface TaskSubscriptionOptions {
 /** How long a subscription stays silent before it sends a comment, which keeps its connection open. */
 const KEEP_ALIVE_MS = 15_000;
 
-/** One JSON-RPC message as a Server-Sent Event, as the SDK writes them. */
+const encoder = new TextEncoder();
+/** One JSON-RPC message as the bytes of a Server-Sent Event, as the SDK writes them. */
 const frame = (message: object) =>
-  `event: message\ndata: ${JSON.stringify({ jsonrpc: '2.0', ...message })}\n\n`;
+  encoder.encode(`event: message\ndata: ${JSON.stringify({ jsonrpc: '2.0', ...message })}\n\n`);
 
 /** A refusal of the subscription, before its stream starts. */
 const refusal = (
@@ -143,16 +143,12 @@ const refusal = (
   error: { code: number; message: string; data?: unknown },
 ) => Response.json({ jsonrpc: '2.0', id, error }, { status, headers: { 'cache-control': 'no-store' } });
 
-/** The ids a subscription asks for, or undefined when they are not from one to the most it may follow. */
-const askedIds = (taskIds: unknown): string[] | undefined => {
-  if (!Array.isArray(taskIds) || taskIds.length === 0 || taskIds.length > MAX_FOLLOWED_TASKS) {
-    return undefined;
-  }
-  if (!taskIds.every(isTaskId)) {
-    return undefined;
-  }
-  return taskIds;
-};
+/** Whether a subscription asks for ids, from one to the most it may follow. */
+const areTaskIds = (taskIds: unknown): taskIds is string[] =>
+  Array.isArray(taskIds) &&
+  taskIds.length > 0 &&
+  taskIds.length <= MAX_FOLLOWED_TASKS &&
+  taskIds.every(isTaskId);
 
 /** Whether a task has ended, or is no longer kept. */
 const settled = (task: TaskState) => task.status !== 'working' || task.createdAt + task.ttlMs <= nowMs();
@@ -248,8 +244,7 @@ export const serveTaskSubscription = async (
       data: { requiredCapabilities: { extensions: { [TASKS_EXTENSION]: {} } } },
     });
   }
-  const asked = askedIds(taskIds);
-  if (!asked) {
+  if (!areTaskIds(taskIds)) {
     return refusal(id, 200, {
       code: ProtocolErrorCode.InvalidParams,
       message: `Invalid params: taskIds takes from 1 to ${MAX_FOLLOWED_TASKS} ids of 1 to ${MAX_TASK_ID_LENGTH} characters`,
@@ -260,22 +255,19 @@ export const serveTaskSubscription = async (
   const internal = { code: ProtocolErrorCode.InternalError, message: 'Internal error' };
   let current: TaskState[];
   try {
-    current = await currentTasks(tasks, asked);
+    current = await currentTasks(tasks, taskIds);
   } catch (error) {
     onerror?.(error);
     return refusal(id, 200, internal);
   }
   const _meta = { [SUBSCRIPTION_ID_META_KEY]: id };
-  const encoder = new TextEncoder();
   const updates = states(tasks, current, reading);
   let next: Promise<IteratorResult<McpTask>> | undefined;
   const stream = new ReadableStream<Uint8Array>({
     start(controller) {
       const notifications = { taskIds: current.map((task) => task.taskId) };
       const params = { notifications, _meta };
-      controller.enqueue(
-        encoder.encode(frame({ method: 'notifications/subscriptions/acknowledged', params })),
-      );
+      controller.enqueue(frame({ method: 'notifications/subscriptions/acknowledged', params }));
     },
     async pull(controller) {
       // The read a keep-alive interrupted goes on: no state is lost between two pulls.
@@ -296,15 +288,15 @@ export const serveTaskSubscription = async (
           const params = { ...update.value, _meta };
           // `notifications/tasks` is the method of the `io.modelcontextprotocol/tasks` extension (SEP-2663,
           // schema 2026-07-28), not the legacy 2025-11-25 core `notifications/tasks/status` the SDK still names.
-          controller.enqueue(encoder.encode(frame({ method: 'notifications/tasks', params })));
+          controller.enqueue(frame({ method: 'notifications/tasks', params }));
           return;
         }
         const ending = serverInfo ? { ..._meta, [SERVER_INFO_META_KEY]: serverInfo } : _meta;
-        controller.enqueue(encoder.encode(frame({ id, result: { resultType: 'complete', _meta: ending } })));
+        controller.enqueue(frame({ id, result: { resultType: 'complete', _meta: ending } }));
         controller.close();
       } catch (error) {
         onerror?.(error);
-        controller.enqueue(encoder.encode(frame({ id, error: internal })));
+        controller.enqueue(frame({ id, error: internal }));
         controller.close();
       } finally {
         silence.abort();
@@ -312,12 +304,11 @@ export const serveTaskSubscription = async (
     },
     cancel: () => left.abort(),
   });
-  const response = new Response(stream, {
+  return new Response(stream, {
     headers: {
       'content-type': 'text/event-stream',
       'cache-control': 'no-cache, no-transform',
       'x-accel-buffering': 'no',
     },
   });
-  return response;
 };

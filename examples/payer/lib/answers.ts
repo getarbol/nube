@@ -1,7 +1,5 @@
 import {
   Affiliation,
-  Authorization,
-  AuthorizedService,
   PatientSummary,
   payerMapping,
   readDay,
@@ -13,8 +11,8 @@ import { readPhone } from '@arbol-ai/nube/phone';
 
 const timeZone = 'America/Bogota';
 /** The portal writes a day as 26/12/2026, and an hour of its own clock after it. */
-const day = readDay('DD/MM/YYYY');
-const instant = readTimestamp('DD/MM/YYYY', timeZone);
+export const day = readDay('DD/MM/YYYY');
+export const instant = readTimestamp('DD/MM/YYYY', timeZone);
 
 /** Who the payer is, where, and when it said so. */
 export const payer = () => ({
@@ -51,36 +49,6 @@ export const affiliation = payerMapping(Affiliation, {
     updatedAt: {
       title: 'Última actualización',
       description: 'When the payer last changed the record.',
-      schema: Timestamp,
-      read: instant,
-    },
-  },
-});
-
-/** Where it shows each field of a service, in a row of its authorization. */
-const service = payerMapping(AuthorizedService, {
-  serviceCode: 'CUPS',
-  payerServiceCode: 'Código interno',
-  serviceName: 'Servicio',
-  quantity: { title: 'Cantidad', read: Number },
-  details: { site: { title: 'Sede', description: 'Where the person receives the service.' } },
-});
-/** A service, whose code is of the country's list only when the portal shows it as one. */
-export const readService = (shown: Readonly<Record<string, string>>) =>
-  service.read(shown, 'CUPS' in shown ? { serviceCodeSystem: 'cups' } : {});
-
-/** Where it shows each field of an authorization. */
-export const authorization = payerMapping(Authorization, {
-  id: 'Número',
-  authorizationNumber: 'Número',
-  status: 'Estado',
-  issuedOn: { title: 'Fecha de emisión', read: day },
-  // What the contract says of each service. The route reads the rows with the same table.
-  services: service,
-  details: {
-    filedAt: {
-      title: 'Fecha de radicación',
-      description: 'When the payer received the request.',
       schema: Timestamp,
       read: instant,
     },

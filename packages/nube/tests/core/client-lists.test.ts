@@ -62,7 +62,7 @@ interface Api {
   greetings: { list: ClientRoute<typeof listGreetings, typeof contract.groups.greetings.list>['method'] };
 }
 /** The client of a service, and a cache that asks nothing twice by itself. */
-const pageOver = (service: typeof fetch) => ({
+const createPage = (service: typeof fetch) => ({
   queryClient: new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } }),
   api: createApiClient<Api>(contract, {
     origin: 'https://service.test',
@@ -74,7 +74,7 @@ const pageOver = (service: typeof fetch) => ({
 describe('infiniteQueryOptions', () => {
   it('asks each next page after the last id, stops when hasMore is false and gives one list', async () => {
     const asked: URLSearchParams[] = [];
-    const { api, queryClient } = pageOver(listService(asked));
+    const { api, queryClient } = createPage(listService(asked));
     const options = api.greetings.list.infiniteQueryOptions({ limit: 2 });
     const observer = new InfiniteQueryObserver(queryClient, options);
     await observer.refetch();
@@ -89,14 +89,14 @@ describe('infiniteQueryOptions', () => {
   });
 
   it('gives a loader or a click the same list, of as many pages as it asks', async () => {
-    const { api, queryClient } = pageOver(listService([]));
+    const { api, queryClient } = createPage(listService([]));
     const options = api.greetings.list.infiniteQueryOptions({});
     expect(await queryClient.infiniteQuery({ ...options, pages: 2 })).toEqual(greetings.slice(0, 4));
     expect(await queryClient.infiniteQuery({ ...options, pages: 100 })).toEqual(greetings);
   });
 
   it('waits for its input, under the key its reads share', () => {
-    const { api } = pageOver(listService([]));
+    const { api } = createPage(listService([]));
     const waiting = api.greetings.list.infiniteQueryOptions(skipToken);
     expect(waiting.queryFn).toBe(skipToken);
     expect(api.greetings.list.infiniteQueryOptions({ limit: 1 }).queryKey).toEqual<unknown>([
@@ -110,7 +110,7 @@ describe('infiniteQueryOptions', () => {
 describe('allQueryOptions', () => {
   it('reads every page, as large as the route gives them', async () => {
     const asked: URLSearchParams[] = [];
-    const { api, queryClient } = pageOver(listService(asked));
+    const { api, queryClient } = createPage(listService(asked));
     expect(await queryClient.query(api.greetings.list.allQueryOptions({}))).toEqual(greetings);
     expect(asked.map((query) => query.get('limit'))).toEqual(['2', '2', '2']);
     // The size of the pages makes no other list.
@@ -122,7 +122,7 @@ describe('allQueryOptions', () => {
 
   it('refuses a list of more than 20 pages, once, and never gives a part of it', async () => {
     let asked = 0;
-    const { api, queryClient } = pageOver(async () => {
+    const { api, queryClient } = createPage(async () => {
       asked += 1;
       return Response.json({ object: 'list', data: [greetings[0]], hasMore: true });
     });
@@ -135,7 +135,7 @@ describe('allQueryOptions', () => {
   it('fails when a page fails', async () => {
     let asked = 0;
     const problem = { type: 'urn:nube:problem:not-found', status: 404, title: 'Gone.', retryable: false };
-    const { api, queryClient } = pageOver(async () => {
+    const { api, queryClient } = createPage(async () => {
       asked += 1;
       return asked === 1
         ? Response.json({ object: 'list', data: [greetings[0]], hasMore: true })

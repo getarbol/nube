@@ -2,8 +2,7 @@
  * `@arbol-ai/nube/portal`: a session with a website that has no API. It keeps the site's cookies as a browser
  * does, and goes only where the project admits.
  */
-import { CookieJar } from 'tough-cookie';
-import type { SerializedCookieJar } from 'tough-cookie';
+import type { CookieJar, SerializedCookieJar } from 'tough-cookie';
 
 import { readBodyBytes } from '../core/http/read-body';
 import { UpstreamError } from '../fetch';
@@ -118,10 +117,20 @@ const decodeText = (bytes: Uint8Array, contentType: string | null): string => {
  * @see [docs/guides/provider-integrations.md](https://github.com/getarbol/nube/blob/main/docs/guides/provider-integrations.md)
  */
 export const portalSession = (portal: PortalOptions): PortalSession => {
-  const jar = portal.cookies ? CookieJar.deserializeSync(portal.cookies) : new CookieJar();
+  let jar: CookieJar | undefined;
   const home = new URL(portal.origin);
   const { admits = (url: URL) => url.origin === home.origin } = portal;
   const { fetch: send = (url: string, init: RequestInit) => fetch(url, init) } = portal;
+
+  /**
+   * The session's cookies. Its package holds the list of public domains, which weighs more than the rest of
+   * an integration, so the first visit loads it and not the start of the Worker.
+   */
+  const openJar = async (): Promise<CookieJar> => {
+    const { CookieJar: Jar } = await import('tough-cookie');
+    jar ??= portal.cookies ? Jar.deserializeSync(portal.cookies) : new Jar();
+    return jar;
+  };
 
   /** The address of a request, refused before anything is sent when the project does not admit it. */
   const admitted = (url: URL | null, status?: number): URL => {
@@ -132,15 +141,14 @@ export const portalSession = (portal: PortalOptions): PortalSession => {
   };
 
   /**
-   * What every request to an address sends: the session's headers, the visit's over them and the cookies it
+   * What every request sends: the session's headers, the visit's over them and the cookies that its address
    * is owed.
    */
-  const headersFor = (url: URL, own?: HeadersInit): Headers => {
+  const writeHeaders = (cookies: string, own?: HeadersInit): Headers => {
     const headers = new Headers(portal.headers);
     for (const [name, value] of new Headers(own)) {
       headers.set(name, value);
     }
-    const cookies = jar.getCookieStringSync(url.href);
     if (cookies) {
       headers.set('cookie', cookies);
     }
@@ -154,9 +162,10 @@ export const portalSession = (portal: PortalOptions): PortalSession => {
     const signal = portal.signal ? AbortSignal.any([deadline, portal.signal]) : deadline;
     const unanswered = (detail: { cause: unknown } | { reason: UpstreamReason }) =>
       new UpstreamError(signal.aborted ? 'timeout' : 'unreachable', { method, ...detail });
+    const kept = await openJar();
     let response: Response;
     try {
-      const headers = headersFor(url, visit.headers);
+      const headers = writeHeaders(kept.getCookieStringSync(url.href), visit.headers);
       response = await send(url.href, { method, headers, body, redirect: 'manual', signal });
     } catch (error) {
       throw unanswered({ cause: error });
@@ -164,7 +173,7 @@ export const portalSession = (portal: PortalOptions): PortalSession => {
     const { status, headers } = response;
     for (const cookie of headers.getSetCookie()) {
       // A browser drops a cookie it may not keep, such as another site's, and goes on.
-      jar.setCookieSync(cookie, url.href, { ignoreError: true });
+      kept.setCookieSync(cookie, url.href, { ignoreError: true });
     }
     const location = REDIRECTS.has(status) ? headers.get('location') : null;
     if (location !== null) {
@@ -216,6 +225,6 @@ export const portalSession = (portal: PortalOptions): PortalSession => {
       }
       return page;
     },
-    cookies: () => jar.serializeSync(),
+    cookies: () => (jar ? jar.serializeSync() : portal.cookies),
   };
 };

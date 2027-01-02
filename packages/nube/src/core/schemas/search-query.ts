@@ -9,6 +9,7 @@ import type { Day, Timestamp } from './dates';
  * each checked by the schema of its field, so a handler never sees the text and no text becomes SQL.
  */
 import { schemaPattern } from './json-schema';
+import type { SchemaKeywords } from './json-schema';
 import { admitsValue } from './typebox';
 import { decodeInput } from './validation';
 
@@ -115,30 +116,24 @@ export interface SearchField {
 }
 
 /** The members of a union without null, or the schema alone. */
-const listMembers = (schema: TSchema): TSchema[] => {
-  const { anyOf } = schema as { anyOf?: TSchema[] };
-  return (anyOf ?? [schema]).filter((member) => (member as { type?: unknown }).type !== 'null');
-};
+const listMembers = (schema: SchemaKeywords): SchemaKeywords[] =>
+  (schema.anyOf ?? [schema]).filter(({ type }) => type !== 'null');
 
 /** The values a schema lists, or none when it lists no value. */
-const listedValues = (schema: TSchema): unknown[] => {
-  const { const: only, enum: listed } = schema as { const?: unknown; enum?: unknown[] };
-  return only === undefined ? (listed ?? []) : [only];
-};
+const listedValues = ({ const: only, enum: listed = [] }: SchemaKeywords): readonly unknown[] =>
+  only === undefined ? listed : [only];
 
 /** The types a value may have, by the literals or the type its schema states. */
 const listTypes = (schema: TSchema): Set<unknown> =>
   new Set(
     listMembers(schema).flatMap((member): unknown[] => {
       const listed = listedValues(member).map((listing) => typeof listing);
-      const { type } = member as { type?: unknown };
-      return listed.length > 0 ? listed : [type === 'integer' ? 'number' : type];
+      return listed.length > 0 ? listed : [member.type === 'integer' ? 'number' : member.type];
     }),
   );
 
 /** The operators a value takes, by its schema. */
-const listOperators = (schema: TSchema, types: ReadonlySet<unknown>): readonly Operator[] => {
-  const { $id, format } = schema as { $id?: string; format?: string };
+const listOperators = ({ $id, format }: SchemaKeywords, types: ReadonlySet<unknown>): readonly Operator[] => {
   if ($id === SearchText.$id) {
     return ['~'];
   }
@@ -150,8 +145,8 @@ const listOperators = (schema: TSchema, types: ReadonlySet<unknown>): readonly O
 
 /** How a field is searched, by its schema. A field that no text can ask of throws a TypeError. */
 export const searchField = (name: string, schema: TSchema): SearchField => {
-  const held = readMap(schema as Record<string, unknown>);
-  const holds = held ? (held[1] as TSchema) : schema;
+  const [keys, held = schema] = readMap(schema as Record<string, unknown>) ?? [];
+  const holds = held as SchemaKeywords;
   const members = listMembers(holds);
   const [first = schema] = members;
   const searched = members.length === 1 ? first : Type.Union(members);
@@ -166,14 +161,11 @@ export const searchField = (name: string, schema: TSchema): SearchField => {
     `SearchQuery: "${name}" holds no single kind of value. Give it the schema of one value, such as NoteStatus, Day, t.Integer() or SearchText, or Metadata for a map.`,
   );
   return {
-    operators: held ? [':'] : listOperators(searched, types),
+    operators: keys === undefined ? listOperators(searched, types) : [':'],
     value: searched,
-    nullable: members.length < ((holds as { anyOf?: unknown[] }).anyOf?.length ?? 0),
-    several: members.every(
-      (member) =>
-        listedValues(member).length > 0 || typeof (member as { pattern?: unknown }).pattern === 'string',
-    ),
-    keys: held?.[0],
+    nullable: members.length < (holds.anyOf ?? []).length,
+    several: members.every((member) => listedValues(member).length > 0 || typeof member.pattern === 'string'),
+    keys,
     bare: type !== 'string',
   };
 };
@@ -215,8 +207,8 @@ interface Written {
   at: number;
 }
 
-/** The condition written at a position, and where it ends. */
-const conditionAt = (query: string, position: number): { written: Written; end: number } => {
+/** The condition written at a position, which ends at the `lastIndex` of `CONDITION`. */
+const parseCondition = (query: string, position: number): Written => {
   CONDITION.lastIndex = position;
   const { groups } = CONDITION.exec(query) ?? {};
   if (!groups) {
@@ -225,7 +217,7 @@ const conditionAt = (query: string, position: number): { written: Written; end: 
     );
   }
   const { not, field = '', key, operator, quoted, bare = '' } = groups;
-  const written = {
+  return {
     field,
     key: key === undefined ? undefined : unquoted(key),
     operator: operator as Operator,
@@ -234,7 +226,6 @@ const conditionAt = (query: string, position: number): { written: Written; end: 
     negated: not !== undefined,
     at: position + 1,
   };
-  return { written, end: CONDITION.lastIndex };
 };
 
 /** The conditions a query writes, in order, and what joins them. */
@@ -244,9 +235,8 @@ const writtenConditions = (query: string): { match: 'all' | 'any'; written: Writ
   const joins = new Set<'all' | 'any'>();
   let position = query.search(/\S|$/v);
   while (position < length) {
-    const condition = conditionAt(query, position);
-    written.push(condition.written);
-    position = condition.end;
+    written.push(parseCondition(query, position));
+    position = CONDITION.lastIndex;
     if (position < length) {
       JOIN.lastIndex = position;
       joins.add(JOIN.exec(query)?.groups?.word?.toLowerCase() === 'or' ? 'any' : 'all');
@@ -260,7 +250,7 @@ const writtenConditions = (query: string): { match: 'all' | 'any'; written: Writ
 
 /** What a value of a field is, for a caller that wrote another. */
 const valueWords = ({ value, bare }: SearchField): string => {
-  const { minLength, description } = value as { minLength?: number; description?: string };
+  const { minLength, description }: SchemaKeywords = value;
   const listed = listedValues(value);
   if (listed.length > 0) {
     return `one of ${listed.join(', ')}`;
@@ -352,7 +342,7 @@ export const readSearch = (fields: ReadonlyMap<string, SearchField>, query: stri
 
 /** What a caller reads of a field: its operators, and its values when they are few. */
 const fieldWords = (name: string, field: SearchField): string => {
-  const listed = field.value ? listedValues(field.value) : [];
+  const listed = listedValues(field.value);
   const written = field.keys === undefined ? name : `${name}['key']`;
   const choices = listed.length > 0 && listed.length <= 12 ? ` ${listed.join(' | ')}` : '';
   return `${written} (${field.operators.join(' ')}${choices}${field.nullable ? ' | null' : ''})`;

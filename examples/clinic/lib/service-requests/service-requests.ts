@@ -6,12 +6,12 @@ import { getPatient } from '#lib/patients/patients';
 
 import { ServiceRequestId } from './schemas';
 import type { CreateLabRequest, LabRequest, ListLabRequests } from './schemas';
-import { isAskedIn } from './search';
+import { wasOrdered } from './search';
 
 export const listLabRequests = async ({ env, auth }: Context, { authoredOn, ...page }: ListLabRequests) => {
   const requests = await env.HEALTH_RECORDS.getByName(auth.organizationId).requests();
   return sliceList(
-    authoredOn ? requests.filter((request) => isAskedIn(request, authoredOn)) : requests,
+    authoredOn ? requests.filter((request) => wasOrdered(request, authoredOn)) : requests,
     page,
   );
 };

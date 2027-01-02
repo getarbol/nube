@@ -5,12 +5,9 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { routeName, singular } from '../core/http/names';
-import type { HttpMethod } from '../core/http/names';
-import { segmentWords } from '../core/http/routes';
+import { segmentWords, singular } from '../core/http/names';
 import { braces, extendModule, PRINT_WIDTH } from './module-text';
 import type { Import } from './module-text';
-import { routePath } from './prepare/files';
 import { exportsConst, exportsType } from './prepare/source';
 
 /** Where a route and its resource take Nube from. */
@@ -110,39 +107,42 @@ const readCollection = (collection: string): Pick<Resource, 'module' | 'prefix' 
     : { module: words.join('-'), prefix, schema: pascalCase(one) };
 };
 
+/** The ids of what a collection holds, and whether its module of `lib/` declares them already. */
+const findIds = (root: string, { module: resource, schema }: Pick<Resource, 'module' | 'schema'>) => {
+  const module = findPlace(root, resource).schemas;
+  const file = join(root, 'lib', `${module}.ts`);
+  const name = `${schema}Id`;
+  const isNew = !existsSync(file);
+  return {
+    isDeclared: !isNew && exportsConst(root, file, name),
+    // A module that this command writes has the type of its ids too.
+    kind: { module, name, isType: isNew || exportsType(root, file, name) },
+  };
+};
+
 /** The parameters of some segments, each with the kind of its ids when a module of `lib/` has it. */
 const listParents = (root: string, segments: readonly string[]): Parent[] =>
   segments.flatMap((segment, at) => {
     const key = parameterName(segment);
-    const kind = readCollection(segments[at - 1] ?? '');
-    if (!key || !kind) {
+    const collection = readCollection(segments[at - 1] ?? '');
+    if (!key || !collection || !importsLibrary(root)) {
       return key ? [{ key }] : [];
     }
-    const module = findPlace(root, kind.module).schemas;
-    const file = join(root, 'lib', `${module}.ts`);
-    const name = `${kind.schema}Id`;
-    const isDeclared = importsLibrary(root) && existsSync(file) && exportsConst(root, file, name);
-    return [isDeclared ? { key, kind: { module, name, isType: exportsType(root, file, name) } } : { key }];
+    const { isDeclared, kind } = findIds(root, collection);
+    return [isDeclared ? { key, kind } : { key }];
   });
 
 /** The resource of a path that ends in a collection or in one of its members; undefined for any other path. */
 const findResource = (root: string, segments: readonly string[]): Resource | undefined => {
   const key = parameterName(segments.at(-1));
-  const kind = readCollection(segments.at(key ? -2 : -1) ?? '');
-  if (!kind) {
-    return undefined;
-  }
-  const module = findPlace(root, kind.module).schemas;
-  const file = join(root, 'lib', `${module}.ts`);
-  const name = `${kind.schema}Id`;
-  return {
-    ...kind,
-    // A module that this command writes has the type of its ids too.
-    member: key
-      ? { key, kind: { module, name, isType: !existsSync(file) || exportsType(root, file, name) } }
-      : undefined,
-    parents: listParents(root, segments.slice(0, key ? -1 : undefined)),
-  };
+  const collection = readCollection(segments.at(key ? -2 : -1) ?? '');
+  return (
+    collection && {
+      ...collection,
+      member: key ? { key, kind: findIds(root, collection).kind } : undefined,
+      parents: listParents(root, segments.slice(0, key ? -1 : undefined)),
+    }
+  );
 };
 
 /** The schema of a resource, named by its `$id`, as the formatter writes it. */
@@ -213,7 +213,7 @@ const resourceDeclarations = ({ prefix, schema }: Resource): Declaration[] => [
 /** What one operation of a resource takes and answers. */
 interface Operation {
   /** The schema that its input or its output adds to those of the resource. */
-  declaration?: Declaration;
+  declaration?: Declaration | undefined;
   /** What the function takes after the context, each with its type: `input: CreateNote`. */
   takes: { name: string; type: string; imports?: Import[] }[];
   /** The type of what it answers; none for the rows of a query, whose type is the query's. */
@@ -223,17 +223,6 @@ interface Operation {
   /** The names of the contract that are not of the resource. */
   imports: Import[];
 }
-
-/** The input of an operation as a schema of its own, `CreateNote`, with what the path names in it. */
-const inputSchema = (name: string, comment: string, parents: readonly Parent[]): Declaration =>
-  schemaDeclaration(
-    name,
-    comment,
-    parents.length > 0
-      ? braces('', `export const ${name} = t.Object(`, parents.map(identifier), ');')
-      : [`export const ${name} = t.Object({});`],
-    [{ from: PACKAGE, names: ['t'] }, ...parentImports(parents)],
-  );
 
 /** A page of a collection, newest first. */
 const listOperation = ({ schema, parents }: Resource, name: string): Operation => ({
@@ -257,50 +246,55 @@ const listOperation = ({ schema, parents }: Resource, name: string): Operation =
   imports: [{ from: PACKAGE, names: ['List'] }],
 });
 
-/** A new member of a collection. */
-const createOperation = ({ schema, parents }: Resource, name: string): Operation => ({
-  declaration: inputSchema(
-    name,
-    'What a new one takes. Add its fields here, each with a description.',
-    parents,
-  ),
-  takes: [{ name: 'input', type: name }],
-  answers: schema,
-  contract: ['  http: { successStatus: 201 },', `  input: ${name},`, `  output: ${schema},`],
-  imports: [],
-});
+/** What the input of each method that writes a member says of itself. */
+const INPUT_COMMENTS = {
+  post: 'What a new one takes. Add its fields here, each with a description.',
+  put: 'What replaces one. Add its fields here, each with a description.',
+  patch: 'What a change takes. Add the fields that may change here, each optional.',
+};
 
-/** A member that changes in some of its fields. */
-const updateOperation = ({ schema, parents }: Resource, name: string, member: Parent): Operation => ({
-  declaration: inputSchema(
-    name,
-    name.startsWith('Replace')
-      ? 'What replaces one. Add its fields here, each with a description.'
-      : 'What a change takes. Add the fields that may change here, each optional.',
-    [...parents, member],
-  ),
-  takes: [{ name: 'input', type: name }],
-  answers: schema,
-  contract: [`  input: ${name},`, `  output: ${schema},`],
-  imports: [],
-});
+/**
+ * A member that is new, replaced or changed: its input is a schema of its own, `CreateNote`, with what the
+ * path names.
+ */
+const writeOperation = (
+  { schema, parents, member }: Resource,
+  method: keyof typeof INPUT_COMMENTS,
+  name: string,
+): Operation => {
+  const parameters = member ? [...parents, member] : parents;
+  return {
+    declaration: schemaDeclaration(
+      name,
+      INPUT_COMMENTS[method],
+      braces('', `export const ${name} = t.Object(`, parameters.map(identifier), ');'),
+      [{ from: PACKAGE, names: ['t'] }, ...parentImports(parameters)],
+    ),
+    takes: [{ name: 'input', type: name }],
+    answers: schema,
+    contract: [
+      ...(method === 'post' ? ['  http: { successStatus: 201 },'] : []),
+      `  input: ${name},`,
+      `  output: ${schema},`,
+    ],
+    imports: [],
+  };
+};
 
 /** A member that is read, deleted or acted on: its id says it all. */
 const memberOperation = ({ schema, parents }: Resource, method: string, member: Parent): Operation => {
   const parameters = [...parents, member];
-  const deleted = `Deleted${schema}`;
-  const answer = method === 'delete' ? deleted : schema;
+  const isDelete = method === 'delete';
+  const answer = isDelete ? `Deleted${schema}` : schema;
   return {
-    ...(method === 'delete'
-      ? {
-          declaration: schemaDeclaration(
-            deleted,
-            'What a delete answers.',
-            [`export const ${deleted} = Deleted(${schema}Id);`],
-            [{ from: PACKAGE, names: ['Deleted'] }],
-          ),
-        }
-      : {}),
+    declaration: isDelete
+      ? schemaDeclaration(
+          answer,
+          'What a delete answers.',
+          [`export const ${answer} = Deleted(${schema}Id);`],
+          [{ from: PACKAGE, names: ['Deleted'] }],
+        )
+      : undefined,
     takes: [
       parents.length > 0
         ? {
@@ -323,14 +317,13 @@ const planOperation = (resource: Resource, method: string, name: string): Operat
   const { member } = resource;
   const input = pascalCase([name]);
   if (!member) {
-    const operations = new Map([
-      ['get', listOperation],
-      ['post', createOperation],
-    ]);
-    return operations.get(method)?.(resource, input);
+    if (method === 'get') {
+      return listOperation(resource, input);
+    }
+    return method === 'post' ? writeOperation(resource, method, input) : undefined;
   }
   if (method === 'patch' || method === 'put') {
-    return updateOperation(resource, input, member);
+    return writeOperation(resource, method, input);
   }
   return method === 'post' ? undefined : memberOperation(resource, method, member);
 };
@@ -386,7 +379,7 @@ const extendLibrary = (
 };
 
 /** The names of a text among some, in their order. */
-const namesIn = (text: string, names: readonly string[]): string[] =>
+const usedNames = (text: string, names: readonly string[]): string[] =>
   names.filter((name) => new RegExp(`\\b${name}\\b`, 'v').test(text));
 
 /** A route whose function is in `lib/`, or undefined when the module of its name there holds something else. */
@@ -414,7 +407,7 @@ const operationSketch = (
       ? [
           {
             from: './schemas',
-            names: namesIn([answers, ...takes.map(({ type }) => type)].join(' '), names),
+            names: usedNames([answers, ...takes.map(({ type }) => type)].join(' '), names),
             isType: true,
           },
         ]
@@ -433,7 +426,7 @@ const operationSketch = (
     ],
     imports: [
       ...imports,
-      { from: `#lib/${place.schemas}`, names: namesIn(contract.join('\n'), names) },
+      { from: `#lib/${place.schemas}`, names: usedNames(contract.join('\n'), names) },
       { from: `#lib/${place.functions}`, names: [name] },
     ],
     library: library.filter((one) => one !== undefined),
@@ -465,15 +458,13 @@ const plainSketch = (root: string, segments: readonly string[]): RouteSketch => 
 export const sketchRoute = (
   root: string,
   segments: readonly string[],
-  method: string,
-  call: string,
+  { method, name, call }: { method: string; name: string; call: string },
 ): RouteSketch => {
   // `POST /v1/notes/{noteId}/archive` changes the note and answers it.
   const isAction = method === 'post' && isUnderMember(segments);
   const resource = importsLibrary(root)
     ? findResource(root, isAction ? segments.slice(0, -1) : segments)
     : undefined;
-  const name = routeName(method.toUpperCase() as HttpMethod, routePath(segments.join('/')));
   const operation = resource && planOperation(resource, isAction ? 'action' : method, name);
   return (
     (operation && operationSketch(root, resource, { name, call }, operation)) ?? plainSketch(root, segments)

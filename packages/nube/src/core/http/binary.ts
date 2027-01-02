@@ -7,6 +7,7 @@ import type { TSchema } from 'typebox';
 
 import { standardErrors } from '../errors/errors';
 import type { Failure } from '../errors/errors';
+import { err } from '../errors/result';
 import type { Result } from '../errors/result';
 import { isRecord } from '../internal/checks';
 import type { Attachment } from './attachment';
@@ -32,26 +33,20 @@ export interface BinaryBody {
  * nothing of the request.
  */
 export const binaryBody = (request: Request, maxBytes: number): BinaryBody => {
-  let reading: Promise<Result<Uint8Array<ArrayBuffer>, BodyFailure>> | undefined;
-  return {
-    read() {
-      reading ??= (async () => {
-        const encoding = request.headers.get('content-encoding');
-        if (encoding && encoding.toLowerCase() !== 'identity') {
-          return { ok: false, error: standardErrors.unsupportedMedia.create() };
-        }
-        const incoming = await readBodyBytes(request, { maxBytes, signal: request.signal });
-        if (incoming.ok) {
-          return incoming;
-        }
-        if (incoming.error.data.reason === 'too_large') {
-          return { ok: false, error: standardErrors.tooLarge.create() };
-        }
-        return { ok: false, error: standardErrors.invalidInput.create() };
-      })();
-      return reading;
-    },
+  const readOnce: BinaryBody['read'] = async () => {
+    const encoding = request.headers.get('content-encoding');
+    if (encoding && encoding.toLowerCase() !== 'identity') {
+      return err(standardErrors.unsupportedMedia.create());
+    }
+    const incoming = await readBodyBytes(request, { maxBytes, signal: request.signal });
+    if (incoming.ok) {
+      return incoming;
+    }
+    const isTooLarge = incoming.error.data.reason === 'too_large';
+    return err(isTooLarge ? standardErrors.tooLarge.create() : standardErrors.invalidInput.create());
   };
+  let reading: ReturnType<typeof readOnce> | undefined;
+  return { read: () => (reading ??= readOnce()) };
 };
 
 /** Whether an output schema is `Attachment`. */
@@ -75,22 +70,22 @@ const validMediaType = (contentType: unknown): boolean =>
   /^[A-Za-z0-9!#$&^_.+\-]+\/[A-Za-z0-9!#$&^_.+\-]+$/v.test(contentType);
 
 /** Whether a filename is one a header may carry, without a path or a control character. */
-const validFilename = (filename: unknown): boolean => {
-  if (typeof filename !== 'string' || !filename || filename.length > 512) {
-    return false;
-  }
+const validFilename = (filename: unknown): boolean =>
+  typeof filename === 'string' &&
+  filename !== '' &&
+  filename.length <= 512 &&
   // A lone surrogate has no UTF-8, which RFC 8187 encodes.
-  return filename.isWellFormed() && !/[\p{Cc}\/\\]/v.test(filename);
-};
+  filename.isWellFormed() &&
+  !/[\p{Cc}\/\\]/v.test(filename);
 
 /** The fields of an `Attachment`, and no other. */
-const ATTACHMENT_FIELDS = ['body', 'contentType', 'filename', 'byteLength'];
+const ATTACHMENT_FIELDS = new Set(['body', 'contentType', 'filename', 'byteLength']);
 
 /** Why an output is not an `Attachment` within `maxBytes`, by the field at fault, or undefined. */
 export const attachmentProblem = (output: unknown, maxBytes: number): string | undefined => {
-  const keys = isRecord(output) ? Object.keys(output) : [];
-  if (keys.length !== ATTACHMENT_FIELDS.length || !keys.every((key) => ATTACHMENT_FIELDS.includes(key))) {
-    return `An attachment is { ${ATTACHMENT_FIELDS.join(', ')} }.`;
+  const stated = new Set(isRecord(output) ? Object.keys(output) : []);
+  if (ATTACHMENT_FIELDS.symmetricDifference(stated).size > 0) {
+    return `An attachment is { ${[...ATTACHMENT_FIELDS].join(', ')} }.`;
   }
   const file = output as unknown as Attachment;
   if (!validBytes(file, maxBytes)) {
@@ -114,11 +109,13 @@ export const attachmentResponse = (file: Attachment, status = 200): Response => 
     /[!'\(\)*]/gv,
     (character) => `%${(character.codePointAt(0) ?? 0).toString(16).toUpperCase()}`,
   );
-  const body: BodyInit =
-    file.body instanceof Uint8Array
-      ? (file.body as Uint8Array<ArrayBuffer>)
-      : attachmentStream(file.body, file.byteLength);
-  const response = new Response(body, {
+  // Workers hold a stream to its declared length. Node has no `FixedLengthStream`, so there the header says it.
+  // https://developers.cloudflare.com/workers/runtime-apis/streams/transformstream/#fixedlengthstream
+  const body =
+    file.body instanceof ReadableStream && typeof FixedLengthStream === 'function'
+      ? file.body.pipeThrough(new FixedLengthStream(file.byteLength))
+      : (file.body as BodyInit);
+  return new Response(body, {
     status,
     headers: {
       'cache-control': 'private, no-store',
@@ -129,19 +126,4 @@ export const attachmentResponse = (file: Attachment, status = 200): Response => 
       'x-content-type-options': 'nosniff',
     },
   });
-  return response;
-};
-
-/**
- * The body held to its declared length by Workers' `FixedLengthStream`. Node has none, so there the header
- * says it. https://developers.cloudflare.com/workers/runtime-apis/streams/transformstream/#fixedlengthstream
- */
-const attachmentStream = (
-  body: ReadableStream<Uint8Array>,
-  byteLength: number,
-): ReadableStream<Uint8Array> => {
-  if (typeof FixedLengthStream !== 'function') {
-    return body;
-  }
-  return body.pipeThrough(new FixedLengthStream(byteLength));
 };

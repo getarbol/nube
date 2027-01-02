@@ -12,6 +12,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  statSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
@@ -773,6 +774,42 @@ describe.skipIf(!built)('scaffold', () => {
     expect(readFileSync(join(root, 'apps/acme/README.md'), 'utf-8')).toContain(
       '(../../.agents/skills/nube/SKILL.md)',
     );
+  });
+
+  it('starts an integration with a payer, which says what is left to write and nothing of a greeting', () => {
+    const root = join(temporaryDirectory(), 'coverage');
+    const { payer, web, mcp, next } = scaffold(root, 'coverage', { payer: true, monorepo: false });
+    expect({ payer, web, mcp }).toEqual({ payer: true, web: false, mcp: true });
+    expect(next).toContain('says what is left to write');
+    const files = readdirSync(root, { recursive: true, encoding: 'utf-8' })
+      .filter((file) => !/^\.(?:agents|claude)/v.test(file))
+      .filter((file) => statSync(join(root, file)).isFile());
+    const text = files.map((file) => readFileSync(join(root, file), 'utf-8')).join('\n');
+    expect(text).not.toMatch(/list_?greetings|GREETINGS_READ|invented-portal|__[A-Z_]+__/iv);
+    expect(files).not.toContain('routes/v1/authorizations/index.get.ts');
+    const left = files.filter((file) => readFileSync(join(root, file), 'utf-8').includes('// TODO: '));
+    expect(left.toSorted()).toEqual(['lib/answers.ts', 'lib/portal.ts', 'tests/examples.ts']);
+    // Its rules follow those of every project.
+    expect(readFileSync(join(root, 'AGENTS.md'), 'utf-8')).toMatch(
+      /^# coverage\n[\s\S]+## Where things go[\s\S]+## Rules of an integration/v,
+    );
+  });
+
+  it('adds one with authorizations to a workspace, with rules of its own', () => {
+    const root = join(temporaryDirectory(), 'acme');
+    scaffold(root, 'acme', { web: false });
+    const { app } = scaffold(join(root, 'apps/coverage'), 'coverage', { payer: true, authorizations: true });
+    expect(readFileSync(join(app, 'auth.ts'), 'utf-8')).toContain('Scope.AUTHORIZATIONS_READ');
+    expect(existsSync(join(app, 'routes/v1/authorizations/index.get.ts'))).toBe(true);
+    expect(readFileSync(join(app, 'AGENTS.md'), 'utf-8')).toMatch(/^# coverage: an integration/v);
+    expect(readFileSync(join(app, 'CLAUDE.md'), 'utf-8')).toBe('@AGENTS.md\n');
+    expect(readFileSync(join(root, 'AGENTS.md'), 'utf-8')).not.toContain('Rules of an integration');
+  });
+
+  it('refuses options that an integration with a payer cannot have', () => {
+    const target = join(temporaryDirectory(), 'coverage');
+    expect(() => scaffold(target, 'coverage', { authorizations: true })).toThrow(/use --payer/v);
+    expect(() => scaffold(target, 'coverage', { payer: true, mcp: false })).toThrow(/serves MCP/v);
   });
 
   it('adds an app to the workspace it is created in, and to no folder outside its globs', () => {

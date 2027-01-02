@@ -3,6 +3,7 @@
  * `--push`, what creates it. It deletes nothing.
  */
 import { readRecords } from '../access/service';
+import { refuse } from '../core/internal/checks';
 import { everyRecord, workosClient } from '../workos/api';
 import type { AskWorkos } from '../workos/api';
 import type { DeclaredAccess } from './roles';
@@ -71,11 +72,10 @@ export const compareWorkos = async (
   ]);
   const existing = new Set(listed.map(({ slug }) => String(slug)));
   const foreign = held.find((scope) => !isOwn(scope) && !existing.has(scope));
-  if (foreign !== undefined) {
-    throw new TypeError(
-      `WorkOS has no permission ${foreign}, which a role of auth.ts holds. The service it belongs to creates it.`,
-    );
-  }
+  refuse(
+    foreign !== undefined,
+    `WorkOS has no permission ${foreign}, which a role of auth.ts holds. The service it belongs to creates it.`,
+  );
   const present = new Map(
     readRecords(environment?.data).map(({ slug, permissions }) => [
       String(slug),

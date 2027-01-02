@@ -9,12 +9,12 @@ import {
 import type { AppManifest, InvocationAuthority, OperationShape } from '../application/manifest';
 import { INTEGRATION_ERRORS, MAX_FIELD_ISSUES, standardErrors } from '../errors/errors';
 import type { ErrorCatalog, Failure } from '../errors/errors';
-import { errorThrownWith } from '../errors/operation-error';
+import { findThrownError } from '../errors/operation-error';
 import { err, ok } from '../errors/result';
 import type { Result } from '../errors/result';
 import { attachmentProblem, isAttachmentSchema } from '../http/binary';
 import type { BinaryBody } from '../http/binary';
-import { forbiddenFor, forbiddenWithout } from '../identity/admission';
+import { createForbidden } from '../identity/admission';
 import type { Principal } from '../identity/admission';
 import { createAuth } from '../identity/auth';
 import { takesCredential } from '../identity/principal';
@@ -26,7 +26,7 @@ import { askedScopes } from '../schemas/expand';
 import { declaredPointers, refuseMismatch } from '../schemas/issues';
 import { pointerSegments } from '../schemas/json-schema';
 import { saysUrl } from '../schemas/pagination';
-import { writtenIn } from '../schemas/typebox';
+import { writeAnswer } from '../schemas/typebox';
 import { admitInput } from '../schemas/validation';
 import { awaitedAccess } from './access-answers';
 import { createAccess, hasAccess } from './access-check';
@@ -35,9 +35,10 @@ import { UnansweredError } from './ask';
 import type { AskingCaller } from './ask';
 import type { EventSink } from './events';
 import { featureAccess } from './features';
-import type { FeatureAccess, FeatureCheck, FeatureName } from './features';
+import type { DefinedFeatures, FeatureAccess, FeatureName } from './features';
 import { operationName, refusedUsage, usageTracker } from './metering';
 import type { TrackedEvent } from './metering';
+import type { PolicyConfig } from './policy';
 
 /** What the project answers about one request's caller, each question at most once. */
 export interface CallerAnswers {
@@ -46,14 +47,10 @@ export interface CallerAnswers {
 }
 
 /** The answers about a caller, asked of `features.ts` and `policy.ts` on the first question. */
-export const callerAnswers = <E, C, O extends Record<string, OperationShape>>(
-  manifest: AppManifest<E, C, O>,
+export const callerAnswers = <E>(
+  { features, policy }: { features?: DefinedFeatures; policy?: PolicyConfig },
   caller: AskingCaller<E>,
-): CallerAnswers => {
-  const features = featureAccess(manifest.features, caller);
-  const access = createAccess(manifest.policy, caller);
-  return { features, access };
-};
+): CallerAnswers => ({ features: featureAccess(features, caller), access: createAccess(policy, caller) });
 
 /**
  * What a transport knows of one call beyond its principal and token, and where execution leaves what the
@@ -82,8 +79,8 @@ export interface ExecutionCall {
 }
 
 /** One call of an operation, as a transport or the task store hands it over once its caller is admitted. */
-export interface Execution<E, C, O extends Record<string, OperationShape>> {
-  readonly manifest: AppManifest<E, C, O>;
+export interface Execution<E, C> {
+  readonly manifest: AppManifest<E, C, Record<string, OperationShape>>;
   readonly operation: OperationShape;
   readonly env: E;
   readonly principal: Principal;
@@ -92,7 +89,7 @@ export interface Execution<E, C, O extends Record<string, OperationShape>> {
   readonly background?: BackgroundContext | undefined;
   /** The request's bytes, for an operation that reads a byte body. */
   readonly body?: BinaryBody | undefined;
-  readonly call?: ExecutionCall | undefined;
+  readonly call: ExecutionCall;
 }
 
 /** What an operation's handler answers, before execution checks it. */
@@ -106,10 +103,7 @@ const mayRun = ({
   operation,
   principal,
   authority,
-}: Pick<
-  Execution<unknown, unknown, Record<string, OperationShape>>,
-  'operation' | 'principal' | 'authority'
->) => {
+}: Pick<Execution<unknown, unknown>, 'operation' | 'principal' | 'authority'>): boolean => {
   if (operation.actorKinds && !operation.actorKinds.includes(principal.actorKind)) {
     return false;
   }
@@ -119,20 +113,13 @@ const mayRun = ({
   return operationMatchesScopes(operation, authority.scopes);
 };
 
-/** The scopes the caller does not hold for what its input asks to expand. */
-const scopesToExpand = (
-  { operation, authority }: { operation: OperationShape; authority?: InvocationAuthority | undefined },
-  input: unknown,
-): string[] =>
-  askedScopes(operation.input, input).filter((scope) => !matchesScopes([scope], authority?.scopes ?? []));
-
 /**
  * The input a call runs with, or why it may not run: a missing feature, a refused input, a related object the
  * caller may not read, a resource out of reach or no units left. An owner codec that fails is the server's
  * error.
  */
-const admitCall = async <E, C, O extends Record<string, OperationShape>>(
-  execution: Execution<E, C, O>,
+const admitCall = async <E, C>(
+  execution: Execution<E, C>,
   { features, access }: CallerAnswers,
 ): Promise<Answer> => {
   const { manifest, operation, call } = execution;
@@ -145,21 +132,19 @@ const admitCall = async <E, C, O extends Record<string, OperationShape>>(
   if (!admitted.ok) {
     return err(standardErrors.invalidInput.create(admitted.error.data));
   }
-  if (call) {
-    call.admitted = { checked: admitted.checked, decoded: admitted.value };
-  }
-  const unread = scopesToExpand(execution, admitted.value);
+  call.admitted = { checked: admitted.checked, decoded: admitted.value };
+  const held = execution.authority?.scopes ?? [];
+  const unread = askedScopes(operation.input, admitted.value).filter(
+    (scope) => !matchesScopes([scope], held),
+  );
   if (unread.length > 0) {
-    return err(forbiddenWithout(unread));
+    return err(createForbidden('scope', unread));
   }
   if (operation.access && !(await hasAccess(access, operation.access, admitted.value))) {
     return err(standardErrors.forbidden.create());
   }
   const refused = await refusedUsage(manifest, operation, execution, admitted.value);
-  if (refused) {
-    return err(refused);
-  }
-  return ok(admitted.value);
+  return refused ? err(refused) : ok(admitted.value);
 };
 
 /** The caller's authority as its handler reads it: frozen, and without what only the framework uses. */
@@ -167,28 +152,24 @@ const trustedAuthority = (authority: InvocationAuthority | undefined): Invocatio
   if (!authority) {
     return undefined;
   }
-  const trusted = Object.freeze({
+  return Object.freeze({
     surface: authority.surface,
     scopes: Object.freeze([...authority.scopes]),
     clientId: authority.clientId,
     ...(authority.credential ? { credential: authority.credential } : {}),
     ...(authority.token ? { token: authority.token } : {}),
   });
-  return trusted;
 };
 
 /** What the operation's context, middleware and handler receive of the call. */
-const createInvocation = <E, C, O extends Record<string, OperationShape>>(
-  execution: Execution<E, C, O>,
+const createInvocation = <E, C>(
+  execution: Execution<E, C>,
   { features, access }: CallerAnswers,
   input: unknown,
 ) => {
   const { manifest, operation, env, principal, background, body, call } = execution;
   const authority = trustedAuthority(execution.authority);
-  const featureCheck: FeatureCheck = Object.freeze({
-    has: (feature: FeatureName) => features.has(feature),
-  });
-  const invocation = {
+  return {
     env,
     claims: execution.authority?.claims ?? {},
     auth: createAuth(principal, authority),
@@ -196,16 +177,15 @@ const createInvocation = <E, C, O extends Record<string, OperationShape>>(
     principal,
     input,
     usage: usageTracker(manifest, operationName(manifest.operations, operation), execution),
-    features: featureCheck,
+    features: Object.freeze({ has: (feature: FeatureName) => features.has(feature) }),
     access,
     ...(body ? { body } : {}),
     ...(background ? { background } : {}),
     ...(authority ? { authority } : {}),
-    ...(call?.userAgent ? { userAgent: call.userAgent } : {}),
-    ...(call?.taskId ? { taskId: call.taskId } : {}),
-    ...(call?.events && operation.events ? { events: call.events } : {}),
+    ...(call.userAgent ? { userAgent: call.userAgent } : {}),
+    ...(call.taskId ? { taskId: call.taskId } : {}),
+    ...(call.events && operation.events ? { events: call.events } : {}),
   };
-  return invocation;
 };
 
 /** A call's operation, and the name a mistake in it is told by. */
@@ -239,16 +219,13 @@ const runChain = async (
   handler: () => Promise<Answer>,
 ): Promise<Answer> => {
   let latest = -1;
-  const runFrom = async (index: number): Promise<Answer> => {
+  const runStep = async (index: number): Promise<Answer> => {
     refuseMistake(index <= latest, 'A middleware called next twice: what it wraps runs once.');
     latest = index;
     const middleware = chain[index];
-    if (!middleware) {
-      return await handler();
-    }
-    return await middleware(context as never, () => runFrom(index + 1));
+    return await (middleware ? middleware(context as never, () => runStep(index + 1)) : handler());
   };
-  return await runFrom(0);
+  return await runStep(0);
 };
 
 /** Refuses an answer that is not exactly a success with its value or a failure with its error. */
@@ -288,8 +265,8 @@ const withUrl = (schema: OperationShape['output'], output: unknown, path: string
 };
 
 /** Prepares the context, runs the middleware and the handler, and checks what they answer. */
-const runOperation = async <E, C, O extends Record<string, OperationShape>>(
-  execution: Execution<E, C, O>,
+const runOperation = async <E, C>(
+  execution: Execution<E, C>,
   answers: CallerAnswers,
   admitted: unknown,
 ): Promise<Answer> => {
@@ -305,9 +282,7 @@ const runOperation = async <E, C, O extends Record<string, OperationShape>>(
   if (!context.ok) {
     return err(declaredFailure(manifest.errors, called, context.error));
   }
-  if (call) {
-    call.context = context.value;
-  }
+  call.context = context.value;
   const chain = operation.pipeline?.middleware ?? manifest.middleware ?? [];
   const answer = await runChain(chain, context.value, () =>
     (operation.execute as (context: C, input: unknown) => Promise<Answer>)(context.value as C, input),
@@ -317,11 +292,11 @@ const runOperation = async <E, C, O extends Record<string, OperationShape>>(
     return err(declaredFailure(manifest.errors, called, answer.error));
   }
   refuseUnawaited();
-  const { json, issues } = writtenIn(operation.output, answer.value);
+  const { json, issues } = writeAnswer(operation.output, answer.value);
   if (issues.length > 0) {
     return err(standardErrors.RECORD_INCOMPLETE.create({ issues: issues.slice(0, MAX_FIELD_ISSUES) }));
   }
-  const output = withUrl(operation.output, json, call?.path);
+  const output = withUrl(operation.output, json, call.path);
   checkOutput(called, output, operationOutputLimit(manifest, operation));
   return ok(output);
 };
@@ -336,7 +311,7 @@ const fieldsToCorrect = ({ input }: OperationShape, failure: Failure): string[] 
   const isOfGuide =
     failure.code === INTEGRATION_ERRORS.RECORD_INCOMPLETE.code &&
     // A handler that throws the error itself writes its own paths.
-    errorThrownWith(failure)?.name !== 'OperationError';
+    findThrownError(failure)?.name !== 'OperationError';
   const pointers = asked.flatMap(({ path, code }) =>
     isOfGuide && code === 'MISSING'
       ? [String(path).replaceAll(/\/\d+(?=\/|$)/gv, '/*')]
@@ -346,8 +321,8 @@ const fieldsToCorrect = ({ input }: OperationShape, failure: Failure): string[] 
 };
 
 /** Logs the failure a call answers, and gives it back. */
-const answerFailure = <E, C, O extends Record<string, OperationShape>>(
-  { manifest, operation, principal, authority }: Execution<E, C, O>,
+const answerFailure = <E, C>(
+  { manifest, operation, principal, authority }: Execution<E, C>,
   failure: Failure,
 ): Answer => {
   const fields = fieldsToCorrect(operation, failure);
@@ -359,7 +334,7 @@ const answerFailure = <E, C, O extends Record<string, OperationShape>>(
     httpStatus: manifest.errors.status(failure.code),
     ...(fields.length > 0 ? { fields } : {}),
   };
-  logFailed(call, errorThrownWith(failure));
+  logFailed(call, findThrownError(failure));
   return err(failure);
 };
 
@@ -368,18 +343,16 @@ const answerFailure = <E, C, O extends Record<string, OperationShape>>(
  * the handler, then the check of the answer. It never throws: an unexpected error is `INTERNAL_ERROR`, and
  * the log explains it.
  */
-export const executeOperation = async <E, C, O extends Record<string, OperationShape>>(
-  execution: Execution<E, C, O>,
-): Promise<Answer> => {
+export const executeOperation = async <E, C>(execution: Execution<E, C>): Promise<Answer> => {
   const { manifest, env, principal, authority, call } = execution;
   if (!takesCredential(execution.operation, authority)) {
-    return answerFailure(execution, forbiddenFor('credential'));
+    return answerFailure(execution, createForbidden('credential'));
   }
   if (!mayRun(execution)) {
     return answerFailure(execution, standardErrors.forbidden.create());
   }
   const answers =
-    call?.answers ?? callerAnswers(manifest, { principal, claims: authority?.claims ?? {}, env });
+    call.answers ?? callerAnswers(manifest, { principal, claims: authority?.claims ?? {}, env });
   try {
     const admitted = await admitCall(execution, answers);
     const answer = admitted.ok ? await runOperation(execution, answers, admitted.value) : admitted;

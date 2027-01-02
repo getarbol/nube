@@ -6,6 +6,7 @@ import { Type as t } from 'typebox';
 import type { TSchema } from 'typebox';
 
 import type { ErrorCatalog } from '../errors/errors';
+import { operationMeter } from '../execution/metering';
 import { findStatedResource } from '../execution/policy';
 import type { PolicyConfig } from '../execution/policy';
 import { MAX_TASK_TTL_MS } from '../execution/tasks';
@@ -541,16 +542,12 @@ const checkTool = (name: string, op: OperationShape, { claimed }: OperationAppli
  * An operation's `meter`: a feature the application lists, alone or with functions of its output and input
  * and a `check`; and the application's meter, with a `check` when the operation asks one.
  */
-const checkMeter = (
-  name: string,
-  { meter }: OperationShape,
-  application: OperationApplication['meter'],
-): void => {
-  if (meter === undefined) {
+const checkMeter = (name: string, op: OperationShape, application: OperationApplication['meter']): void => {
+  const declared = operationMeter(op.meter);
+  if (!declared) {
     return;
   }
-  // The feature's name alone is one unit per successful call.
-  const { feature, check = undefined } = typeof meter === 'string' ? { feature: meter } : meter;
+  const { feature, check } = declared;
   refuse(
     application === undefined,
     `Operation "${name}": meter sends usage to the application's meter; declare it in meter.ts with defineMeter.`,

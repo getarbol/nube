@@ -4,7 +4,7 @@ import type * as R4 from 'fhir/r4';
 
 import { backbone } from '../element';
 import type { FhirSchema } from '../fhir-object';
-import { boolean, decimal, integer, many, one, oneOf, string, uri } from '../fields';
+import { boolean, decimal, integer, listedCode, many, one, required, string, uri } from '../fields';
 import { domainResource } from '../resource';
 import { CodeableConcept, Identifier, Quantity, Reference } from './datatypes';
 
@@ -13,11 +13,11 @@ export type MolecularSequenceReferenceSeq = R4.MolecularSequenceReferenceSeq;
 export const MolecularSequenceReferenceSeq: FhirSchema<MolecularSequenceReferenceSeq> = backbone("MolecularSequenceReferenceSeq", "A sequence used as reference.", () => ({
   chromosome: one(CodeableConcept, "Chromosome containing genetic finding."),
   genomeBuild: one(string, "The Genome Build used for reference, following GRCh build versions e.g. 'GRCh 37'."),
-  orientation: one(oneOf("sense", "antisense"), "A relative reference to a DNA strand based on gene orientation."),
+  orientation: one(listedCode("sense", "antisense"), "A relative reference to a DNA strand based on gene orientation."),
   referenceSeqId: one(CodeableConcept, "Reference identifier."),
   referenceSeqPointer: one(Reference, "A pointer to another MolecularSequence entity as reference sequence. Refers to: MolecularSequence."),
   referenceSeqString: one(string, "A string to represent reference sequence."),
-  strand: one(oneOf("watson", "crick"), "An absolute reference to a strand."),
+  strand: one(listedCode("watson", "crick"), "An absolute reference to a strand."),
   windowStart: one(integer, "Start position of the window on the reference sequence."),
   windowEnd: one(integer, "End position of the window on the reference sequence."),
 }));
@@ -48,7 +48,7 @@ export const MolecularSequenceQualityRoc: FhirSchema<MolecularSequenceQualityRoc
 /** An set of value as quality of sequence. */
 export type MolecularSequenceQuality = R4.MolecularSequenceQuality;
 export const MolecularSequenceQuality: FhirSchema<MolecularSequenceQuality> = backbone("MolecularSequenceQuality", "An set of value as quality of sequence.", () => ({
-  type: one(oneOf("indel", "snp", "unknown"), "INDEL / SNP / Undefined variant."),
+  type: required(one(listedCode("indel", "snp", "unknown"), "INDEL / SNP / Undefined variant.")),
   standardSequence: one(CodeableConcept, "Standard sequence for comparison."),
   start: one(integer, "Start position of the sequence."),
   end: one(integer, "End position of the sequence."),
@@ -62,19 +62,19 @@ export const MolecularSequenceQuality: FhirSchema<MolecularSequenceQuality> = ba
   precision: one(decimal, "Precision of comparison."),
   recall: one(decimal, "Recall of comparison."),
   fScore: one(decimal, "F-score."),
-  roc: one(MolecularSequenceQualityRoc, "Receiver Operator Characteristic (ROC) Curve."),
-}), { required: ["type"] });
+  roc: one(MolecularSequenceQualityRoc),
+}));
 
 /** External repository which contains detailed report related with observedSeq in this resource. */
 export type MolecularSequenceRepository = R4.MolecularSequenceRepository;
 export const MolecularSequenceRepository: FhirSchema<MolecularSequenceRepository> = backbone("MolecularSequenceRepository", "External repository which contains detailed report related with observedSeq in this resource.", () => ({
-  type: one(oneOf("directlink", "openapi", "login", "oauth", "other"), "Click and see / RESTful API / Need login to see / RESTful API with authentication / Other ways to see resource."),
+  type: required(one(listedCode("directlink", "openapi", "login", "oauth", "other"), "Click and see / RESTful API / Need login to see / RESTful API with authentication / Other ways to see resource.")),
   url: one(uri, "URI of the repository."),
   name: one(string, "Repository's name."),
   datasetId: one(string, "Id of the dataset that used to call for dataset in repository."),
   variantsetId: one(string, "Id of the variantset that used to call for variantset in repository."),
   readsetId: one(string, "Id of the read."),
-}), { required: ["type"] });
+}));
 
 /** Structural variant outer. */
 export type MolecularSequenceStructureVariantOuter = R4.MolecularSequenceStructureVariantOuter;
@@ -96,28 +96,28 @@ export const MolecularSequenceStructureVariant: FhirSchema<MolecularSequenceStru
   variantType: one(CodeableConcept, "Structural variant change type."),
   exact: one(boolean, "Does the structural variant have base pair resolution breakpoints?"),
   length: one(integer, "Structural variant length."),
-  outer: one(MolecularSequenceStructureVariantOuter, "Structural variant outer."),
-  inner: one(MolecularSequenceStructureVariantInner, "Structural variant inner."),
+  outer: one(MolecularSequenceStructureVariantOuter),
+  inner: one(MolecularSequenceStructureVariantInner),
 }));
 
 /** Raw data describing a biological sequence. */
 export type MolecularSequence = R4.MolecularSequence;
 export const MolecularSequence: FhirSchema<MolecularSequence> = domainResource("MolecularSequence", "Raw data describing a biological sequence.", () => ({
   identifier: many(Identifier, "Unique ID for this particular sequence."),
-  type: one(oneOf("aa", "dna", "rna"), "Amino Acid Sequence/ DNA Sequence / RNA Sequence."),
-  coordinateSystem: one(integer, "Base number of coordinate system (0 for 0-based numbering or coordinates, inclusive start, exclusive end, 1 for 1-based numbering, inclusive start, inclusive end)."),
+  type: one(listedCode("aa", "dna", "rna"), "Amino Acid Sequence/ DNA Sequence / RNA Sequence."),
+  coordinateSystem: required(one(integer, "Base number of coordinate system (0 for 0-based numbering or coordinates, inclusive start, exclusive end, 1 for 1-based numbering, inclusive start, inclusive end).")),
   patient: one(Reference, "Who and/or what this is about. Refers to: Patient."),
   specimen: one(Reference, "Specimen used for sequencing. Refers to: Specimen."),
   device: one(Reference, "The method for sequencing. Refers to: Device."),
   performer: one(Reference, "Who should be responsible for test result. Refers to: Organization."),
   quantity: one(Quantity, "The number of copies of the sequence of interest."),
-  referenceSeq: one(MolecularSequenceReferenceSeq, "A sequence used as reference."),
-  variant: many(MolecularSequenceVariant, "Variant in sequence."),
+  referenceSeq: one(MolecularSequenceReferenceSeq),
+  variant: many(MolecularSequenceVariant),
   observedSeq: one(string, "Sequence that was observed."),
-  quality: many(MolecularSequenceQuality, "An set of value as quality of sequence."),
+  quality: many(MolecularSequenceQuality),
   readCoverage: one(integer, "Average number of reads representing a given nucleotide in the reconstructed sequence."),
-  repository: many(MolecularSequenceRepository, "External repository which contains detailed report related with observedSeq in this resource."),
+  repository: many(MolecularSequenceRepository),
   pointer: many(Reference, "Pointer to next atomic sequence. Refers to: MolecularSequence."),
-  structureVariant: many(MolecularSequenceStructureVariant, "Structural variant."),
-}), { required: ["coordinateSystem"] });
+  structureVariant: many(MolecularSequenceStructureVariant),
+}));
 

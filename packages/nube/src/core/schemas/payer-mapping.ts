@@ -6,7 +6,7 @@ import { Type } from 'typebox';
 import type { TArray, TObject, TProperties, TSchema, TString, TUnsafe } from 'typebox';
 
 import { compactNumber } from './documents';
-import type { StaticDecode } from './json-schema';
+import type { SchemaKeywords, StaticDecode } from './json-schema';
 import { fromNube, isFromNube } from './named';
 import { readName, readState } from './names';
 import { folded, sharedWords } from './payer-codes';
@@ -100,7 +100,6 @@ export interface PayerMapping<Answer extends TObject, Fields> extends PayerTable
   ) => Filled<Answer, Fields>;
 }
 
-type Properties = Readonly<Record<string, TSchema>>;
 type Facts = Readonly<Record<string, unknown>>;
 /** One title of what a payer shows, with its text, or `undefined` when it is blank. */
 interface Entry {
@@ -128,9 +127,12 @@ const NAME_READERS: Readonly<Record<string, Readonly<Record<string, (text: strin
 const listDetails = (fields: PayerTable['fields']) => Object.entries((fields.details ?? {}) as Details);
 /** `payerStatus`, of `status`. */
 const ownName = (name: string): string => `payer${name.charAt(0).toUpperCase()}${name.slice(1)}`;
-const readSchemaId = (schema: TSchema): string | undefined => (schema as { $id?: string }).$id;
+const readSchemaId = ({ $id }: SchemaKeywords): string | undefined => $id;
+/** A field with what it holds, and none when that is empty. */
+const unlessEmpty = (name: string, held: object): Facts =>
+  Object.keys(held).length > 0 ? { [name]: held } : {};
 /** Whether a field has a code of Nube with the payer's own word beside it, as `status` and `payerStatus`. */
-const isCoded = (properties: Properties, name: string): boolean =>
+const isCoded = (properties: TProperties, name: string): boolean =>
   ownName(name) in properties && 'enum' in (properties[name] ?? {});
 
 /** The codes that say all that the payer's word says, which goes beside them only when they are `custom`. */
@@ -150,7 +152,7 @@ const joined = (parts: readonly Found[]): Found => ({
 /** What was found, under one name of the answer. */
 const under = (name: string, { facts, ...found }: Found): Found => ({
   ...found,
-  facts: Object.keys(facts).length > 0 ? { [name]: facts } : {},
+  facts: unlessEmpty(name, facts),
 });
 
 /** How the text of a field becomes its value. */
@@ -200,7 +202,7 @@ const fieldReader = (
 };
 
 const tableReader = ({ answer, fields }: Pick<PayerTable, 'answer' | 'fields'>, path = ''): Reader => {
-  const { properties } = answer as { properties: Properties };
+  const { properties } = answer;
   const nameReaders = NAME_READERS[readSchemaId(answer) ?? ''] ?? {};
   const own = Object.entries(fields).flatMap(([name, field]): Reader[] => {
     const schema = properties[name];
@@ -236,7 +238,7 @@ const tableReader = ({ answer, fields }: Pick<PayerTable, 'answer' | 'fields'>, 
  * payer's.
  */
 const createPayerSchema = (answer: TObject, fields: PayerTable['fields']): TSchema => {
-  const { properties } = answer as { properties: Properties };
+  const { properties } = answer;
   const changed = Object.entries(fields).flatMap(([name, field]): [string, TSchema][] => {
     if (isTable(field)) {
       if (field.schema === field.answer) {
@@ -258,39 +260,28 @@ const createPayerSchema = (answer: TObject, fields: PayerTable['fields']): TSche
     name,
     Type.Optional(Type.With(schema, { description })),
   ]);
-  const own = Object.fromEntries([
-    ...changed,
-    ...(details.length > 0
-      ? [
-          [
-            'details',
-            Type.Optional(
-              Type.Object(Object.fromEntries(details), {
-                additionalProperties: false,
-                description: 'What only this payer says.',
-              }),
-            ),
-          ],
-        ]
-      : []),
-  ]) as TProperties;
-  // Without the shared name: with fields of its own it is no longer the schema every payer has.
-  const { additionalProperties, description } = answer as {
-    additionalProperties?: boolean;
-    description?: string;
-  };
-  if (Object.keys(own).length === 0) {
+  if (changed.length === 0 && details.length === 0) {
     return answer;
   }
+  const own = Type.Object(Object.fromEntries(details), {
+    additionalProperties: false,
+    description: 'What only this payer says.',
+  });
+  // Without the shared name: with fields of its own it is no longer the schema every payer has.
+  const { additionalProperties = false, description = '' }: SchemaKeywords = answer;
   const schema = Type.Object(
-    { ...answer.properties, ...own },
-    { additionalProperties: additionalProperties ?? false, description: description ?? '' },
+    {
+      ...properties,
+      ...Object.fromEntries(changed),
+      ...(details.length > 0 ? { details: Type.Optional(own) } : {}),
+    },
+    { additionalProperties, description },
   );
   return isFromNube(answer) ? fromNube(schema) : schema;
 };
 
 /** Each title once, by how it is written or, failing that, by what it says. */
-const entriesBy = (entries: readonly Entry[]): FindEntry => {
+const indexEntries = (entries: readonly Entry[]): FindEntry => {
   const exact = new Map(entries.map((entry) => [entry.title, entry]));
   const alike = new Map(entries.toReversed().map((entry) => [folded(entry.title), entry]));
   return (title) => exact.get(title) ?? alike.get(folded(title));
@@ -311,8 +302,8 @@ export const payerMapping = <Answer extends TObject, const Fields extends PayerF
   /** Each field, by its name in the answer. */
   fields: Fields,
 ): PayerMapping<Answer, Fields> => {
-  const { properties } = answer as { properties: Properties };
-  const { const: kind } = (properties.object ?? {}) as { const?: string };
+  const { properties }: TObject = answer;
+  const { const: kind }: SchemaKeywords = properties.object ?? {};
   const always = {
     ...(kind === undefined ? {} : { object: kind }),
     ...('status' in fields ? { status: 'not_reported' } : {}),
@@ -321,7 +312,7 @@ export const payerMapping = <Answer extends TObject, const Fields extends PayerF
   const readShown = (shown: Readonly<Record<string, unknown>>, own: Facts): Facts => {
     reader ??= tableReader({ answer, fields });
     const entries = Object.entries(shown).map(([title, held]) => ({ title, text: readText(held) }));
-    const { facts, taken, blank } = reader(entriesBy(entries));
+    const { facts, taken, blank } = reader(indexEntries(entries));
     const placed = new Set(taken);
     const rest = entries.filter((entry) => !placed.has(entry));
     const customFields = Object.fromEntries(
@@ -332,10 +323,10 @@ export const payerMapping = <Answer extends TObject, const Fields extends PayerF
     const said: Facts = {
       ...always,
       ...facts,
-      ...(Object.keys(customFields).length > 0 ? { customFields } : {}),
-      ...(blankFields.length > 0 ? { blankFields } : {}),
+      ...unlessEmpty('customFields', customFields),
+      ...unlessEmpty('blankFields', blankFields),
       ...own,
-      ...(Object.keys(details).length > 0 ? { details } : {}),
+      ...unlessEmpty('details', details),
     };
     // In the order the answer publishes, whatever the payer's.
     return Object.fromEntries(

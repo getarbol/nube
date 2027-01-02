@@ -18,8 +18,8 @@ export interface Auth {
   readonly permissions: readonly string[];
 }
 
-/** One scope, or a combination of scopes: every one of `all`, or any one of `any`. */
-export type Requirement =
+/** What an operation's `permission` names: one scope, every one of `all`, or any one of `any`. */
+export type Permission =
   | string
   | {
       /** The caller needs every one of them. */
@@ -31,8 +31,6 @@ export type Requirement =
       any: readonly string[];
       all?: never;
     };
-/** What an operation's `permission` names. */
-export type Permission = Requirement;
 /** The scopes of other services the project accepts: `externalScopes` in `nube.config.ts`. */
 type SharedScope = NubeRegister extends {
   application: { externalScopes: readonly (infer S extends string)[] };
@@ -98,7 +96,7 @@ export const requiredScope = (
 };
 
 /** Whether granted scopes satisfy a requirement. */
-const hasPermission = (grants: readonly string[], permission: Requirement): boolean => {
+const hasPermission = (grants: readonly string[], permission: Permission): boolean => {
   if (typeof permission === 'string') {
     return matchesScopes([permission], grants);
   }
@@ -111,11 +109,10 @@ const hasPermission = (grants: readonly string[], permission: Requirement): bool
 /** What a handler reads of its caller: who it is and what its token grants. */
 export const createAuth = (principal: Principal, authority?: InvocationAuthority): Authorized => {
   const permissions = Object.freeze([...(authority?.scopes ?? [])]);
-  const auth: Authorized = Object.freeze({
+  return Object.freeze({
     userId: principal.actorKind === 'user' ? principal.actorId : null,
     organizationId: principal.organizationId,
     permissions,
     hasPermission: (permission: Permission) => hasPermission(permissions, permission),
   });
-  return auth;
 };

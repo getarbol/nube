@@ -44,16 +44,11 @@ const DNS_NAME = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9\-]{0,61}[a-z0-9])?\.)+[a-z
  * address, a private name or one of Cloudflare's own hosts.
  */
 export const publicDestination = (address: string | URL): URL | undefined => {
-  let url: URL;
-  try {
-    url = new URL(address);
-  } catch {
-    return undefined;
-  }
-  const host = url.hostname;
+  const url = URL.parse(address);
+  const host = url?.hostname ?? '';
   const topLevelName = host.slice(host.lastIndexOf('.') + 1);
   if (
-    url.protocol !== 'https:' ||
+    url?.protocol !== 'https:' ||
     url.port !== '' ||
     url.username !== '' ||
     url.password !== '' ||

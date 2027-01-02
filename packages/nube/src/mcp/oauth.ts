@@ -5,6 +5,7 @@
  */
 import {
   checkResourceAllowed,
+  computeScopeUnion,
   discoverAuthorizationServerMetadata,
   discoverOAuthProtectedResourceMetadata,
   exchangeAuthorization,
@@ -239,7 +240,7 @@ const REFRESH_AHEAD_MS = 60_000;
 
 /** `value` as an HTTPS URL without credentials or fragment, or the refusal `code`. */
 const secureUrl = (address: string | URL, what: string): URL => {
-  const url = URL.parse(String(address));
+  const url = URL.parse(address);
   if (url?.protocol !== 'https:' || url.username || url.password || url.hash) {
     throw new McpOAuthError('INSECURE_SERVER', `${what} must be an HTTPS URL without credentials`);
   }
@@ -247,13 +248,13 @@ const secureUrl = (address: string | URL, what: string): URL => {
 };
 
 /**
- * What an SDK step answers, or its failure as one of this module's, coded by `codeFor` (`DISCOVERY_FAILED` by
- * default), without the SDK's message, which may repeat an answer's body.
+ * What an SDK step answers, or its failure as one of this module's, coded by `chooseCode` (`DISCOVERY_FAILED`
+ * by default), without the SDK's message, which may repeat an answer's body.
  */
 const attempt = async <T>(
   step: Promise<T>,
   message: string,
-  codeFor: (error: unknown) => McpOAuthErrorCode = () => 'DISCOVERY_FAILED',
+  chooseCode: (error: unknown) => McpOAuthErrorCode = () => 'DISCOVERY_FAILED',
 ): Promise<T> => {
   try {
     return await step;
@@ -265,7 +266,7 @@ const attempt = async <T>(
       throw new McpOAuthError('ISSUER_MISMATCH', 'The authorization server names another issuer');
     }
     const serverCode = error instanceof OAuthError ? error.code : undefined;
-    throw new McpOAuthError(codeFor(error), message, serverCode);
+    throw new McpOAuthError(chooseCode(error), message, serverCode);
   }
 };
 
@@ -319,7 +320,7 @@ const createGrant = (base: McpOAuthConnection, tokens: OAuthTokens): McpOAuthGra
   }
   const { serverUrl, resource, issuer, client } = base;
   const scope = tokens.scope ?? base.scope;
-  const grant: McpOAuthGrant = {
+  return {
     serverUrl,
     resource,
     issuer,
@@ -329,7 +330,6 @@ const createGrant = (base: McpOAuthConnection, tokens: OAuthTokens): McpOAuthGra
     ...(scope ? { scope } : {}),
     ...(tokens.expires_in === undefined ? {} : { expiresAt: nowMs() + tokens.expires_in * 1000 }),
   };
-  return grant;
 };
 
 /** A client's credentials on a request the SDK does not make, as RFC 6749 section 2.3 sends them. */
@@ -401,9 +401,8 @@ export const createMcpOAuth = (options: McpOAuthOptions): McpOAuth => {
     if (resourceMetadataUrl) {
       secureUrl(resourceMetadataUrl, 'The resource metadata');
     }
-    const metadataOptions = resourceMetadataUrl ? { resourceMetadataUrl } : {};
     const published = await attempt(
-      discoverOAuthProtectedResourceMetadata(server, metadataOptions, fetch),
+      discoverOAuthProtectedResourceMetadata(server, challenged, fetch),
       'The MCP server publishes no protected-resource metadata',
     );
     const { resource } = published;
@@ -421,7 +420,7 @@ export const createMcpOAuth = (options: McpOAuthOptions): McpOAuth => {
   };
 
   /** The client to use at an issuer: the one kept, the service's metadata document, or a new registration. */
-  const clientFor = async (
+  const obtainClient = async (
     issuer: string,
     metadata: AuthorizationServerMetadata,
     scope: string | undefined,
@@ -463,9 +462,9 @@ export const createMcpOAuth = (options: McpOAuthOptions): McpOAuth => {
     }
     const { serverUrl, resource, issuer, metadata, scope } = await discover(request);
     // A server that can issue refresh tokens for offline access only does so when asked.
-    const offline = metadata.scopes_supported?.includes('offline_access') ? ['offline_access'] : [];
-    const asked = [...new Set([...(scope?.split(' ') ?? []), ...offline])].filter(Boolean).join(' ');
-    const client = await clientFor(issuer, metadata, asked || undefined);
+    const offline = metadata.scopes_supported?.includes('offline_access') ? 'offline_access' : undefined;
+    const asked = computeScopeUnion(scope, offline);
+    const client = await obtainClient(issuer, metadata, asked);
     const state = crypto.randomUUID() + crypto.randomUUID();
     const authorization = startAuthorization(issuer, {
       metadata,
@@ -497,8 +496,8 @@ export const createMcpOAuth = (options: McpOAuthOptions): McpOAuth => {
     if (!pending || pending.expiresAt <= nowMs() || pending.initiator !== initiator) {
       throw new McpOAuthError('UNKNOWN_AUTHORIZATION', 'No authorization in progress has this state');
     }
-    const iss = answer.get('iss') ?? undefined;
-    if (iss !== undefined && iss !== pending.issuer) {
+    const iss = answer.get('iss');
+    if (iss !== null && iss !== pending.issuer) {
       throw new McpOAuthError('ISSUER_MISMATCH', 'The authorization response names another issuer');
     }
     const code = answer.get('code');
@@ -509,17 +508,16 @@ export const createMcpOAuth = (options: McpOAuthOptions): McpOAuth => {
         answer.get('error') ?? undefined,
       );
     }
-    const { serverUrl, resource, issuer, client, scope } = pending;
-    const metadata = await authorizationServer(issuer);
+    const metadata = await authorizationServer(pending.issuer);
     // The SDK checks `iss` again, and requires it of a server that says it sends it.
-    const exchange = exchangeAuthorization(issuer, {
+    const exchange = exchangeAuthorization(pending.issuer, {
       metadata,
-      clientInformation: client,
+      clientInformation: pending.client,
       authorizationCode: code,
-      ...(iss === undefined ? {} : { iss }),
+      ...(iss === null ? {} : { iss }),
       codeVerifier: pending.codeVerifier,
       redirectUri: pending.redirectUrl,
-      resource,
+      resource: pending.resource,
       fetchFn: fetch,
     });
     const tokens = await attempt(
@@ -527,14 +525,13 @@ export const createMcpOAuth = (options: McpOAuthOptions): McpOAuth => {
       'The authorization server did not exchange the code',
       whenEnded('AUTHORIZATION_DENIED'),
     );
-    const base = { serverUrl, resource, issuer, client, ...(scope ? { scope } : {}) };
-    const grant = createGrant(base, tokens);
+    const grant = createGrant(pending, tokens);
     await storage.putGrant(pending.connection, grant);
     return { connection: pending.connection, grant };
   };
 
   /** The connection's grant, or the refusal that asks for a new authorization. */
-  const grantFor = async (connection: string): Promise<McpOAuthGrant> => {
+  const requireGrant = async (connection: string): Promise<McpOAuthGrant> => {
     const grant = await storage.getGrant(connection);
     if (!grant) {
       throw new McpOAuthError('AUTHORIZATION_REQUIRED', 'The connection is not authorized');
@@ -545,7 +542,7 @@ export const createMcpOAuth = (options: McpOAuthOptions): McpOAuth => {
   /** Refreshes the connection once, unless another call already replaced the token `stale`. */
   const renew = async (connection: string, stale: string): Promise<string> =>
     await storage.exclusive(connection, async () => {
-      const grant = await grantFor(connection);
+      const grant = await requireGrant(connection);
       if (grant.accessToken !== stale) {
         return grant.accessToken;
       }
@@ -571,7 +568,7 @@ export const createMcpOAuth = (options: McpOAuthOptions): McpOAuth => {
     });
 
   const accessToken = async (connection: string, serverUrl: string): Promise<string> => {
-    const grant = await grantFor(connection);
+    const grant = await requireGrant(connection);
     const requestedResource = secureUrl(serverUrl, 'The MCP server');
     // A connection edited to another server never sends it the first one's token.
     if (!checkResourceAllowed({ requestedResource, configuredResource: grant.resource })) {

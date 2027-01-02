@@ -2,7 +2,7 @@
  * The roles WorkOS holds, each of a person's membership or of a group on one resource, changed so that the
  * one a project says is left in place of the others it declares.
  */
-import type { AccessGrant, AccessPerson } from '../core/execution/policy-provider';
+import type { AccessEntity, AccessGrant, AccessPerson } from '../core/execution/policy-provider';
 import { isRecord, ProjectError } from '../core/internal/checks';
 import { everyRecord } from './api';
 import type { AskWorkos } from './api';
@@ -11,6 +11,11 @@ import type { AskWorkos } from './api';
 export type NamedResource =
   | { readonly resource_type_slug: string; readonly resource_external_id: string }
   | { readonly resource_id: string };
+/** A resource by the project's own id. */
+export const nameResource = ({ type, id }: Pick<AccessEntity, 'type' | 'id'>) => ({
+  resource_type_slug: type,
+  resource_external_id: id,
+});
 /** A role as WorkOS lists it: whose it is, on what, and whether a group of theirs gives it. */
 type Assignment = Readonly<Record<string, unknown>>;
 
@@ -18,7 +23,11 @@ type Assignment = Readonly<Record<string, unknown>>;
  * The roles of one membership on one resource, those that a group gives it too. `path` is where WorkOS keeps
  * all it has.
  */
-export const rolesOn = async (ask: AskWorkos, path: string, named: NamedResource): Promise<Assignment[]> => {
+export const listRoles = async (
+  ask: AskWorkos,
+  path: string,
+  named: NamedResource,
+): Promise<Assignment[]> => {
   const assignments = await everyRecord(ask, path, { filters: { ...named } });
   return assignments.filter(
     ({ resource }) =>
@@ -71,7 +80,7 @@ export const setRole = async (
   { subject, resource, roles }: Omit<AccessGrant, 'role'>,
   role?: string,
 ): Promise<void> => {
-  const named = { resource_type_slug: resource.type, resource_external_id: resource.id };
+  const named = nameResource(resource);
   const createEntry = (slug: string) => ({ role_slug: slug, ...named });
   const add = role === undefined ? [] : [createEntry(role)];
   const change = async (remove: readonly string[]): Promise<void> => {
@@ -97,7 +106,7 @@ export const setRole = async (
     await change(others);
   } catch (error) {
     // It rejects all of the change for a role that a person has through a group alone, which only the group can lose.
-    const ofGroups = subject.type === 'user' ? onlyOfGroups(await rolesOn(ask, path, named), others) : [];
+    const ofGroups = subject.type === 'user' ? onlyOfGroups(await listRoles(ask, path, named), others) : [];
     if (ofGroups.length === 0) {
       throw error;
     }

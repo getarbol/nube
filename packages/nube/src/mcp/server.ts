@@ -14,7 +14,7 @@ import { err } from '../core/errors/result';
 import { UnansweredError } from '../core/execution/ask';
 import type { FeatureAccess } from '../core/execution/features';
 import type { TransportContext } from '../core/http/dispatcher';
-import { forbiddenFor } from '../core/identity/admission';
+import { createForbidden } from '../core/identity/admission';
 import { takesCredential } from '../core/identity/principal';
 import { reportUnexpected } from '../core/observability/telemetry';
 import { toolInputSchema } from '../core/tools/input';
@@ -64,10 +64,8 @@ const carriedMessages = (body: string): number => {
     return 1;
   }
   try {
-    const batch: unknown = JSON.parse(body);
-    if (!Array.isArray(batch)) {
-      return 1;
-    }
+    // What starts with a bracket and parses is a list.
+    const batch = JSON.parse(body) as unknown[];
     return Math.max(batch.length, 1);
   } catch {
     return 1;
@@ -93,7 +91,7 @@ const unseenTool = (op: OperationShape | undefined, caller: TransportContext['au
   if (!op) {
     return standardErrors.notFound.create();
   }
-  return takesCredential(op, caller) ? standardErrors.forbidden.create() : forbiddenFor('credential');
+  return takesCredential(op, caller) ? standardErrors.forbidden.create() : createForbidden('credential');
 };
 
 /** The failure of a question nobody answered, which the call answers. Any other error stays one. */
@@ -146,6 +144,7 @@ export const handleMcp = async ({
     return refusal;
   }
   const bodyBytes = new TextEncoder().encode(body).byteLength;
+  const report = (error: unknown) => reportUnexpected(error, 'mcp', requestId);
   /** The cursor of the page after the one that ends with an operation, valid for this version only. */
   const pageCursor = (name: string) => `${application.version}:${name}`;
   /**
@@ -159,28 +158,29 @@ export const handleMcp = async ({
       if (error instanceof ProtocolError) {
         throw error;
       }
-      reportUnexpected(error, 'mcp', requestId);
+      report(error);
       refused(standardErrors.internal.create());
       throw new ProtocolError(ProtocolErrorCode.InternalError, 'Internal error');
     }
   };
-  const visible = operations.filter(
-    (entry): entry is [string, ToolOperation] =>
-      Boolean(entry[1].mcp) &&
-      operationMatchesScopes(entry[1], authenticated.scopes) &&
-      (!entry[1].actorKinds || entry[1].actorKinds.includes(authenticated.actorKind)) &&
-      takesCredential(entry[1], authenticated),
-  );
+  const visible = operations.filter((named): named is [string, ToolOperation] => {
+    const [, op] = named;
+    return (
+      Boolean(op.mcp) &&
+      operationMatchesScopes(op, authenticated.scopes) &&
+      (!op.actorKinds || op.actorKinds.includes(authenticated.actorKind)) &&
+      takesCredential(op, authenticated)
+    );
+  });
   const servesTasks = tasks !== undefined && visible.some(([, op]) => op.task);
   // The SDK drops the task ids of a subscription, so one that names tasks is answered before it.
   const subscription = servesTasks ? readTaskSubscription(request, body) : undefined;
   if (tasks && subscription) {
-    const subscriptionResponse = await serveTaskSubscription(subscription, tasks, {
+    return await serveTaskSubscription(subscription, tasks, {
       signal: request.signal,
       serverInfo: { name: application.name, version: application.version },
-      onerror: (error) => reportUnexpected(error, 'mcp', requestId),
+      onerror: report,
     });
-    return subscriptionResponse;
   }
   const icon = describeIcon(application);
   const {
@@ -190,26 +190,19 @@ export const handleMcp = async ({
     skillsBucket,
     skillTool: skillToolName,
   } = application.mcp ?? {};
-  const report = (error: unknown) => reportUnexpected(error, 'mcp', requestId);
   /** The skills of the bucket and the code, read when a client asks for them and never for another call. */
   const library =
     skillsBucket === undefined
       ? undefined
-      : async () =>
-          await skillLibrary({
+      : () =>
+          skillLibrary({
             bucket: requireSkillsBucket(skillsBucket, binding(skillsBucket)),
             skills,
             report,
           });
 
   /** The skills the tool reads: those of the code, and of the bucket when there is one. */
-  const servedSkills = async () => {
-    if (!library) {
-      return skills;
-    }
-    const served = await library();
-    return served.skills;
-  };
+  const servedSkills = async () => (library ? (await library()).skills : skills);
 
   /**
    * What the skill tool lists. A bucket that cannot be read takes no other tool away, and leaves those of the
@@ -261,11 +254,9 @@ export const handleMcp = async ({
     }
     const stored = op.task && takesTasks ? await tasks?.start(name, args) : undefined;
     if (stored?.status === 'working') {
-      const workingTask = mcpTask(stored);
-      return { ...workingTask, resultType: 'task' } as never;
+      return { ...mcpTask(stored), resultType: 'task' } as never;
     }
-    const outcome = stored?.result ?? (await invoke(name, op, args));
-    return toolResult(outcome);
+    return toolResult(stored?.result ?? (await invoke(name, op, args)));
   };
 
   /** One page of the tools the caller may run, less those whose features the organization has not enabled. */
@@ -276,17 +267,17 @@ export const handleMcp = async ({
       // Not a cursor this version issued for this caller's tools: the client lists from the start.
       throw new ProtocolError(ProtocolErrorCode.InvalidParams, 'Invalid cursor');
     }
-    const page = listable.slice(previous + 1, previous + 1 + PAGE_SIZE);
+    const rest = listable.slice(previous + 1);
+    const page = rest.slice(0, PAGE_SIZE);
     const last = page.at(-1);
     // Skills lead the first page: tool-only clients meet the workflows before the operations.
     const offered = skillToolName && cursor === undefined ? await listedSkills() : [];
-    const continues = last && previous + 1 + PAGE_SIZE < listable.length;
     return {
       tools: [
         ...(skillToolName && offered.length > 0 ? [skillTool(skillToolName, offered)] : []),
         ...page.map(([, op]) => toolDefinition(op)),
       ],
-      ...(continues ? { nextCursor: pageCursor(last[0]) } : {}),
+      ...(last && rest.length > PAGE_SIZE ? { nextCursor: pageCursor(last[0]) } : {}),
     };
   };
 
@@ -335,7 +326,7 @@ export const handleMcp = async ({
       for (const extension of ['json', 'yaml'] as const) {
         // The URL that serves the document, below the base path, so a client can also fetch it.
         const uri = url(`/openapi.${extension}`);
-        const mimeType = extension === 'json' ? 'application/json' : 'application/yaml';
+        const mimeType = `application/${extension}`;
         server.registerResource(
           `openapi-${extension}`,
           uri,
@@ -373,7 +364,7 @@ export const handleMcp = async ({
   // The SDK answers a client's mistake, such as a missing header or an unsupported revision, with a 4xx:
   // only a 5xx is the server's own error.
   if (response.status >= 500) {
-    reportUnexpected(new Error('MCP transport failure'), 'mcp', requestId);
+    report(new Error('MCP transport failure'));
   }
   return response;
 };

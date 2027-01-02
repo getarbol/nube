@@ -312,7 +312,7 @@ const member = (person: string, user: object | null, more: object = {}) => ({
   ...more,
 });
 /** A role as WorkOS lists those given on one resource. */
-const givenTo = (person: string, role: string, group?: object) => ({
+const createAssignment = (person: string, role: string, group?: object) => ({
   organization_membership_id: `om_${person}`,
   role: { slug: role },
   source: { type: group ? 'group' : 'direct', group: group ?? null },
@@ -331,11 +331,11 @@ it('answers who may do something, by whichever role, and what each one is on tha
     ],
     [`GET ${PROJECT}/role_assignments`]: [
       // Her group's role comes first in the list, and her own is what a project changes.
-      givenTo('ana', 'project-viewer', sales),
-      givenTo('ana', 'project-editor'),
-      givenTo('luis', 'project-viewer', sales),
+      createAssignment('ana', 'project-viewer', sales),
+      createAssignment('ana', 'project-editor'),
+      createAssignment('luis', 'project-viewer', sales),
       // A role that policy.ts does not declare.
-      givenTo('eva', 'project-auditor'),
+      createAssignment('eva', 'project-auditor'),
     ],
   };
   const people = await provider.searchPeople(
@@ -358,13 +358,13 @@ it('answers who may do something, by whichever role, and what each one is on tha
 });
 
 it('asks each person which role they have when so many have one there that the list cannot be read whole', async () => {
-  const endless = { data: [givenTo('zoe', 'project-viewer')], list_metadata: { after: 'the-next' } };
+  const endless = { data: [createAssignment('zoe', 'project-viewer')], list_metadata: { after: 'the-next' } };
   const sharing = [member('ana', null), member('luis', null), member('gone', null, { status: 'inactive' })];
   const own = { resource: { resource_type_slug: 'project', external_id: known.project(1) } };
   answers = {
     [`GET ${PROJECT}/organization_memberships`]: sharing,
     [`GET ${PROJECT}/role_assignments`]: endless,
-    [`GET ${buildRolesPath('om_ana')}`]: [{ ...givenTo('ana', 'project-owner'), ...own }],
+    [`GET ${buildRolesPath('om_ana')}`]: [{ ...createAssignment('ana', 'project-owner'), ...own }],
     [`GET ${buildRolesPath('om_luis')}`]: [],
   };
   const share = { action: { name: 'share' }, resource: project, roles };
@@ -383,7 +383,7 @@ it('asks each person which role they have when so many have one there that the l
     [`GET ${RESOURCES}`]: [home],
     [`GET ${root}/organization_memberships`]: [member('ana', null)],
     [`GET ${root}/role_assignments`]: endless,
-    [`GET ${buildRolesPath('om_ana')}`]: [{ ...givenTo('ana', 'administrator'), resource: home }],
+    [`GET ${buildRolesPath('om_ana')}`]: [{ ...createAssignment('ana', 'administrator'), resource: home }],
   };
   const invite = { action: { name: 'invite' }, resource: itself, roles: ['administrator'] };
   expect(await provider.searchPeople(invite, context())).toEqual([{ id: 'user_ana', role: 'administrator' }]);

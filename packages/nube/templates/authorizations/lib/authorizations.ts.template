@@ -1,0 +1,26 @@
+import { Authorization, AuthorizedService, payerMapping } from '@arbol-ai/nube';
+import type { Static } from '@arbol-ai/nube';
+
+import type { Document, PortalContext } from '#lib/portal';
+
+// TODO: how the portal lists authorizations, and which of its words goes in each field.
+
+/** Where the portal shows each field of a service, in a row of its authorization. */
+const service = payerMapping(AuthorizedService, { serviceName: 'Servicio' });
+/** Where it shows each field of an authorization. */
+export const authorization = payerMapping(Authorization, {
+  id: 'Número',
+  status: 'Estado',
+  services: service,
+});
+
+/**
+ * What the payer authorized for a person, newest first. Each one is
+ * `authorization.read(sheet, { ...payer(), services: rows.map((row) => service.read(row, {})) })`.
+ */
+export const readAuthorizations = (
+  { errors }: PortalContext,
+  _document: Document,
+): Promise<Static<typeof authorization.schema>[]> => {
+  throw errors.PROVIDER_PROTOCOL_CHANGED();
+};

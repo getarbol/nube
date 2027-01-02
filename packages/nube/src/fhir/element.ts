@@ -4,7 +4,7 @@
  */
 import { Element, Extension } from './extension';
 import { fhirObject } from './fhir-object';
-import type { FhirSchema, Fields, Rules } from './fhir-object';
+import type { FhirSchema, Fields } from './fhir-object';
 import { many, one, string } from './fields';
 
 /** What a `modifierExtension` is. */
@@ -24,18 +24,9 @@ const backboneFields = () => ({
 });
 
 /** A datatype, such as `HumanName`. */
-export const element = <T>(
-  name: string,
-  description: string,
-  fields: Fields,
-  rules: Rules = {},
-): FhirSchema<T> => fhirObject(name, description, { common: elementFields, fields, element: Element, rules });
+export const element = <T>(name: string, description: string, fields: Fields): FhirSchema<T> =>
+  fhirObject(name, description, { common: elementFields, fields, element: Element });
 
 /** A part of a resource, such as `EncounterParticipant`. */
-export const backbone = <T>(
-  name: string,
-  description: string,
-  fields: Fields,
-  rules: Rules = {},
-): FhirSchema<T> =>
-  fhirObject(name, description, { common: backboneFields, fields, element: Element, rules });
+export const backbone = <T>(name: string, description: string, fields: Fields): FhirSchema<T> =>
+  fhirObject(name, description, { common: backboneFields, fields, element: Element });

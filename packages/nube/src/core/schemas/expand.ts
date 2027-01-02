@@ -7,7 +7,7 @@ import { Type } from 'typebox';
 import type { TArray, TEnum, TSchema, TUnion } from 'typebox';
 
 import type { ScopeName } from '../identity/auth';
-import { isRecord, refuse } from '../internal/checks';
+import { isRecord, readList, refuse } from '../internal/checks';
 import type { IdKind } from './ids';
 import { withDefault } from './input';
 import type { SchemaKeywords } from './json-schema';
@@ -76,10 +76,10 @@ export const expandFields = (input: TSchema): [field: string, scopes: ExpandScop
 
 /** The scopes that what a caller asked to expand needs, each once. */
 export const askedScopes = (input: TSchema, admitted: unknown): string[] => {
-  const asked = expandFields(input).flatMap(([field, scopes]) => {
-    const paths = isRecord(admitted) && Array.isArray(admitted[field]) ? (admitted[field] as string[]) : [];
-    return paths.map((path) => scopes[path]);
-  });
+  const sent = isRecord(admitted) ? admitted : {};
+  const asked = expandFields(input).flatMap(([field, scopes]) =>
+    readList(sent[field]).map((path) => scopes[String(path)]),
+  );
   return [...new Set(asked.filter((scope) => typeof scope === 'string'))];
 };
 

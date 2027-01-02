@@ -2,9 +2,10 @@
  * The Nube skill where coding agents look for it: `.agents/skills/nube`, and a link in `.claude/skills/nube`
  * for the one that reads only there.
  */
-import { existsSync, lstatSync, mkdirSync, readlinkSync, symlinkSync } from 'node:fs';
+import { lstatSync, mkdirSync, readlinkSync, symlinkSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 
+import { refuse } from '../core/internal/checks';
 import { checkProjectFolder } from './prepare/files';
 
 /** The installed skill, from the project's root. */
@@ -28,24 +29,21 @@ export const linkAgentSkills = (directory: string): string[] => {
     ) {
       return [];
     }
-    const link = join(folder, 'nube');
-    const target = relative(folder, join(root, INSTALLED));
-    return [{ folder, link, target }];
+    return [{ folder, link: join(folder, 'nube'), target: relative(folder, join(root, INSTALLED)) }];
   });
-  for (const { folder, link, target } of planned) {
+  // Both are checked before either is made.
+  const missing = planned.filter(({ folder, link, target }) => {
     checkProjectFolder(root, folder);
     const present = lstatSync(link, { throwIfNoEntry: false });
-    if (present && !(present.isSymbolicLink() && readlinkSync(link) === target)) {
-      throw new TypeError(`${relative(root, link)} exists and is not the Nube skill link; move it first.`);
-    }
+    refuse(
+      present && !(present.isSymbolicLink() && readlinkSync(link) === target),
+      `${relative(root, link)} exists and is not the Nube skill link; move it first.`,
+    );
+    return !present;
+  });
+  for (const { folder, link, target } of missing) {
+    mkdirSync(folder, { recursive: true });
+    symlinkSync(target, link, 'dir');
   }
-  const created: string[] = [];
-  for (const { folder, link, target } of planned) {
-    if (!existsSync(link) && !lstatSync(link, { throwIfNoEntry: false })) {
-      mkdirSync(folder, { recursive: true });
-      symlinkSync(target, link, 'dir');
-      created.push(relative(root, link));
-    }
-  }
-  return created;
+  return missing.map(({ link }) => relative(root, link));
 };

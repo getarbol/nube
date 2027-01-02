@@ -57,29 +57,29 @@ const pinned = (
 };
 
 /** A GET of `url`, with the reader's token unless `token` is null. */
-const requestTo = (url: string, token: string | null = 'reader-token') =>
+const createRequest = (url: string, token: string | null = 'reader-token') =>
   new Request(url, token === null ? {} : { headers: { authorization: `Bearer ${token}` } });
 
 describe('origins', () => {
   it('answers a listed origin as usual', async () => {
     const { handle } = pinned([ORIGIN]);
-    const response = await handle(requestTo(`${ORIGIN}/v1/notes`), {});
+    const response = await handle(createRequest(`${ORIGIN}/v1/notes`), {});
     expect(response.status).toBe(200);
     expect(await response.json()).toStrictEqual({ organization: 'org_1' });
     // The pin admits the host; it never admits a caller, who still needs a token.
-    const anonymous = await handle(requestTo(`${ORIGIN}/v1/notes`, null), {});
+    const anonymous = await handle(createRequest(`${ORIGIN}/v1/notes`, null), {});
     expect(anonymous.status).toBe(401);
   });
 
   it('answers every origin of the list', async () => {
     const { handle } = pinned([ORIGIN, MIRROR]);
-    expect((await handle(requestTo(`${ORIGIN}/v1/notes`), {})).status).toBe(200);
-    expect((await handle(requestTo(`${MIRROR}/v1/notes`), {})).status).toBe(200);
+    expect((await handle(createRequest(`${ORIGIN}/v1/notes`), {})).status).toBe(200);
+    expect((await handle(createRequest(`${MIRROR}/v1/notes`), {})).status).toBe(200);
   });
 
   it('answers NOT_FOUND to another host before any token is read', async () => {
     const { handle, verify } = pinned([ORIGIN]);
-    const response = await handle(requestTo('https://evil.example.test/v1/notes'), {});
+    const response = await handle(createRequest('https://evil.example.test/v1/notes'), {});
     expect(response.status).toBe(404);
     expect(response.headers.get('content-type')).toBe('application/problem+json');
     expect(((await response.json()) as { code: string }).code).toBe('NOT_FOUND');
@@ -91,9 +91,9 @@ describe('origins', () => {
 
   it('refuses the same host over another scheme or port', async () => {
     const { handle, verify } = pinned([ORIGIN]);
-    expect((await handle(requestTo('http://notes.example.test/v1/notes'), {})).status).toBe(404);
-    expect((await handle(requestTo('https://notes.example.test:8443/v1/notes'), {})).status).toBe(404);
-    expect((await handle(requestTo('https://api.notes.example.test/v1/notes'), {})).status).toBe(404);
+    expect((await handle(createRequest('http://notes.example.test/v1/notes'), {})).status).toBe(404);
+    expect((await handle(createRequest('https://notes.example.test:8443/v1/notes'), {})).status).toBe(404);
+    expect((await handle(createRequest('https://api.notes.example.test/v1/notes'), {})).status).toBe(404);
     expect(verify).not.toHaveBeenCalled();
   });
 
@@ -109,21 +109,21 @@ describe('origins', () => {
       '/openapi.json',
       '/.well-known/oauth-protected-resource',
     ]) {
-      expect((await handle(requestTo(`${other}${path}`, null), {})).status).toBe(404);
+      expect((await handle(createRequest(`${other}${path}`, null), {})).status).toBe(404);
     }
     expect(route).not.toHaveBeenCalled();
     expect(fallback).not.toHaveBeenCalled();
     // The same requests to the pinned origin reach them.
-    expect((await handle(requestTo(`${ORIGIN}/hooks/laboratory`, null), {})).status).toBe(200);
-    expect((await handle(requestTo(`${ORIGIN}/health`, null), {})).status).toBe(200);
-    expect((await handle(requestTo(`${ORIGIN}/pricing`, null), {})).status).toBe(200);
+    expect((await handle(createRequest(`${ORIGIN}/hooks/laboratory`, null), {})).status).toBe(200);
+    expect((await handle(createRequest(`${ORIGIN}/health`, null), {})).status).toBe(200);
+    expect((await handle(createRequest(`${ORIGIN}/pricing`, null), {})).status).toBe(200);
     expect(route).toHaveBeenCalledOnce();
     expect(fallback).toHaveBeenCalledOnce();
   });
 
   it('answers any host without a list', async () => {
     const dispatch = createTestHandler(application(), { verify: async () => reader });
-    expect((await dispatch(requestTo('https://other.example.test/v1/notes'), {})).status).toBe(200);
+    expect((await dispatch(createRequest('https://other.example.test/v1/notes'), {})).status).toBe(200);
   });
 
   it('refuses at construction an origin that is not HTTPS', () => {
@@ -215,7 +215,7 @@ describe('HTTP operation CORS', () => {
     const { handle } = setup();
     for (const from of [browser, MIRROR]) {
       for (const token of [null, 'reader-token']) {
-        const request = requestTo(ORIGIN + path, token);
+        const request = createRequest(ORIGIN + path, token);
         request.headers.set('origin', from);
         const response = await handle(request, {});
         expect(response.status).toBe(token ? 200 : 401);

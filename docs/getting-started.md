@@ -78,7 +78,8 @@ Grant the scope named in `auth.ts` in your identity provider, and say in `app/au
 built app signs nobody in. See [authentication and scopes](guides/authentication-and-scopes.md) and
 [web apps](guides/web-apps.md#sign-people-in). Keep secret values out of shell history and Git.
 
-Use `--no-web` for an API alone and `--no-mcp` to leave out the agent transport.
+Use `--no-web` for an API alone and `--no-mcp` to leave out the agent transport. `--payer` makes
+[an integration with a payer](guides/provider-integrations.md#start).
 See [project structure](../.agents/skills/nube/references/project.md) for the files to keep under version control.
 
 ## Make the first call

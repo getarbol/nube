@@ -24,22 +24,19 @@ const OWN = new Set(['@arbol-ai/nube', 'typebox']);
 const readPackageName = (path: string): string | undefined =>
   /^.*[\\\/]node_modules[\\\/]((?:@[^\\\/]+[\\\/])?[^\\\/]+)/v.exec(path)?.[1]?.replace('\\', '/');
 
-/**
- * The files a Worker loads as it starts: its entry and what that one imports, but not what it imports with
- * `import()`.
- */
-const startingFiles = (files: readonly BuiltFile[]): BuiltFile[] => {
-  const byName = new Map(files.map((file) => [file.fileName, file]));
-  const starting = new Set(files.filter(({ isEntry }) => isEntry));
-  // A set also visits what is added while it is read.
-  for (const { imports = [] } of starting) {
-    for (const file of imports.map((name) => byName.get(name))) {
-      if (file) {
-        starting.add(file);
-      }
+/** The files named and every one they import, or those do, each once. */
+export const followImports = (
+  named: readonly string[],
+  listImports: (name: string) => readonly string[],
+): ReadonlySet<string> => {
+  const followed = new Set(named);
+  // A set also visits what is added while it is read, so this ends with the last import.
+  for (const name of followed) {
+    for (const imported of listImports(name)) {
+      followed.add(imported);
     }
   }
-  return [...starting];
+  return followed;
 };
 
 /**
@@ -48,8 +45,11 @@ const startingFiles = (files: readonly BuiltFile[]): BuiltFile[] => {
  */
 export const largePackages = (files: readonly BuiltFile[]): [name: string, kilobytes: number][] => {
   const sizes = new Map<string, number>();
-  for (const { modules = {} } of startingFiles(files)) {
-    for (const [path, { renderedLength }] of Object.entries(modules)) {
+  const byName = new Map(files.map((file) => [file.fileName, file]));
+  const entries = files.filter(({ isEntry }) => isEntry).map(({ fileName }) => fileName);
+  // What a Worker loads as it starts is its entry and what that one imports, but not what it imports with `import()`.
+  for (const file of followImports(entries, (name) => byName.get(name)?.imports ?? [])) {
+    for (const [path, { renderedLength }] of Object.entries(byName.get(file)?.modules ?? {})) {
       const name = readPackageName(path);
       if (name && !OWN.has(name)) {
         sizes.set(name, (sizes.get(name) ?? 0) + renderedLength / 1000);

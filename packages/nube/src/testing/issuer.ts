@@ -10,6 +10,8 @@ import type { JWSHeaderParameters } from 'jose';
 
 import type { Claims } from '../core/identity/principal';
 import { nowMs } from '../core/internal/clock';
+import { createTestFetch } from './service';
+import type { TestAnswer } from './service';
 
 /** How long a token lives unless its claims say otherwise. */
 const LIFE_SECONDS = 3600;
@@ -27,25 +29,6 @@ const keyPairs = new Map<string, KeyPair>();
 /** The keys of an issuer, made once. */
 const getKeyPair = (issuer: string): KeyPair =>
   keyPairs.getOrInsertComputed(issuer, () => generateKeyPairSync('ec', { namedCurve: 'P-256' }));
-
-/** Whoever answers a request of a test, or undefined for one it knows nothing of. */
-export type TestAnswer = (request: Request) => Response | undefined | Promise<Response | undefined>;
-
-/**
- * The `fetch` of a test: `answer` takes the requests it knows and `others` every other. Without `others`, a
- * request to anyone else fails as it does without a network.
- */
-export const createTestFetch =
-  (answer: TestAnswer) =>
-  (others?: (request: Request) => Response | Promise<Response>) =>
-  async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
-    const request = new Request(input, init);
-    const known = await answer(request);
-    if (!known && !others) {
-      throw new TypeError(`Nothing answers ${request.method} ${request.url} in this test.`);
-    }
-    return known ?? (await others?.(request)) ?? new Response(null, { status: 404 });
-  };
 
 /**
  * An issuer, named exactly as `tokens.issuer` or `auth.ts` names it. `jwksUri` is for a project that states

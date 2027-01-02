@@ -201,7 +201,7 @@ const buildAddress = (origin: string, path: string, query: CallOptions['query'] 
   }
   const url = new URL(`${origin.replace(/\/$/v, '')}${path}`);
   for (const [name, value] of Object.entries(query)) {
-    for (const one of Array.isArray(value) ? value : [value]) {
+    for (const one of [value].flat()) {
       if (one !== undefined && one !== null) {
         url.searchParams.append(name, String(one));
       }
@@ -233,19 +233,16 @@ const readAnswer = async (
     await response.body?.cancel().catch(() => {});
     return undefined;
   }
+  const readBody = answer === 'bytes' ? readBodyBytes : readJsonResponse;
+  const body = await readBody(response, { maxBytes, signal });
+  if (!body.ok) {
+    throw failed(unread(body.error, signal.aborted), body.error.data.reason);
+  }
   if (answer === 'bytes') {
-    const file = await readBodyBytes(response, { maxBytes, signal });
-    if (!file.ok) {
-      throw failed(unread(file.error, signal.aborted), file.error.data.reason);
-    }
     const type = mediaType(response.headers.get('content-type')) || 'application/octet-stream';
-    return { bytes: file.value, type };
+    return { bytes: body.value, type };
   }
-  const json = await readJsonResponse(response, { maxBytes, signal });
-  if (!json.ok) {
-    throw failed(unread(json.error, signal.aborted), json.error.data.reason);
-  }
-  const checked = checkSchema(answer, json.value);
+  const checked = checkSchema(answer, body.value);
   if (!checked.success) {
     // The caller learns only that the service is unavailable, so the log says what to correct in the schema.
     const fault = schemaMistake('A service answered what its call does not declare', checked.error.issues);

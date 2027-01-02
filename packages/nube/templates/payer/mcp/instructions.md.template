@@ -1,0 +1,1 @@
+Use lookup_affiliation to ask whether the payer covers a person today, by the type and the number of their document. `not_found` is an answer of the payer. An error is not: say that the payer did not answer, and never that it does not cover the person.

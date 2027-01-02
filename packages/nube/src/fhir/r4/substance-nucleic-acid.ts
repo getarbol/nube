@@ -34,8 +34,8 @@ export const SubstanceNucleicAcidSubunit: FhirSchema<SubstanceNucleicAcidSubunit
   sequenceAttachment: one(Attachment, "(TBC)."),
   fivePrime: one(CodeableConcept, "The nucleotide present at the 5’ terminal shall be specified based on a controlled vocabulary."),
   threePrime: one(CodeableConcept, "The nucleotide present at the 3’ terminal shall be specified based on a controlled vocabulary."),
-  linkage: many(SubstanceNucleicAcidSubunitLinkage, "The linkages between sugar residues will also be captured."),
-  sugar: many(SubstanceNucleicAcidSubunitSugar, "5.3.6.8.1 Sugar ID (Mandatory)."),
+  linkage: many(SubstanceNucleicAcidSubunitLinkage),
+  sugar: many(SubstanceNucleicAcidSubunitSugar),
 }));
 
 /** Nucleic acids are defined by three distinct elements: the base, sugar and linkage. */
@@ -45,6 +45,6 @@ export const SubstanceNucleicAcid: FhirSchema<SubstanceNucleicAcid> = domainReso
   numberOfSubunits: one(integer, "The number of linear sequences of nucleotides linked through phosphodiester bonds shall be described."),
   areaOfHybridisation: one(string, "The area of hybridisation shall be described if applicable for double stranded RNA or DNA."),
   oligoNucleotideType: one(CodeableConcept, "(TBC)."),
-  subunit: many(SubstanceNucleicAcidSubunit, "Subunits are listed in order of decreasing length; sequences of the same length will be ordered by molecular weight; subunits that have identical sequences will be repeated multiple times."),
+  subunit: many(SubstanceNucleicAcidSubunit),
 }));
 

@@ -6,7 +6,7 @@ import { named } from '../../core/schemas/named';
 import type { Codes } from './rules';
 
 /** A code of a list, as FHIR writes it. */
-export interface ListedCoding<Code extends string> {
+interface ListedCoding<Code extends string> {
   /** The address of its list. */
   system: string;
   /** The code. */

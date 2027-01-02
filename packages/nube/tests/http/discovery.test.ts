@@ -67,11 +67,12 @@ const application = (icon?: string, requestOrigin = false) => {
 const handler = (options: HttpOptions<Record<string, string>> = {}, icon?: string) =>
   createHttpHandler(application(icon), { basePath: '/api', transports: [mcp({ scope: false })], ...options });
 
-const requestTo = (path: string, headers: HeadersInit = {}) => new Request(`${ORIGIN}${path}`, { headers });
+const createRequest = (path: string, headers: HeadersInit = {}) =>
+  new Request(`${ORIGIN}${path}`, { headers });
 
 describe('the MCP Server Card', () => {
   it('is served below the MCP endpoint with its identity and its one remote, and lists no tools', async () => {
-    const response = await handler()(requestTo('/mcp/server-card'), {});
+    const response = await handler()(createRequest('/mcp/server-card'), {});
     expect(response.status).toBe(200);
     expect(response.headers.get('content-type')).toBe('application/mcp-server-card+json');
     const card = (await response.json()) as Record<string, unknown>;
@@ -88,19 +89,19 @@ describe('the MCP Server Card', () => {
 
   it('is cacheable, readable from any origin, and answers 304 to a current copy', async () => {
     const dispatch = handler();
-    const first = await dispatch(requestTo('/mcp/server-card'), {});
+    const first = await dispatch(createRequest('/mcp/server-card'), {});
     const etag = first.headers.get('etag');
     expect(etag).toMatch(/^"[0-9a-f]{32}"$/v);
     expect(first.headers.get('cache-control')).toBe('public, max-age=3600');
     expect(first.headers.get('access-control-expose-headers')).toBe('ETag');
-    const statusFor = async (held: string) =>
-      (await dispatch(requestTo('/mcp/server-card', { 'if-none-match': held }), {})).status;
+    const askStatus = async (held: string) =>
+      (await dispatch(createRequest('/mcp/server-card', { 'if-none-match': held }), {})).status;
     // Cloudflare makes the tag of an answer it compresses weak, and a cache may hold several copies.
     for (const held of [`${etag}`, `W/${etag}`, `"another", W/${etag}`, '*']) {
-      expect(await statusFor(held)).toBe(304);
+      expect(await askStatus(held)).toBe(304);
     }
     for (const held of ['"another"', `${etag}`.slice(1, -1), '']) {
-      expect(await statusFor(held)).toBe(200);
+      expect(await askStatus(held)).toBe(200);
     }
     const preflight = await dispatch(new Request(`${ORIGIN}/mcp/server-card`, { method: 'OPTIONS' }), {});
     expect(preflight.status).toBe(204);
@@ -109,9 +110,9 @@ describe('the MCP Server Card', () => {
 
   it('digests the card once per origin, not on every request', async () => {
     const dispatch = handler();
-    await dispatch(requestTo('/mcp/server-card'), {});
+    await dispatch(createRequest('/mcp/server-card'), {});
     const digest = vi.spyOn(crypto.subtle, 'digest');
-    const again = await dispatch(requestTo('/mcp/server-card'), {});
+    const again = await dispatch(createRequest('/mcp/server-card'), {});
     expect(again.status).toBe(200);
     expect(
       digest.mock.calls.filter(([, data]) =>
@@ -123,23 +124,23 @@ describe('the MCP Server Card', () => {
 
   it('names the application icon as an absolute URL with its type', async () => {
     const card = (await (
-      await handler({}, '/favicon.svg')(requestTo('/mcp/server-card'), {})
+      await handler({}, '/favicon.svg')(createRequest('/mcp/server-card'), {})
     ).json()) as Record<string, unknown>;
     expect(card.icons).toEqual([{ src: `${ORIGIN}/favicon.svg`, mimeType: 'image/svg+xml', sizes: ['any'] }]);
   });
 
   it('is absent when the application serves no MCP, or turns its card off', async () => {
     const plain = createHttpHandler(application(), { basePath: '/api' });
-    expect((await plain(requestTo('/mcp/server-card'), {})).status).toBe(404);
+    expect((await plain(createRequest('/mcp/server-card'), {})).status).toBe(404);
     const off = handler({ discovery: { serverCard: false } });
-    expect((await off(requestTo('/mcp/server-card'), {})).status).toBe(404);
+    expect((await off(createRequest('/mcp/server-card'), {})).status).toBe(404);
   });
 });
 
 describe("the web app's Client ID Metadata Document", () => {
   it('names its own URL as client_id, a public client with PKCE and its redirect URIs', async () => {
     const dispatch = handler({ oauthClient: { redirectPaths: ['/callback'] } });
-    const response = await dispatch(requestTo('/oauth/client.json'), {});
+    const response = await dispatch(createRequest('/oauth/client.json'), {});
     expect(response.headers.get('content-type')).toBe('application/json');
     expect(await response.json()).toEqual({
       client_id: `${ORIGIN}/oauth/client.json`,
@@ -154,7 +155,7 @@ describe("the web app's Client ID Metadata Document", () => {
 
   it('names the application icon as its logo', async () => {
     const dispatch = handler({ oauthClient: { redirectPaths: ['/callback'] } }, '/favicon.svg');
-    const metadata = (await (await dispatch(requestTo('/oauth/client.json'), {})).json()) as Record<
+    const metadata = (await (await dispatch(createRequest('/oauth/client.json'), {})).json()) as Record<
       string,
       unknown
     >;
@@ -162,7 +163,7 @@ describe("the web app's Client ID Metadata Document", () => {
   });
 
   it('is absent without a web client', async () => {
-    expect((await handler()(requestTo('/oauth/client.json'), {})).status).toBe(404);
+    expect((await handler()(createRequest('/oauth/client.json'), {})).status).toBe(404);
   });
 
   it.each([
@@ -192,9 +193,9 @@ describe("the web app's Client ID Metadata Document", () => {
 
 describe('references', () => {
   it('serves llms.txt by default and none once turned off', async () => {
-    expect((await handler()(requestTo('/api/llms.txt'), {})).status).toBe(200);
+    expect((await handler()(createRequest('/api/llms.txt'), {})).status).toBe(200);
     const off = handler({ discovery: { llmsTxt: false } });
-    expect((await off(requestTo('/api/llms.txt'), {})).status).toBe(404);
+    expect((await off(createRequest('/api/llms.txt'), {})).status).toBe(404);
   });
 });
 
@@ -219,7 +220,7 @@ describe('protected-resource metadata', () => {
       { ...application(), ...(authorizationServer ? { mcp: { authorizationServer } } : {}) },
       { basePath, transports: [mcp({ scope: false })] },
     );
-    return await (await dispatch(requestTo(path), {})).json();
+    return await (await dispatch(createRequest(path), {})).json();
   };
 
   it('asks an MCP client for the permissions of the tools alone, and a client of the API for those of its routes', async () => {
@@ -250,7 +251,7 @@ describe('protected-resource metadata', () => {
 
 describe('the 401 challenge', () => {
   it('names the scopes the operation needs, as MCP clients request them first', async () => {
-    const response = await handler()(requestTo('/api/v1/notes/count'), {});
+    const response = await handler()(createRequest('/api/v1/notes/count'), {});
     expect(response.status).toBe(401);
     expect(response.headers.get('www-authenticate')).toBe(
       `Bearer resource_metadata="${ORIGIN}/.well-known/oauth-protected-resource/api", scope="${NOTES_READ}"`,
