@@ -11,6 +11,9 @@ import react from '@vitejs/plugin-react';
 import { normalizePath, parseSync } from 'vite';
 import type { Plugin, PluginOption, Rolldown, Rollup } from 'vite';
 
+import { refuse } from '../core/internal/checks';
+import { followImports } from './worker-size';
+
 /** The packages every page runs on: they change with an update of the project, not with the app. */
 const FRAMEWORK = /node_modules[\\\/](?:react|react-dom|scheduler|use-sync-external-store|@tanstack)[\\\/]/v;
 /** Any other package, which changes with an update too. */
@@ -71,11 +74,10 @@ const refuseKeepingEveryAsset = (stated: readonly StatedRule[]): void => {
   const kept = stated.filter(
     ({ path, caches }) => /[*:]/v.test(path) && matchesAssets(path) && KEEPS.test(caches ?? ''),
   );
-  if (kept.length > 0) {
-    throw new TypeError(
-      `public/_headers: with the Cache-Control of ${kept.map(({ path }) => path).join(' and ')}, a browser also keeps index.html, which answers for a file this version does not have, so the app stays broken once that file is back. Delete that Cache-Control: the build writes a rule for each file.`,
-    );
-  }
+  refuse(
+    kept.length > 0,
+    `public/_headers: with the Cache-Control of ${kept.map(({ path }) => path).join(' and ')}, a browser also keeps index.html, which answers for a file this version does not have, so the app stays broken once that file is back. Delete that Cache-Control: the build writes a rule for each file.`,
+  );
 };
 
 /**
@@ -170,31 +172,17 @@ const listImports = (file: OutputFile | undefined): string[] =>
     : [];
 
 /**
- * Everything a page asks for. A set also visits what is added while it is read, so this ends with the last
- * import.
- */
-const askedBy = (files: ReadonlyMap<string, OutputFile>, page: string): ReadonlySet<string> => {
-  const asked = new Set([page]);
-  for (const name of asked) {
-    for (const imported of listImports(files.get(name))) {
-      asked.add(imported);
-    }
-  }
-  return asked;
-};
-
-/**
  * How many of the app's pages ask for each file. The first one counts more than all the others: every visit
  * runs it.
  */
-const pagesAskingFor = (bundle: Rollup.OutputBundle): ReadonlyMap<string, number> => {
+const countPages = (bundle: Rollup.OutputBundle): ReadonlyMap<string, number> => {
   const files = new Map(Object.values(bundle).map((file) => [file.fileName, file]));
   const pages = new Map<string, number>();
   for (const page of files.values()) {
-    const isPage = page.type === 'chunk' && (page.isEntry || page.isDynamicEntry);
-    const weight = page.type === 'chunk' && page.isEntry ? files.size : 1;
-    for (const name of isPage ? askedBy(files, page.fileName) : []) {
-      pages.set(name, (pages.get(name) ?? 0) + weight);
+    if (page.type === 'chunk' && (page.isEntry || page.isDynamicEntry)) {
+      for (const name of followImports([page.fileName], (file) => listImports(files.get(file)))) {
+        pages.set(name, (pages.get(name) ?? 0) + (page.isEntry ? files.size : 1));
+      }
     }
   }
   return pages;
@@ -205,7 +193,7 @@ const pagesAskingFor = (bundle: Rollup.OutputBundle): ReadonlyMap<string, number
  * only asked about again.
  */
 export const hashedFiles = (names: FileNames, bundle: Rollup.OutputBundle): string[] => {
-  const pages = pagesAskingFor(bundle);
+  const pages = countPages(bundle);
   return Object.values(bundle)
     .filter((file) => {
       if (file.type === 'asset') {
@@ -300,13 +288,13 @@ const localNames = (node: ReturnType<typeof parseSync>['program']['body'][number
  * Every name the code of a part of a module mentions, at any depth. A word of a path, a text or a comment is
  * not one.
  */
-const namesIn = (part: unknown): string[] => {
+const mentionedNames = (part: unknown): string[] => {
   if (typeof part !== 'object' || part === null) {
     return [];
   }
   const { type, name } = part as { type?: unknown; name?: unknown };
   const own = type === 'Identifier' && typeof name === 'string' ? [name] : [];
-  return [...own, ...Object.values(part).flatMap(namesIn)];
+  return [...own, ...Object.values(part).flatMap(mentionedNames)];
 };
 
 /**
@@ -335,7 +323,7 @@ export const scopesOnly = (text: string): string => {
   // From the last one up, since what a statement uses is declared before it.
   for (const node of body.toReversed()) {
     const names = localNames(node);
-    const used = new Set([...staying].filter((other) => other !== node).flatMap(namesIn));
+    const used = new Set([...staying].filter((other) => other !== node).flatMap(mentionedNames));
     if (names.length > 0 && !names.some((name) => used.has(name))) {
       drop(node);
     }

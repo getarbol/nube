@@ -10,6 +10,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
+import { readJson } from './project';
 import { releasePlan } from './release';
 
 const action = process.argv.at(2);
@@ -18,11 +19,7 @@ if (action !== '--plan' && action !== '--publish') {
 }
 const manifests = ['nube', 'create-nube'].map((name) => {
   const cwd = resolve('packages', name);
-  const manifest = JSON.parse(readFileSync(join(cwd, 'package.json'), 'utf-8')) as {
-    name: string;
-    version: string;
-  };
-  return { cwd, ...manifest };
+  return { cwd, ...(readJson(cwd, 'package.json') as { name: string; version: string }) };
 });
 const { version, hasNotes, missing } = await releasePlan(manifests, readFileSync('CHANGELOG.md', 'utf-8'));
 if (action === '--plan') {
@@ -31,13 +28,12 @@ if (action === '--plan') {
   console.info(`publish=${missing.length > 0}`);
 } else if (missing.length > 0) {
   const directory = mkdtempSync(join(tmpdir(), 'nube-release-'));
+  // A prerelease (4.0.0-next.0) goes out under its own tag (next), so `latest` never moves to it.
+  const prerelease = /^\d+\.\d+\.\d+-([a-z]+)/v.exec(version)?.[1];
   try {
-    for (const manifest of missing) {
-      const { cwd } = manifest;
-      // A prerelease (4.0.0-next.0) goes out under its own tag (next), so `latest` never moves to it.
-      const prerelease = /^\d+\.\d+\.\d+-([a-z]+)/v.exec(manifest.version)?.[1];
+    for (const { cwd, name } of missing) {
       execFileSync('bun', ['pm', 'pack', '--destination', directory], { cwd, stdio: 'pipe' });
-      const archive = `${manifest.name.replace('@', '').replace('/', '-')}-${manifest.version}.tgz`;
+      const archive = `${name.replace('@', '').replace('/', '-')}-${version}.tgz`;
       execFileSync(
         'npm',
         [

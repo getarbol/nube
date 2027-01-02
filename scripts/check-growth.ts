@@ -4,9 +4,10 @@
  * application once.
  */
 import { strict as assert } from 'node:assert';
-import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+
+import { tryCommand } from './project';
 
 /** How many pages are added before each count of the project's types. */
 const STEP = 20;
@@ -105,11 +106,8 @@ const printed = (
   options: readonly string[],
   env: Record<string, string> = {},
 ): string => {
-  const { status, stdout, stderr } = spawnSync(join(project, 'node_modules/.bin', command), options, {
-    cwd: project,
-    encoding: 'utf-8',
-    env: { ...process.env, ...env },
-  });
+  const file = join(project, 'node_modules/.bin', command);
+  const { status, stdout, stderr } = tryCommand(project, file, options, { ...process.env, ...env });
   assert.equal(status, 0, `${command} ${options.join(' ')}\n${stdout}${stderr}`);
   return stdout;
 };

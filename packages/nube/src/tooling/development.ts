@@ -14,7 +14,7 @@ const ENVIRONMENT_FILES = ['.env', '.env.local', '.env.development', '.env.devel
 const WEB_APP = { file: '.env.development.local', variable: 'VITE_DEVELOPMENT_TOKEN' };
 
 /** The value a file of variables gives a name, or undefined. */
-const variableIn = (root: string, file: string, name: string): string | undefined => {
+const readVariable = (root: string, file: string, name: string): string | undefined => {
   const path = join(root, file);
   const lines = existsSync(path) ? readFileSync(path, 'utf-8').split('\n') : [];
   const line = lines.find((text) => text.replace(/^export /v, '').startsWith(`${name}=`));
@@ -38,7 +38,7 @@ const addVariable = (root: string, file: string, line: string): void => {
  */
 export const localVariable = (root: string, name: string): string | undefined =>
   process.env[name] ??
-  [SECRETS, ...ENVIRONMENT_FILES].map((file) => variableIn(root, file, name)).find(Boolean);
+  [SECRETS, ...ENVIRONMENT_FILES].map((file) => readVariable(root, file, name)).find(Boolean);
 
 /**
  * Gives a project, and its web app, a development token when nothing states one. A project that keeps its
@@ -57,7 +57,7 @@ export const ensureDevelopmentToken = (root: string, binding: string, webApp: bo
     addVariable(root, SECRETS, `${binding}=${token}`);
     written.push(SECRETS);
   }
-  if (webApp && !variableIn(root, WEB_APP.file, WEB_APP.variable)) {
+  if (webApp && !readVariable(root, WEB_APP.file, WEB_APP.variable)) {
     addVariable(root, WEB_APP.file, `${WEB_APP.variable}=${token}`);
     written.push(WEB_APP.file);
   }

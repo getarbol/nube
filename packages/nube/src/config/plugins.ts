@@ -9,6 +9,7 @@ import { cloudflare } from '@cloudflare/vite-plugin';
 import type { WorkerConfig } from 'cf/config';
 import type { Plugin, PluginOption } from 'vite';
 
+import { isRecord } from '../core/internal/checks';
 import { workersStandInFile } from '../tooling/create';
 import { ensureDevelopmentToken } from '../tooling/development';
 import type { PreparedProject } from '../tooling/prepare';
@@ -34,8 +35,18 @@ const EXPLORER_PATH = '/cdn-cgi/local/explorer';
 const workerShape = (prepared: PreparedProject): string => {
   const { webApp, mcp, plainRoutes, workflows, durableObjects, entrypoints, crons, queues, email, meter } =
     prepared;
-  const classes = { workflows, durableObjects, entrypoints };
-  return JSON.stringify({ webApp, mcp, plainRoutes, classes, crons, queues, email, meter });
+  return JSON.stringify({
+    webApp,
+    mcp,
+    plainRoutes,
+    workflows,
+    durableObjects,
+    entrypoints,
+    crons,
+    queues,
+    email,
+    meter,
+  });
 };
 
 /**
@@ -92,23 +103,24 @@ const projectPlugin = (options: NubeOptions, deploy: (deployment: PreparedCloudf
       const printUrls = server.printUrls.bind(server);
       server.printUrls = () => {
         printUrls();
+        const { logger } = server.config;
         const [local] = server.resolvedUrls?.local ?? [];
         if (local) {
-          server.config.logger.info(`  ➜  Traces, logs, crons and data: ${new URL(EXPLORER_PATH, local)}`);
-          if (project.current().prepared.mcp) {
-            server.config.logger.info(
-              `  ➜  MCP Inspector: npx @modelcontextprotocol/inspector --server-url ${new URL('/mcp', local)} --transport http`,
+          logger.info(`  ➜  Traces, logs, crons and data: ${new URL(EXPLORER_PATH, local)}`);
+        }
+        if (local && project.current().prepared.mcp) {
+          logger.info(
+            `  ➜  MCP Inspector: npx @modelcontextprotocol/inspector --server-url ${new URL('/mcp', local)} --transport http`,
+          );
+          const token = developmentToken(options);
+          if (token) {
+            logger.info(
+              `     Connect with ${token.binding} as the Bearer token (the starter keeps it in the app's .dev.vars).`,
             );
-            const token = developmentToken(options);
-            if (token) {
-              server.config.logger.info(
-                `     Connect with ${token.binding} as the Bearer token (the starter keeps it in the app's .dev.vars).`,
-              );
-            }
           }
         }
         if (tokenFiles.length > 0) {
-          server.config.logger.info(`  ➜  Wrote a development token to ${tokenFiles.join(' and ')}`);
+          logger.info(`  ➜  Wrote a development token to ${tokenFiles.join(' and ')}`);
         }
       };
     },
@@ -184,33 +196,23 @@ const containerNames = (worker: WorkerConfig): WorkerConfig => {
   if (!exports) {
     return worker;
   }
-  const entries = Object.entries(exports).map(([name, value]) => {
+  const entries = Object.entries(exports).map(([name, value]): [string, unknown] => {
     const { container } = value;
-    if (
-      container &&
-      typeof container === 'object' &&
-      'name' in container &&
-      typeof container.name === 'string'
-    ) {
-      return [name, { ...value, container: container.name }] as const;
-    }
-    return [name, value] as const;
+    return isRecord(container) && typeof container.name === 'string'
+      ? [name, { ...value, container: container.name }]
+      : [name, value];
   });
-  const workerExports = Object.fromEntries(entries);
-  return { ...worker, exports: workerExports } as WorkerConfig;
+  return { ...worker, exports: Object.fromEntries(entries) } as WorkerConfig;
 };
 
 /** The plugins of a `plugins` option, which Vite takes nested, empty or still loading. */
 const flattened = async (option: PluginOption): Promise<Plugin[]> => {
   const loaded = await option;
-  if (!loaded) {
-    return [];
+  if (Array.isArray(loaded)) {
+    const nested = await Promise.all(loaded.map(flattened));
+    return nested.flat();
   }
-  if (!Array.isArray(loaded)) {
-    return [loaded];
-  }
-  const nested = await Promise.all(loaded.map(flattened));
-  return nested.flat();
+  return loaded ? [loaded] : [];
 };
 
 /** Every plugin of the project `options` configure, and the project's `own`, which come last. */
@@ -247,8 +249,7 @@ export const nubePlugins = async (options: NubeOptions, own: PluginOption = []):
         return loaded;
       }
       const { worker, containers } = deployment.config;
-      const customized = { ...loaded, worker: containerNames(worker), containers };
-      return customized as typeof loaded;
+      return { ...loaded, worker: containerNames(worker), containers } as typeof loaded;
     },
   });
   return [...web, project, workers.map((plugin) => withPreparedWorker(plugin, () => deployment)), ...added];

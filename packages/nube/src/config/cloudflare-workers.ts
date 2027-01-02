@@ -13,8 +13,8 @@ export interface RecordedSpan {
   recordException?: (error: Error) => void;
 }
 
-/** The base of a Worker's named entrypoints. */
-export class WorkerEntrypoint<Env = unknown> {
+/** What every base of a Worker's classes keeps. */
+class Held<Env> {
   protected readonly ctx: unknown;
   protected readonly env: Env;
   constructor(ctx: unknown, env: Env) {
@@ -23,15 +23,14 @@ export class WorkerEntrypoint<Env = unknown> {
   }
 }
 
+/** The base of a Worker's named entrypoints. */
+export class WorkerEntrypoint<Env = unknown> extends Held<Env> {}
+
 /** The base of a Worker's Durable Object classes. */
-export class DurableObject<Env = unknown> {
-  protected readonly ctx: unknown;
-  protected readonly env: Env;
-  constructor(ctx: unknown, env: Env) {
-    this.ctx = ctx;
-    this.env = env;
-  }
-}
+export class DurableObject<Env = unknown> extends Held<Env> {}
+
+/** The base of a Worker's Workflow classes. */
+export class WorkflowEntrypoint<Env = unknown> extends Held<Env> {}
 
 /** The base of objects passed by reference over RPC: a marker, with no members of its own to stand in for. */
 // eslint-disable-next-line typescript/no-extraneous-class -- code extends it; the runtime's has no public members.
@@ -50,16 +49,6 @@ export const tracing: {
     return work(span);
   },
 };
-
-/** The base of a Worker's Workflow classes. */
-export class WorkflowEntrypoint<Env = unknown> {
-  protected readonly ctx: unknown;
-  protected readonly env: Env;
-  constructor(ctx: unknown, env: Env) {
-    this.ctx = ctx;
-    this.env = env;
-  }
-}
 
 /** The Worker's own exports, which a test fills with what its code calls. */
 export const exports: Record<string, unknown> = {};

@@ -2,6 +2,9 @@
 import { readFileSync } from 'node:fs';
 import { posix, relative } from 'node:path';
 
+import { Type } from 'typebox';
+import type { Static } from 'typebox';
+import { Value } from 'typebox/value';
 import { parseSync } from 'vite';
 
 import { refuse } from '../../core/internal/checks';
@@ -35,18 +38,14 @@ const runtimeSource = (node: Statement): string | undefined => {
 const checkRuntimeImport = (source: string, role: ModuleRole, shown: string): void => {
   // `#nube//http` and `#nube/./http` reach the same module as `#nube/http`.
   const generated = /(?:\.nube\/|#nube\/)([^\/.?#]+)/v.exec(posix.normalize(source))?.[1];
-  if (generated && (role === 'config' || CYCLIC[role].includes(generated))) {
-    throw new TypeError(
-      `Runtime import ${source} creates a generated-module cycle in ${shown}. Use a type-only import or shared domain module.`,
-    );
-  }
-  const loadsInWorkerd =
-    source.startsWith('cloudflare:') || /^@arbol-ai\/nube\/(?:workers|project)$/v.test(source);
-  if (role === 'config' && loadsInWorkerd) {
-    throw new TypeError(
-      `Configuration must remain importable outside workerd: ${source} in ${shown}. Import its types only.`,
-    );
-  }
+  refuse(
+    generated && (role === 'config' || CYCLIC[role].includes(generated)),
+    `Runtime import ${source} creates a generated-module cycle in ${shown}. Use a type-only import or shared domain module.`,
+  );
+  refuse(
+    role === 'config' && /^(?:cloudflare:|@arbol-ai\/nube\/(?:workers|project)$)/v.test(source),
+    `Configuration must remain importable outside workerd: ${source} in ${shown}. Import its types only.`,
+  );
 };
 
 /**
@@ -70,36 +69,38 @@ export const readProjectModule = (root: string, file: string, role: ModuleRole) 
   return parsed;
 };
 
+/** What a module declares in its own `export` statements. */
+const exportedDeclarations = (root: string, file: string) =>
+  readProjectModule(root, file, 'route')
+    .program.body.filter((node) => node.type === 'ExportNamedDeclaration')
+    .map(({ declaration }) => declaration);
+
 /** Whether a module exports a top-level `const` named `name`, such as the `Scope` of `auth.ts`. */
 export const exportsConst = (root: string, file: string, name: string): boolean =>
-  readProjectModule(root, file, 'route').program.body.some(
-    (node) =>
-      node.type === 'ExportNamedDeclaration' &&
-      node.declaration?.type === 'VariableDeclaration' &&
-      node.declaration.declarations.some(
-        (declarator) => declarator.id.type === 'Identifier' && declarator.id.name === name,
-      ),
+  exportedDeclarations(root, file).some(
+    (declaration) =>
+      declaration?.type === 'VariableDeclaration' &&
+      declaration.declarations.some(({ id }) => id.type === 'Identifier' && id.name === name),
   );
 
 /** Whether a module exports a type named `name`, such as the `Note` beside the schema `Note`. */
 export const exportsType = (root: string, file: string, name: string): boolean =>
-  readProjectModule(root, file, 'route').program.body.some(
-    (node) =>
-      node.type === 'ExportNamedDeclaration' &&
-      (node.declaration?.type === 'TSTypeAliasDeclaration' ||
-        node.declaration?.type === 'TSInterfaceDeclaration') &&
-      node.declaration.id.name === name,
+  exportedDeclarations(root, file).some(
+    (declaration) =>
+      (declaration?.type === 'TSTypeAliasDeclaration' || declaration?.type === 'TSInterfaceDeclaration') &&
+      declaration.id.name === name,
   );
+
+/** What an `export { … }` gives as the module's default, if it does: `export { x as default }`. */
+const defaultSpecifier = (node: Statement) =>
+  node.type === 'ExportNamedDeclaration'
+    ? node.specifiers.find(({ exported }) => exported.type === 'Identifier' && exported.name === 'default')
+    : undefined;
 
 /** Whether a module has a default export, its own or one it passes on, such as the `defineAuth` of `auth.ts`. */
 export const exportsDefault = (root: string, file: string): boolean =>
   readProjectModule(root, file, 'config').program.body.some(
-    (node) =>
-      node.type === 'ExportDefaultDeclaration' ||
-      (node.type === 'ExportNamedDeclaration' &&
-        node.specifiers.some(
-          ({ exported }) => exported.type === 'Identifier' && exported.name === 'default',
-        )),
+    (node) => node.type === 'ExportDefaultDeclaration' || defaultSpecifier(node),
   );
 
 /** A module's statements, as Oxc parses them. */
@@ -108,6 +109,8 @@ type Statement = ReturnType<typeof parseSync>['program']['body'][number];
 type Exported =
   | Extract<Statement, { type: 'ExportDefaultDeclaration' }>['declaration']
   | Extract<Statement, { type: 'VariableDeclaration' }>['declarations'][number]['init'];
+/** A contract, as the object a module writes. */
+type Contract = Extract<Exported, { type: 'ObjectExpression' }>;
 
 /** The `const` declarators a statement holds at the top level of its module, exported or not. */
 const listConstants = (node: Statement) => {
@@ -117,12 +120,8 @@ const listConstants = (node: Statement) => {
 };
 
 /** The initializer of a top-level `const` of the module, exported or not. */
-const constInitializer = (body: readonly Statement[], name: string): Exported | undefined => {
-  const declarator = body
-    .flatMap(listConstants)
-    .findLast(({ id }) => id.type === 'Identifier' && id.name === name);
-  return declarator?.init;
-};
+const constInitializer = (body: readonly Statement[], name: string): Exported | undefined =>
+  body.flatMap(listConstants).findLast(({ id }) => id.type === 'Identifier' && id.name === name)?.init;
 
 /** The initializer of a `const` a module of the Worker exports, without its `as` or `satisfies`. */
 const exportedConstant = (root: string, file: string, name: string): Exported | undefined => {
@@ -143,13 +142,9 @@ const defaultLocal = (node: Statement): string | undefined => {
   if (node.type === 'ExportDefaultDeclaration') {
     return node.declaration.type === 'Identifier' ? node.declaration.name : undefined;
   }
-  if (node.type !== 'ExportNamedDeclaration' || node.source) {
-    return undefined;
-  }
-  const specifier = node.specifiers.find(
-    ({ exported }) => exported.type === 'Identifier' && exported.name === 'default',
-  );
-  return specifier?.local.type === 'Identifier' ? specifier.local.name : undefined;
+  // A default passed on from another module is no local of this one.
+  const local = 'source' in node && node.source ? undefined : defaultSpecifier(node)?.local;
+  return local?.type === 'Identifier' ? local.name : undefined;
 };
 
 /** What a module default-exports: `export default x`, or the initializer of the local const it names. */
@@ -158,8 +153,7 @@ const defaultExpression = (body: readonly Statement[]): Exported | undefined => 
   if (local !== undefined) {
     return constInitializer(body, local);
   }
-  const exported = body.find((node) => node.type === 'ExportDefaultDeclaration');
-  return exported?.declaration;
+  return body.find((node) => node.type === 'ExportDefaultDeclaration')?.declaration;
 };
 
 /** An expression without the `as`, `satisfies`, `!` or parentheses around it, which leave its value as it is. */
@@ -176,20 +170,18 @@ const unwrap = (expression: Exported | undefined): Exported | undefined => {
   return current;
 };
 
+/** The call a module default-exports, such as `defineHandler({ … })`. */
+const defaultCall = (body: readonly Statement[]) => {
+  const exported = unwrap(defaultExpression(body));
+  return exported?.type === 'CallExpression' ? exported : undefined;
+};
+
 /** Resolve a file contract without evaluating its module or following an import. */
-const declarationContract = (
-  body: readonly Statement[],
-): Extract<Exported, { type: 'ObjectExpression' }> | undefined => {
-  const call = unwrap(defaultExpression(body));
-  if (call?.type !== 'CallExpression') {
-    return undefined;
-  }
-  const [contract] = call.arguments;
-  let argument = !contract || contract.type === 'SpreadElement' ? undefined : unwrap(contract);
-  if (argument?.type === 'Identifier') {
-    argument = unwrap(constInitializer(body, argument.name));
-  }
-  return argument?.type === 'ObjectExpression' ? argument : undefined;
+const declarationContract = (body: readonly Statement[]): Contract | undefined => {
+  const [stated] = defaultCall(body)?.arguments ?? [];
+  const argument = stated?.type === 'SpreadElement' ? undefined : unwrap(stated);
+  const contract = argument?.type === 'Identifier' ? unwrap(constInitializer(body, argument.name)) : argument;
+  return contract?.type === 'ObjectExpression' ? contract : undefined;
 };
 
 /**
@@ -201,17 +193,13 @@ export const reexportedModule = (root: string, file: string): string | undefined
   if (others.length > 0 || statement?.type !== 'ExportNamedDeclaration' || !statement.source) {
     return undefined;
   }
-  const [specifier, ...more] = statement.specifiers;
-  const names = [specifier?.local, specifier?.exported].map((node) =>
-    node?.type === 'Identifier' ? node.name : undefined,
-  );
-  return more.length === 0 && names.every((name) => name === 'default') ? statement.source.value : undefined;
+  const local = statement.specifiers.length === 1 ? defaultSpecifier(statement)?.local : undefined;
+  return local?.type === 'Identifier' && local.name === 'default' ? statement.source.value : undefined;
 };
 
 /** Whether `defineHandler` was given a function first, as before the handler was a field of its contract. */
 const declaresHandlerFirst = (body: readonly Statement[]): boolean => {
-  const call = unwrap(defaultExpression(body));
-  const [first] = call?.type === 'CallExpression' ? call.arguments : [];
+  const [first] = defaultCall(body)?.arguments ?? [];
   return first?.type === 'ArrowFunctionExpression' || first?.type === 'FunctionExpression';
 };
 
@@ -219,9 +207,7 @@ const declaresHandlerFirst = (body: readonly Statement[]): boolean => {
  * The name of a contract's field, or undefined for one only running the module tells: a spread or a computed
  * key.
  */
-const fieldName = (
-  property: Extract<Exported, { type: 'ObjectExpression' }>['properties'][number],
-): string | undefined => {
+const fieldName = (property: Contract['properties'][number]): string | undefined => {
   if (property.type !== 'Property') {
     return undefined;
   }
@@ -261,12 +247,8 @@ const declaresMcp = (body: readonly Statement[]): boolean | undefined => {
 
 /** Whether a module default-exports a `defineHandler` contract, which only an API route may. */
 export const declaresOperation = (root: string, file: string): boolean => {
-  const declaration = unwrap(defaultExpression(readProjectModule(root, file, 'worker').program.body));
-  return (
-    declaration?.type === 'CallExpression' &&
-    declaration.callee.type === 'Identifier' &&
-    declaration.callee.name === 'defineHandler'
-  );
+  const callee = defaultCall(readProjectModule(root, file, 'worker').program.body)?.callee;
+  return callee?.type === 'Identifier' && callee.name === 'defineHandler';
 };
 
 /**
@@ -278,24 +260,17 @@ export const declarationExports = (
   file: string,
   helperName: 'defineHandler' | 'defineTool',
 ): { mcp: boolean; operationId?: string | undefined } => {
-  const parsed = readProjectModule(root, file, 'route');
-  const names = new Set<string>();
-  for (const statement of parsed.module.staticExports) {
-    for (const entry of statement.entries) {
-      if (!entry.isType) {
-        names.add(entry.exportName.kind === 'Default' ? 'default' : (entry.exportName.name ?? '*'));
-      }
-    }
-  }
-  if (names.size !== 1 || !names.has('default')) {
-    throw new TypeError(
-      `${relative(root, file)} must default-export its ${helperName} declaration and nothing else. Keep helpers private or in _files.`,
-    );
-  }
+  const { module, program } = readProjectModule(root, file, 'route');
+  const exported = module.staticExports.flatMap(({ entries }) => entries).filter(({ isType }) => !isType);
+  refuse(
+    exported.length === 0 ||
+      exported.some(({ exportName: { kind, name } }) => kind !== 'Default' && name !== 'default'),
+    `${relative(root, file)} must default-export its ${helperName} declaration and nothing else. Keep helpers private or in _files.`,
+  );
   if (helperName === 'defineTool') {
     return { mcp: true };
   }
-  const { body } = parsed.program;
+  const { body } = program;
   refuse(
     declaresHandlerFirst(body),
     `${relative(root, file)} writes its handler before its contract. The handler is a field of the contract: defineHandler({ …, async handler({ input }) { … } }).`,
@@ -327,26 +302,23 @@ export const cronExpression = (root: string, file: string): string | undefined =
   return cron.value;
 };
 
-/** How a queue's consumer takes its messages, as Cloudflare names each setting. */
-export interface QueueConsumer {
-  deadLetterQueue?: string;
-  maxBatchSize?: number;
-  maxBatchTimeout?: number;
-  maxConcurrency?: number;
-  maxRetries?: number;
-  retryDelay?: number;
-  visibilityTimeoutMs?: number;
-}
-/** The settings a queue module may state. */
-const CONSUMER_SETTINGS = [
-  'deadLetterQueue',
-  'maxBatchSize',
-  'maxBatchTimeout',
-  'maxConcurrency',
-  'maxRetries',
-  'retryDelay',
-  'visibilityTimeoutMs',
-] as const satisfies readonly (keyof QueueConsumer)[];
+/**
+ * How a queue's consumer takes its messages, as Cloudflare names each setting: those a queue module may
+ * state.
+ */
+const QueueConsumer = Type.Partial(
+  Type.Object({
+    deadLetterQueue: Type.String(),
+    maxBatchSize: Type.Number(),
+    maxBatchTimeout: Type.Number(),
+    maxConcurrency: Type.Number(),
+    maxRetries: Type.Number(),
+    retryDelay: Type.Number(),
+    visibilityTimeoutMs: Type.Number(),
+  }),
+  { additionalProperties: false },
+);
+export type QueueConsumer = Static<typeof QueueConsumer>;
 
 /**
  * The settings a queue module exports, `export const consumer = { maxBatchSize: 10, maxRetries: 5 }`: they
@@ -358,18 +330,17 @@ export const queueConsumer = (root: string, file: string): QueueConsumer => {
   if (!consumer) {
     return {};
   }
-  const refusal = `${relative(root, file)}: write consumer as an object of literals with Cloudflare's settings (${CONSUMER_SETTINGS.join(', ')}), export const consumer = { maxBatchSize: 10 }.`;
-  if (consumer.type !== 'ObjectExpression') {
-    throw new TypeError(refusal);
+  const properties = consumer.type === 'ObjectExpression' ? consumer.properties : [undefined];
+  const literals = properties.flatMap((property) =>
+    property?.type === 'Property' && property.key.type === 'Identifier' && property.value.type === 'Literal'
+      ? [[property.key.name, property.value.value] as const]
+      : [],
+  );
+  const settings: unknown = Object.fromEntries(literals);
+  if (literals.length < properties.length || !Value.Check(QueueConsumer, settings)) {
+    throw new TypeError(
+      `${relative(root, file)}: write consumer as an object of literals with Cloudflare's settings (${Object.keys(QueueConsumer.properties).join(', ')}), export const consumer = { maxBatchSize: 10 }.`,
+    );
   }
-  const settings = consumer.properties.map((property) => {
-    const isPlain = property.type === 'Property' && property.key.type === 'Identifier';
-    const setting =
-      isPlain && CONSUMER_SETTINGS.find((name) => name === (property.key as { name: string }).name);
-    const stated = isPlain && property.value.type === 'Literal' ? property.value.value : undefined;
-    const isRight = typeof stated === (setting === 'deadLetterQueue' ? 'string' : 'number');
-    refuse(!setting || !isRight, refusal);
-    return [setting, stated];
-  });
-  return Object.fromEntries(settings) as QueueConsumer;
+  return settings;
 };

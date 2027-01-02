@@ -7,7 +7,7 @@ import { declaredScopes, operationMatchesScopes, operationScopes } from '../core
 import type { OperationShape } from '../core/application/manifest';
 import type { Roles } from '../core/identity/roles';
 import { matchesScopes } from '../core/identity/scopes';
-import { isRecord } from '../core/internal/checks';
+import { isRecord, refuse } from '../core/internal/checks';
 import { loadModule } from './contract';
 
 /** What `auth.ts` declares: every scope of the service, and its roles, when it exports them. */
@@ -87,9 +87,7 @@ export const readAccess = async (directory: string, mode?: string) => {
       (grant) =>
         grant.startsWith(`${namespace}:`) && !scopes.some((scope) => matchesScopes([scope], [grant])),
     );
-    if (stray !== undefined) {
-      throw new TypeError(`auth.ts: the role ${name} holds ${stray}, which Scope does not name.`);
-    }
+    refuse(stray !== undefined, `auth.ts: the role ${name} holds ${stray}, which Scope does not name.`);
   }
   return { root, operations: app.operations, declared };
 };

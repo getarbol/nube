@@ -2,16 +2,21 @@
  * What a file gives its Worker with nothing declared: `durable-objects/day-schedule.ts` is
  * `env.DAY_SCHEDULE`, and so with `workflows/` and `queues/`. What the options state wins.
  */
-import { existsSync } from 'node:fs';
-import { join } from 'node:path';
-
 import { bindings, exports } from 'cf/config';
 import type { WorkerConfig } from 'cf/config';
 
-import { isKebabCase, isRecord } from '../core/internal/checks';
+import { isKebabCase, isRecord, refuse } from '../core/internal/checks';
 import { exportBinding, exportedClass, projectFiles } from '../tooling/prepare/files';
 import type { OwnExports } from '../workers/runtime';
-import { isPreview, PREVIEWS, reachesOwnExport, readsOwnExport } from './environments';
+import {
+  isPreview,
+  nameDeployed,
+  PREVIEWS,
+  reachesOwnExport,
+  readsOwnExport,
+  standsApart,
+  statedEnvironment,
+} from './environments';
 import type { Environment } from './environments';
 import type { NubeOptions, Phase } from './options';
 
@@ -29,13 +34,11 @@ const OWN_EXPORTS_DATE = '2025-11-17';
 const moduleNames = (
   { root, phase }: BuiltProject,
   folder: 'durable-objects' | 'workflows' | 'queues',
-): string[] => {
-  const names = existsSync(join(root, folder))
-    ? projectFiles(root, folder, phase).map(({ name }) => name)
-    : [];
-  // A name that is not kebab-case names no binding; prepare refuses the class modules that have one.
-  return names.filter((name) => isKebabCase(name));
-};
+): string[] =>
+  projectFiles(root, folder, phase)
+    .map(({ name }) => name)
+    // A name that is not kebab-case names no binding; prepare refuses the class modules that have one.
+    .filter((name) => isKebabCase(name));
 
 /** The most characters a queue's name takes. */
 const MAX_QUEUE_NAME = 63;
@@ -49,14 +52,11 @@ export const queueName = (
   file: string,
   environment: Pick<Environment, 'name' | 'apart'>,
 ): string => {
-  const worker =
-    environment.apart && environment.name !== PREVIEWS ? `${service}-${environment.name}` : service;
-  const name = `${worker}-${file}`;
-  if (name.length > MAX_QUEUE_NAME) {
-    throw new TypeError(
-      `queues/${file}.ts: its queue would be ${name}, longer than the ${MAX_QUEUE_NAME} characters a queue's name takes.`,
-    );
-  }
+  const name = `${nameDeployed(service, environment)}-${file}`;
+  refuse(
+    name.length > MAX_QUEUE_NAME,
+    `queues/${file}.ts: its queue would be ${name}, longer than the ${MAX_QUEUE_NAME} characters a queue's name takes.`,
+  );
   return name;
 };
 
@@ -123,7 +123,7 @@ export const withFileBindings = (
   stated: NubeOptions,
   environment: string,
 ): NubeOptions => {
-  const apart = environment !== 'production' && environment !== 'development';
+  const apart = standsApart(environment);
   const env: Record<string, unknown> = stated.env ?? {};
   const unbound = [...boundQueues(project, stated)];
   const { service } = project;
@@ -134,8 +134,7 @@ export const withFileBindings = (
     ...stated,
     env: { ...durableObjectNamespaces(project, stated), ...Object.fromEntries(production), ...env },
   } as NubeOptions;
-  const { environments = {} } = stated;
-  const own = Object.hasOwn(environments, environment) ? environments[environment] : undefined;
+  const own = statedEnvironment(stated, environment);
   if (!apart || !own || environment === PREVIEWS) {
     return withBindings;
   }
@@ -149,16 +148,16 @@ export const withFileBindings = (
   const ownEnv = { ...Object.fromEntries(queues), ...own.env } as NubeOptions['env'];
   return {
     ...withBindings,
-    environments: { ...environments, [environment]: { ...own, env: ownEnv } },
+    environments: { ...stated.environments, [environment]: { ...own, env: ownEnv } },
   };
 };
 
 /** Refuses a compatibility date from before a Worker reached its own exports, which `what` needs. */
-const checkOwnExports = (options: NubeOptions, what: string, why: string): void => {
-  if (options.compatibilityDate < OWN_EXPORTS_DATE) {
-    throw new TypeError(`${what} needs compatibilityDate ${OWN_EXPORTS_DATE} or later${why}`);
-  }
-};
+const checkOwnExports = (options: NubeOptions, what: string, why: string): void =>
+  refuse(
+    options.compatibilityDate < OWN_EXPORTS_DATE,
+    `${what} needs compatibilityDate ${OWN_EXPORTS_DATE} or later${why}`,
+  );
 
 /**
  * The bindings to its own classes a Worker Preview reads from `exports`: a binding by the Worker's name
@@ -214,9 +213,10 @@ export const ownExports = (
   const workflows = moduleNames(project, 'workflows').map((name) => [exportBinding(name), name] as const);
   for (const [key, name] of workflows) {
     checkOwnExports(options, `workflows/${name}.ts`, ', from which a Worker reaches its own Workflows.');
-    if (options.env && Object.hasOwn(options.env, key)) {
-      throw new TypeError(`${key} is the binding of workflows/${name}.ts: remove it from env.`);
-    }
+    refuse(
+      Object.hasOwn(options.env ?? {}, key),
+      `${key} is the binding of workflows/${name}.ts: remove it from env.`,
+    );
   }
   if (isPreview(environment)) {
     return {

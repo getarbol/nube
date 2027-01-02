@@ -12,10 +12,16 @@ import { CLIENT_METADATA_PATH } from '../core/documents/discovery';
 import type { CorsOptions } from '../core/http/cors';
 import type { ProblemTypes } from '../core/http/problems';
 import type { MachineTokenPolicy, TokenDevelopment } from '../core/identity/admission';
-import { isKebabCase, isRecord } from '../core/internal/checks';
-import type { ProjectOptions } from '../tooling/prepare';
-import type { QueueConsumer } from '../tooling/prepare/source';
-import { isPreview, PREVIEWS, reachesOwnExport, readsOwnExport, resolveEnvironment } from './environments';
+import { isKebabCase, isRecord, refuse } from '../core/internal/checks';
+import type { PreparedProject, ProjectOptions } from '../tooling/prepare';
+import {
+  isPreview,
+  nameDeployed,
+  PREVIEWS,
+  reachesOwnExport,
+  readsOwnExport,
+  resolveEnvironment,
+} from './environments';
 import type { Environment } from './environments';
 import { boundQueues, consumedQueue, ownExports, withFileBindings, workerExports } from './file-bindings';
 
@@ -47,8 +53,11 @@ export interface TokenOptions {
   machine?: MachineTokenPolicy;
 }
 
+/** The Worker's settings that a project states as Cloudflare names them. */
+type WorkerSettings = Omit<WorkerConfig, 'name' | 'entrypoint' | 'env'>;
+
 /** What a project states of its application, and of the Worker's settings as Cloudflare names them. */
-export interface NubeOptions extends Omit<WorkerConfig, 'name' | 'entrypoint' | 'env'> {
+export interface NubeOptions extends WorkerSettings {
   /** The service's name: the Worker's, the MCP server's and the scopes' prefix. */
   name?: string;
   /** The prefix of the project's own scopes; by default, its name. */
@@ -295,18 +304,14 @@ const NUBE_KEYS = new Set<string>([
 ]);
 
 /** The Worker's own settings among the options: everything Cloudflare names. */
-const workerSettings = (options: NubeOptions): Omit<WorkerConfig, 'name' | 'entrypoint' | 'env'> => {
-  const worker = Object.fromEntries(Object.entries(options).filter(([key]) => !NUBE_KEYS.has(key)));
-  return worker as Omit<WorkerConfig, 'name' | 'entrypoint' | 'env'>;
-};
+const workerSettings = (options: NubeOptions) =>
+  Object.fromEntries(Object.entries(options).filter(([key]) => !NUBE_KEYS.has(key))) as WorkerSettings;
 
 /** The fields of `T` that have a value. */
 type Defined<T> = { [K in keyof T]?: Exclude<T[K], undefined> };
 /** The entries of `fields` whose value is defined. */
-const defined = <T extends object>(fields: T): Defined<T> => {
-  const kept = Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined));
-  return kept as Defined<T>;
-};
+const defined = <T extends object>(fields: T) =>
+  Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined)) as Defined<T>;
 
 /** Whether the project is a web app: `index.html` at its root, which Vite builds for the browser. */
 export const servesWebApp = (root: string): boolean => existsSync(join(root, 'index.html'));
@@ -378,11 +383,10 @@ export const workerFirstPaths = (
       ...single,
     ]),
   ];
-  if (paths.length > MAX_WORKER_FIRST) {
-    throw new TypeError(
-      `A web app's Worker answers at most ${MAX_WORKER_FIRST} paths before its static assets, and routes/ declares ${served.plainRoutes.length} outside a version: move them below one path, or set assets.runWorkerFirst.`,
-    );
-  }
+  refuse(
+    paths.length > MAX_WORKER_FIRST,
+    `A web app's Worker answers at most ${MAX_WORKER_FIRST} paths before its static assets, and routes/ declares ${served.plainRoutes.length} outside a version: move them below one path, or set assets.runWorkerFirst.`,
+  );
   return paths;
 };
 
@@ -426,19 +430,16 @@ export const developmentToken = (options: NubeOptions): TokenDevelopment | undef
  * name no declared binding can take.
  */
 const workerEnv = (options: NubeOptions, phase: Phase): Record<string, unknown> => {
-  const stated = Object.entries(options.env ?? {}).filter(([, binding]) => binding);
-  const declared = Object.fromEntries(stated);
+  const declared = Object.fromEntries(Object.entries(options.env ?? {}).filter(([, binding]) => binding));
   const development = developmentToken(options);
-  if (development && Object.hasOwn(declared, development.binding)) {
-    throw new TypeError(
-      `${development.binding} is the development token: Nube declares it under vp dev alone, so no deployed Worker carries it.`,
-    );
-  }
-  const env = {
+  refuse(
+    development && Object.hasOwn(declared, development.binding),
+    `${development?.binding} is the development token: Nube declares it under vp dev alone, so no deployed Worker carries it.`,
+  );
+  return {
     ...declared,
     ...(development && phase === 'development' ? { [development.binding]: bindings.secret() } : {}),
   };
-  return env;
 };
 
 /** The binding of the meter's queue, which Nube declares for `meter: { queue: true }`. */
@@ -458,37 +459,30 @@ const usageQueue = (
     return undefined;
   }
   const stated = Object.keys(meter).filter((key) => key !== 'queue');
-  if (stated.length > 0 || (meter.queue !== undefined && typeof meter.queue !== 'boolean')) {
-    throw new TypeError(
-      `meter in nube.config.ts takes only queue: true. meter.ts lists the features and sends usage after the response; remove ${stated.join(', ') || 'queue'}.`,
-    );
-  }
+  refuse(
+    stated.length > 0 || (meter.queue !== undefined && typeof meter.queue !== 'boolean'),
+    `meter in nube.config.ts takes only queue: true. meter.ts lists the features and sends usage after the response; remove ${stated.join(', ') || 'queue'}.`,
+  );
   if (meter.queue !== true || environment.apart) {
     return undefined;
   }
   const queue = `${name}-usage`;
-  if (queue.length > 59) {
-    throw new TypeError(
-      `meter.queue: the queue ${queue}-dlq would be longer than the 63 characters a queue's name takes.`,
-    );
-  }
+  refuse(
+    queue.length > 59,
+    `meter.queue: the queue ${queue}-dlq would be longer than the 63 characters a queue's name takes.`,
+  );
   return { binding: USAGE_BINDING, name: queue };
 };
 
 /** The binding Nube declares itself: the meter's queue, when the options ask for one. */
 const nubeBindings = (
-  root: string,
-  options: NubeOptions,
-  environment: Environment,
+  { env = {} }: NubeOptions,
+  queue: ReturnType<typeof usageQueue>,
 ): Record<string, unknown> => {
-  const { name } = identity(root, options);
-  const queue = usageQueue(options, name, environment);
   if (!queue) {
     return {};
   }
-  if (options.env && Object.hasOwn(options.env, queue.binding)) {
-    throw new TypeError(`${queue.binding} is Nube's own binding: remove it from env.`);
-  }
+  refuse(Object.hasOwn(env, queue.binding), `${queue.binding} is Nube's own binding: remove it from env.`);
   return { [queue.binding]: bindings.queue({ name: queue.name }) };
 };
 
@@ -516,6 +510,14 @@ const workerHttp = (root: string, options: NubeOptions): ProjectOptions['worker'
   };
 };
 
+/** The project a build reads and the environment it is for, with the bindings the project's files give. */
+const resolveBuild = (root: string, stated: NubeOptions, phase: Phase, named: string) => {
+  const { name: service } = identity(root, stated);
+  const project = { root, service, phase };
+  const bound = withFileBindings(project, stated, named);
+  return { project, environment: resolveEnvironment(bound, named, service) };
+};
+
 /**
  * What the generated modules carry in a phase: the application this file configures, with the development
  * token's policy under `vp dev` alone, the Worker's HTTP paths and whether it is a web app.
@@ -524,18 +526,15 @@ export const projectOptions = (
   root: string,
   stated: NubeOptions,
   phase: Phase = 'production',
-  environment: string = phase,
+  named: string = phase,
 ): ProjectOptions => {
-  const { name } = identity(root, stated);
-  const built = { root, service: name, phase };
-  const resolved = resolveEnvironment(withFileBindings(built, stated, environment), environment, name);
-  const { options } = resolved;
-  const { version } = identity(root, options);
-  const queue = usageQueue(options, name, resolved);
-  const own = nubeBindings(root, options, resolved);
-  const development = developmentToken(options);
-  const icon = serviceIcon(root, options.icon);
-  const prepared: ProjectOptions = {
+  const { project, environment } = resolveBuild(root, stated, phase, named);
+  const { options } = environment;
+  const { name, version } = identity(root, options);
+  const queue = usageQueue(options, name, environment);
+  const own = nubeBindings(options, queue);
+  const { issuer, machine, jwksUri, authorizationUrl, tokenUrl } = options.tokens ?? {};
+  return {
     application: {
       name,
       namespace: options.namespace ?? name,
@@ -543,7 +542,7 @@ export const projectOptions = (
       ...defined({
         externalScopes: options.externalScopes,
         description: options.description,
-        icon,
+        icon: serviceIcon(root, options.icon),
         groups: options.groups,
         resourceNames: options.resourceNames,
         problemTypes: options.problemTypes,
@@ -556,27 +555,27 @@ export const projectOptions = (
       origin: options.origin,
       // Whether a Worker names the origin each request reached: a Preview, a workers.dev host and `vp dev`. A deployed
       // Worker keeps its own, so a Service Binding's caller cannot choose the audience.
-      ...(namesRequestOrigin(phase, resolved) ? { requestOrigin: true } : {}),
+      ...(namesRequestOrigin(phase, environment) ? { requestOrigin: true } : {}),
       // The MCP audience is `<origin>/mcp` at the origin `requestOrigin` decides, read on each request.
       tokens: defined({
         // An empty value, such as an unset variable of the build, states nothing.
-        issuer: options.tokens?.issuer || undefined,
-        machine: options.tokens?.machine,
-        jwksUri: options.tokens?.jwksUri || undefined,
-        authorizationUrl: options.tokens?.authorizationUrl || undefined,
-        tokenUrl: options.tokens?.tokenUrl || undefined,
-        development: phase === 'development' ? development : undefined,
+        issuer: issuer || undefined,
+        machine,
+        jwksUri: jwksUri || undefined,
+        authorizationUrl: authorizationUrl || undefined,
+        tokenUrl: tokenUrl || undefined,
+        development: phase === 'development' ? developmentToken(options) : undefined,
       }),
       ...(queue ? { meter: { queue } } : {}),
     },
     worker: {
       http: workerHttp(root, options),
       webApp: servesWebApp(root),
-      ownExports: ownExports(built, options, resolved),
+      ownExports: ownExports(project, options, environment),
       ...(usesPostgres(root) ? { postgres: true } : {}),
       queues: {
-        bound: Object.fromEntries(boundQueues(built, stated)),
-        named: (file) => consumedQueue(name, file, resolved),
+        bound: Object.fromEntries(boundQueues(project, stated)),
+        named: (file) => consumedQueue(name, file, environment),
       },
     },
     env: {
@@ -584,7 +583,6 @@ export const projectOptions = (
       development: { ...workerEnv(options, 'development'), ...own },
     },
   };
-  return prepared;
 };
 
 /**
@@ -593,7 +591,7 @@ export const projectOptions = (
  */
 const hosting = (
   options: NubeOptions,
-  worker: Omit<WorkerConfig, 'name' | 'entrypoint' | 'env'>,
+  worker: WorkerSettings,
   environment: Environment,
   declaresPreviews: boolean,
 ) => {
@@ -621,24 +619,6 @@ const namesRequestOrigin = (phase: Phase, environment: Environment): boolean =>
   phase === 'development' || (environment.apart && !environment.ownOrigin);
 
 /**
- * The Worker an environment deploys to: the service's own for `preview`, and `<name>-<environment>` for any
- * other.
- */
-const workerName = (root: string, options: NubeOptions, environment: Environment): string => {
-  const { name } = identity(root, options);
-  if (!environment.apart || environment.name === PREVIEWS) {
-    return name;
-  }
-  const own = `${name}-${environment.name}`;
-  if (!isKebabCase(own, SERVICE_NAME)) {
-    throw new TypeError(
-      `environments.${environment.name}: its Worker would be ${own}, longer than the 63 characters a Worker's name takes.`,
-    );
-  }
-  return own;
-};
-
-/**
  * The bindings as they are deployed: one to the Worker's own exports names the Worker of its environment, and
  * a Worker Preview states only those it shares with production, since it reads its own from `exports`.
  */
@@ -648,42 +628,20 @@ const deployedBindings = (
   worker: string,
   environment: Environment,
 ): Record<string, unknown> => {
-  const deployed = Object.entries(env)
-    .filter((entry) => !readsOwnExport(entry, service, environment))
-    .map(
-      ([key, binding]) =>
-        [key, reachesOwnExport(binding, service) ? { ...(binding as object), worker } : binding] as const,
-    );
-  return Object.fromEntries(deployed);
+  const deployed = Object.entries(env).filter((entry) => !readsOwnExport(entry, service, environment));
+  return Object.fromEntries(
+    deployed.map(([key, binding]) => [
+      key,
+      reachesOwnExport(binding, service) ? { ...(binding as object), worker } : binding,
+    ]),
+  );
 };
 
 /** What prepare found that the Worker's configuration follows: its triggers and what it answers itself. */
-export interface DiscoveredWorker {
-  /** Each cron module and the schedule it states as a literal. */
-  crons: readonly { file: string; cron: string | undefined }[];
-  /** The queues the queue modules consume, each with the settings it states as literals. */
-  queues: readonly { name: string; consumer: QueueConsumer }[];
-  /** The addresses the email modules are named after. */
-  email?: readonly string[];
-  /** Each Workflow module and the schedule it states as a literal. */
-  workflows?: readonly { name: string; cron: string | undefined }[];
-  /** Whether the project has `meter.ts`, whose usage the Worker consumes from the meter's queue. */
-  meter?: boolean;
-  /** Whether the Worker serves MCP at `/mcp`. */
-  mcp: boolean;
-  /** The paths of the routes outside a version. */
-  plainRoutes: readonly string[];
-}
-
-/** The Container applications of this environment's Worker: the options' own, or none. */
-export const containerConfigs = (
-  root: string,
-  stated: NubeOptions,
-  environmentName: string,
-): ContainerConfig[] => {
-  const { name } = identity(root, stated);
-  return resolveEnvironment(stated, environmentName, name).options.containers ?? [];
-};
+export type DiscoveredWorker = Pick<PreparedProject, 'crons' | 'queues' | 'mcp' | 'plainRoutes'> &
+  Partial<Pick<PreparedProject, 'email' | 'meter'>> & {
+    workflows?: Pick<PreparedProject['workflows'][number], 'name' | 'cron'>[];
+  };
 
 /**
  * The triggers of an environment's Worker. One apart from production runs only its own, or it would take
@@ -706,8 +664,19 @@ const workerTriggers = (
     }
     return cron;
   });
-  if (usage !== undefined && queues.some(({ name }) => name === usage)) {
-    throw new TypeError(`queues/${usage} and the meter both consume the queue ${usage}: keep one of them.`);
+  refuse(
+    usage !== undefined && queues.some(({ name }) => name === usage),
+    `queues/${usage} and the meter both consume the queue ${usage}: keep one of them.`,
+  );
+  if (isPreview(environment)) {
+    return stated;
+  }
+  const consumers = queues
+    .filter(({ name }) => !subscribed.has(name))
+    .map(({ name, consumer }) => triggers.queue({ name, ...consumer }));
+  // A schedule and an address belong to production alone; an environment apart consumes queues of its own.
+  if (environment.apart) {
+    return [...stated, ...consumers];
   }
   // The meter's queue, when meter.ts meters through one: batches of a provider's largest size, retried for about
   // ten minutes, then kept in a dead letter queue a job can send again.
@@ -723,22 +692,12 @@ const workerTriggers = (
             retryDelay: 60,
           }),
         ];
-  if (isPreview(environment)) {
-    return [...stated, ...metering];
-  }
-  const consumers = queues
-    .filter(({ name }) => !subscribed.has(name))
-    .map(({ name, consumer }) => triggers.queue({ name, ...consumer }));
-  // A schedule and an address belong to production alone; an environment apart consumes queues of its own.
-  if (environment.apart) {
-    return [...stated, ...consumers, ...metering];
-  }
   // One trigger per schedule, whose events run every cron module that states it.
   const scheduled = [...new Set(schedules)]
     .filter((schedule) => !declared.has(schedule))
     .map((schedule) => triggers.scheduled({ schedule }));
   const routesEmail = email.length > 0 && !stated.some(({ type }) => type === 'email');
-  const received = routesEmail ? [triggers.email({ addresses: [...email] })] : [];
+  const received = routesEmail ? [triggers.email({ addresses: email })] : [];
   return [...stated, ...scheduled, ...consumers, ...received, ...metering];
 };
 
@@ -772,36 +731,41 @@ export const workerConfig = (
   root: string,
   stated: NubeOptions,
   discovered: DiscoveredWorker,
-  built: { phase?: Phase; environment?: string } = {},
+  { phase = 'production', environment: named = phase }: { phase?: Phase; environment?: string } = {},
 ): WorkerConfig => {
-  const { phase = 'production' } = built;
-  const service = identity(root, stated).name;
-  const project = { root, service, phase };
-  const { environment: named = phase } = built;
-  const environment = resolveEnvironment(withFileBindings(project, stated, named), named, service);
+  const { project, environment } = resolveBuild(root, stated, phase, named);
+  const { service } = project;
   const { options } = environment;
   const worker = workerSettings(options);
-  const name = workerName(root, options, environment);
-  const usage = discovered.meter ? usageQueue(options, service, environment)?.name : undefined;
-  const config: WorkerConfig = {
+  const name = nameDeployed(service, environment);
+  refuse(
+    !isKebabCase(name, SERVICE_NAME),
+    `environments.${named}: its Worker would be ${name}, longer than the 63 characters a Worker's name takes.`,
+  );
+  const queue = usageQueue(options, service, environment);
+  return {
     ...hosting(options, worker, environment, Object.hasOwn(stated.environments ?? {}, PREVIEWS)),
     ...worker,
     observability: observability(worker.observability),
     name,
-    compatibilityFlags: compatibilityFlags(worker.compatibilityFlags, environment.options.compatibilityDate),
+    compatibilityFlags: compatibilityFlags(worker.compatibilityFlags, options.compatibilityDate),
     entrypoint: './.nube/entry.ts',
     ...webAppAssets(root, options, worker.assets, discovered),
     env: {
       ...deployedBindings(workerEnv(options, phase), service, name, environment),
-      ...nubeBindings(root, options, environment),
+      ...nubeBindings(options, queue),
     } as NonNullable<WorkerConfig['env']>,
-    triggers: workerTriggers(worker.triggers ?? [], discovered, usage, environment),
+    triggers: workerTriggers(
+      worker.triggers ?? [],
+      discovered,
+      discovered.meter ? queue?.name : undefined,
+      environment,
+    ),
     ...workerExports(project, environment, worker.exports, {
       worker: name,
       files: discovered.workflows ?? [],
     }),
   };
-  return config;
 };
 
 /** The Worker and Containers that belong to the selected environment. */
@@ -812,5 +776,6 @@ export const selectDeployment = (
   built: { phase: Phase; environment: string },
 ) => ({
   worker: workerConfig(root, options, discovered, built),
-  containers: containerConfigs(root, options, built.environment),
+  containers:
+    resolveEnvironment(options, built.environment, identity(root, options).name).options.containers ?? [],
 });

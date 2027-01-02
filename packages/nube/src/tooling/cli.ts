@@ -43,32 +43,29 @@ const USAGE = [
   'Each command says what it did; with --json it prints that as JSON instead, for scripts.',
 ].join('\n');
 
-/** How `prepare` names the modules of each convention it counts, one and many. */
-const MODULES: Readonly<Record<string, readonly [string, string]>> = {
-  routes: ['route', 'routes'],
-  mcp: ['standalone MCP tool', 'standalone MCP tools'],
-  plainRoutes: ['plain route', 'plain routes'],
-  middleware: ['middleware module', 'middleware modules'],
-  crons: ['cron', 'crons'],
-  workflows: ['workflow', 'workflows'],
-  queues: ['queue', 'queues'],
-  email: ['email handler', 'email handlers'],
-  'durable-objects': ['Durable Object', 'Durable Objects'],
-  entrypoints: ['entrypoint', 'entrypoints'],
-  app: ['app page', 'app pages'],
+/** How `prepare` names a module of each convention it counts. */
+const MODULES: Readonly<Record<string, string>> = {
+  routes: 'route',
+  mcp: 'standalone MCP tool',
+  plainRoutes: 'plain route',
+  middleware: 'middleware module',
+  crons: 'cron',
+  workflows: 'workflow',
+  queues: 'queue',
+  email: 'email handler',
+  'durable-objects': 'Durable Object',
+  entrypoints: 'entrypoint',
 };
 
+/** A count and its noun: `1 operation`, `2 operations`. */
+const counted = (count: number, noun: string): string => `${count} ${noun}${count === 1 ? '' : 's'}`;
+
 /** The modules `prepare` found, as a person reads them: `5 routes, 1 MCP tool`, or `no modules`. */
-const modules = (counts: Readonly<Record<string, number>>): string => {
-  const found = Object.entries(counts).flatMap(([kind, count]) => {
-    const [one, many] = MODULES[kind] ?? [kind, kind];
-    return count > 0 ? [`${count} ${count === 1 ? one : many}`] : [];
-  });
-  if (found.length === 0) {
-    return 'no modules';
-  }
-  return found.join(', ');
-};
+const modules = (counts: Readonly<Record<string, number>>): string =>
+  Object.entries(counts)
+    .filter(([, count]) => count > 0)
+    .map(([kind, count]) => counted(count, MODULES[kind] ?? kind))
+    .join(', ') || 'no modules';
 
 /** A path as the person running the command reads it: relative to where they are. */
 const shown = (path: string): string => relative(process.cwd(), path) || '.';
@@ -103,9 +100,6 @@ interface Report {
   /** Whether it found what it was asked to refuse, so the command exits with 1. */
   failed?: boolean;
 }
-
-/** A count and its noun: `1 operation`, `2 operations`. */
-const counted = (count: number, noun: string): string => `${count} ${noun}${count === 1 ? '' : 's'}`;
 
 /** `nube check` */
 const checkContract = async (
@@ -224,11 +218,7 @@ const prepare = async ([directory = '.']: readonly string[], { mode }: Flags): P
 /** `nube openapi` */
 const openapi = async ([directory = '.']: readonly string[], flags: Flags): Promise<Report> => {
   const { writeOpenApi } = await import('./openapi');
-  const details = await writeOpenApi(directory, {
-    ...(flags.out === undefined ? {} : { out: flags.out }),
-    ...(flags.mode === undefined ? {} : { mode: flags.mode }),
-    check: flags.check,
-  });
+  const details = await writeOpenApi(directory, flags);
   const file = shown(details.file);
   if (flags.check && details.changed) {
     const sentence = `${file} differs from what the routes declare; run nube openapi.`;

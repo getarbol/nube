@@ -1,6 +1,6 @@
 /**
  * A lint rule of this repository alone. `documented-members`: each field a developer writes or reads has a
- * doc comment, since that is what an editor shows of it. `scripts/lint-declarations.json` runs it over the
+ * doc comment, since that is what an editor shows of it. `scripts/lint-declarations.toml` runs it over the
  * built declarations, which hold what the entries export and the types those lead to, and nothing else.
  */
 

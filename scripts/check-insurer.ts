@@ -4,9 +4,10 @@
  * mistake of a list is refused for its own reason.
  */
 import { strict as assert } from 'node:assert';
-import { spawnSync } from 'node:child_process';
 import { copyFileSync, globSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+
+import { tryCommand } from './project';
 
 /** What a person writes, and what the project says of each until then. */
 const LEFT_TO_WRITE = {
@@ -68,11 +69,8 @@ const makeMistake = (project: string, { file, text, written }: Mistake) => {
 
 /** Runs `verify`, or one of its steps, and reads all that it says. */
 const runScript = (project: string, script: string) => {
-  const { status, stdout, stderr } = spawnSync('bun', ['run', script], {
-    cwd: project,
-    encoding: 'utf-8',
-    env: { ...process.env, NO_COLOR: '1' },
-  });
+  const env = { ...process.env, NO_COLOR: '1' };
+  const { status, stdout, stderr } = tryCommand(project, 'bun', ['run', script], env);
   return { passes: status === 0, output: stdout + stderr };
 };
 
