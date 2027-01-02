@@ -14,7 +14,7 @@ import { err } from '../core/errors/result';
 import { UnansweredError } from '../core/execution/ask';
 import type { FeatureAccess } from '../core/execution/features';
 import type { TransportContext } from '../core/http/dispatcher';
-import { forbiddenFor } from '../core/identity/admission';
+import { createForbidden } from '../core/identity/admission';
 import { takesCredential } from '../core/identity/principal';
 import { reportUnexpected } from '../core/observability/telemetry';
 import { toolInputSchema } from '../core/tools/input';
@@ -93,7 +93,7 @@ const unseenTool = (op: OperationShape | undefined, caller: TransportContext['au
   if (!op) {
     return standardErrors.notFound.create();
   }
-  return takesCredential(op, caller) ? standardErrors.forbidden.create() : forbiddenFor('credential');
+  return takesCredential(op, caller) ? standardErrors.forbidden.create() : createForbidden('credential');
 };
 
 /** The failure of a question nobody answered, which the call answers. Any other error stays one. */

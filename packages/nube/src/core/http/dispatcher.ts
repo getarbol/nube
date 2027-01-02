@@ -33,8 +33,8 @@ import { taskAccess, taskView } from '../execution/tasks';
 import type { TaskAccess } from '../execution/tasks';
 import { isJwtShaped } from '../identity/access-tokens';
 import {
+  createForbidden,
   createTokenAuthorization,
-  forbiddenFor,
   isIssuerToken,
   lackingScopes,
   presentedToken,
@@ -859,7 +859,7 @@ export const createRequestDispatcher = <E, C, O extends Record<string, Operation
         return unknown;
       }
       if (!takesCredential(op, caller.authenticated)) {
-        const unadmitted = forbiddenFor('credential');
+        const unadmitted = createForbidden('credential');
         recordRefusal(unadmitted, name);
         return unadmitted;
       }

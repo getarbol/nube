@@ -252,23 +252,6 @@ export const checkTokenPolicy = (policy: TokenPolicy<never>): void => {
   );
 };
 
-/** Whether a token is the development token, presented to a local host. */
-const isDevelopmentToken = async (
-  development: TokenDevelopment,
-  token: string,
-  request: Request,
-  env: unknown,
-): Promise<boolean> => {
-  const expected = isRecord(env) ? env[development.binding] : undefined;
-  if (
-    typeof expected !== 'string' ||
-    expected.length < 32 ||
-    !LOOPBACK_HOSTS.has(new URL(request.url).hostname)
-  ) {
-    return false;
-  }
-  return await matchesSecret(token, expected);
-};
 /** The longest token admission reads; a longer one is refused unread. */
 const MAX_TOKEN_LENGTH = 16_384;
 /** The bearer token of a request's `Authorization` header, `Bearer <token>` in any case of the scheme. */
@@ -281,10 +264,11 @@ export const presentedToken = (request: Request) => {
   return token && token.length <= MAX_TOKEN_LENGTH ? token : undefined;
 };
 
-/** Why each credential was refused: for the log alone, since whoever presents one learns only its code. */
-const refusals = new WeakMap<Failure, string>();
-/** The scopes a refused call lacks, for a call that asked of more than its operation always does. */
-const lacking = new WeakMap<Failure, readonly string[]>();
+/**
+ * Why each credential was refused, for the log alone, since whoever presents one learns only its code; and
+ * the scopes a call lacks that asked of more than its operation always does.
+ */
+const refusals = new WeakMap<Failure, { reason: string; lacking?: readonly string[] | undefined }>();
 
 /**
  * Refuses a credential that names no caller, and says why: `missing`, `opaque`, `caller`, or what its token
@@ -292,17 +276,18 @@ const lacking = new WeakMap<Failure, readonly string[]>();
  */
 const refused = (reason: string): Result<never, Failure> => {
   const failure = standardErrors.unauthorized.create();
-  refusals.set(failure, reason);
+  refusals.set(failure, { reason });
   return err(failure);
 };
 
 /**
  * Forbids a request to a caller it knows: `scope` when a scope is missing, and `credential` when the
- * operation takes others, which no scope changes.
+ * operation takes others, which no scope changes. `lacking` are the scopes that its challenge names, for a
+ * call that asked for what its caller holds no scope to read.
  */
-export const forbiddenFor = (reason: 'scope' | 'credential'): Failure => {
+export const createForbidden = (reason: 'scope' | 'credential', lacking?: readonly string[]): Failure => {
   const failure = standardErrors.forbidden.create();
-  refusals.set(failure, reason);
+  refusals.set(failure, { reason, lacking });
   return failure;
 };
 
@@ -310,19 +295,10 @@ export const forbiddenFor = (reason: 'scope' | 'credential'): Failure => {
  * Why admission refused a credential, or undefined for a failure of something else. For a missing `scope`, a
  * challenge may name the scopes that would admit the request.
  */
-export const refusalReason = (failure: Failure): string | undefined => refusals.get(failure);
-
-/**
- * Forbids a call that asked for what its caller holds no scope to read, and remembers the scopes for its
- * challenge.
- */
-export const forbiddenWithout = (scopes: readonly string[]): Failure => {
-  const failure = forbiddenFor('scope');
-  lacking.set(failure, scopes);
-  return failure;
-};
-/** The scopes a call lacks, when `forbiddenWithout` refused it. */
-export const lackingScopes = (failure: Failure): readonly string[] | undefined => lacking.get(failure);
+export const refusalReason = (failure: Failure): string | undefined => refusals.get(failure)?.reason;
+/** The scopes a call lacks, when `createForbidden` was told them. */
+export const lackingScopes = (failure: Failure): readonly string[] | undefined =>
+  refusals.get(failure)?.lacking;
 
 /** The callers admitted with a JWT the issuer signed, whose token another service can verify again. */
 const issuerTokens = new WeakSet<Admitted>();
@@ -449,21 +425,22 @@ export interface AdmissionRequirement {
 const admitsMachines = (
   { scope, actorKinds }: AdmissionRequirement,
   surface: TokenResolutionContext<unknown>['surface'],
-): boolean => {
-  const scoped = typeof scope === 'string' || (scope !== false && scope.length > 0);
-  return surface === 'http' && scoped && actorKinds?.includes('service') === true;
-};
+): boolean =>
+  surface === 'http' &&
+  scope !== false &&
+  [scope].flat().length > 0 &&
+  actorKinds?.includes('service') === true;
 
 /** Whether granted scopes meet a requirement. */
 const grants = ({ scope, scopeMatch = 'any' }: AdmissionRequirement, scopes: readonly string[]): boolean =>
-  scope === false || matchesScopes(typeof scope === 'string' ? [scope] : scope, scopes, scopeMatch);
+  scope === false || matchesScopes([scope].flat(), scopes, scopeMatch);
 
 /** Admits a caller that meets a requirement. Its credential goes first: no scope would admit another. */
-const admitTo = (requirement: AdmissionRequirement, caller: Admitted): Result<Admitted, Failure> => {
+const admitCaller = (requirement: AdmissionRequirement, caller: Admitted): Result<Admitted, Failure> => {
   if (!takesCredential(requirement, caller)) {
-    return err(forbiddenFor('credential'));
+    return err(createForbidden('credential'));
   }
-  return grants(requirement, caller.scopes) ? ok(caller) : err(forbiddenFor('scope'));
+  return grants(requirement, caller.scopes) ? ok(caller) : err(createForbidden('scope'));
 };
 
 /** Checks a caller strictly, whoever answered it. The log says which field is wrong and never holds its value. */
@@ -484,7 +461,7 @@ const strictAdmission =
       return refused('caller');
     }
     const caller = answered as TokenPrincipal;
-    return admitTo(requirement, claims ? { ...caller, claims } : caller);
+    return admitCaller(requirement, claims ? { ...caller, claims } : caller);
   };
 
 /** Admits callers by the token their request presents: `verify`, for tests, stands in for the issuer's check. */
@@ -503,10 +480,16 @@ export const createTokenAuthorization = <E>(
     if (!development || !context || !token) {
       return undefined;
     }
-    if (!(await isDevelopmentToken(development, token, request, context.env))) {
+    const expected = isRecord(context.env) ? context.env[development.binding] : undefined;
+    if (
+      typeof expected !== 'string' ||
+      expected.length < 32 ||
+      !LOOPBACK_HOSTS.has(new URL(request.url).hostname) ||
+      !(await matchesSecret(token, expected))
+    ) {
       return undefined;
     }
-    const developer: TokenPrincipal = {
+    return {
       actorId: 'local-developer',
       actorKind: 'user',
       organizationId: development.organizationId ?? 'local-development',
@@ -514,7 +497,6 @@ export const createTokenAuthorization = <E>(
       clientId: 'local-development',
       credential: 'session',
     };
-    return developer;
   };
 
   /** What the configuration expects of the token of a request, or undefined when it names no issuer. */
@@ -565,23 +547,6 @@ export const createTokenAuthorization = <E>(
     return narrowMachine(grant, policy.principal ? await policy.principal(claims, context) : grant);
   };
 
-  /** Admits a token the application's own `accessToken` verifies; another service can verify it again. */
-  const admitVerified = async (
-    verifier: NonNullable<TokenPolicy<E>['accessToken']>,
-    token: string,
-    requirement: AdmissionRequirement,
-    context: TokenResolutionContext<E>,
-  ): Promise<Result<Admitted, Failure>> => {
-    const admission = await admitAnswered(
-      () => verifier(token, { ...context, expected: readExpected(context) }),
-      strictAdmission(requirement),
-    );
-    if (admission.ok) {
-      issuerTokens.add(admission.value);
-    }
-    return admission;
-  };
-
   /** Admits a token its issuer signed, as the caller its claims name. */
   const admitSigned = async (
     token: string,
@@ -605,12 +570,8 @@ export const createTokenAuthorization = <E>(
       return refused(checked.error);
     }
     try {
-      const admit = strictAdmission(requirement);
-      const admission = admit(await resolveCaller(checked.value, machine, context), checked.value);
-      if (admission.ok) {
-        issuerTokens.add(admission.value);
-      }
-      return admission;
+      const caller = await resolveCaller(checked.value, machine, context);
+      return strictAdmission(requirement)(caller, checked.value);
     } catch (error) {
       // The project's `principal` answers its refusals, so what it throws is a mistake in it.
       reportUnexpected(error, 'admission');
@@ -624,30 +585,35 @@ export const createTokenAuthorization = <E>(
     requirement: AdmissionRequirement,
     context?: TokenResolutionContext<E>,
   ): Promise<Result<Admitted, Failure>> => {
-    const { apiKey } = policy;
-    const admit = strictAdmission(requirement);
+    const { apiKey, accessToken } = policy;
     if (request.headers.has('x-api-key')) {
       return refused('missing');
     }
     const developer = await findDeveloper(request, context);
     if (developer) {
-      return admitTo(requirement, developer);
+      return admitCaller(requirement, developer);
     }
     const token = presentedToken(request);
     if (!token || !context) {
       return refused('missing');
     }
+    /** Asks the project's own check of a credential who presents it. */
+    const askProject = (check: NonNullable<TokenPolicy<E>['apiKey']>) =>
+      admitAnswered(
+        () => check(token, { ...context, expected: readExpected(context) }),
+        strictAdmission(requirement),
+      );
     // A credential that is not a JWT is an API key or an opaque token: the application's `apiKey` knows it.
     // Without one, a test's stand-in for the issuer still reads it.
-    const signed = isJwtShaped(token) || (!apiKey && verify !== undefined);
-    if (signed) {
-      return policy.accessToken && !verify
-        ? await admitVerified(policy.accessToken, token, requirement, context)
-        : await admitSigned(token, requirement, context);
+    if (!isJwtShaped(token) && (apiKey || !verify)) {
+      return apiKey ? await askProject(apiKey) : refused('opaque');
     }
-    if (!apiKey) {
-      return refused('opaque');
+    const admission =
+      accessToken && !verify ? await askProject(accessToken) : await admitSigned(token, requirement, context);
+    // Whoever reads it again, such as another service, can verify it again.
+    if (admission.ok) {
+      issuerTokens.add(admission.value);
     }
-    return await admitAnswered(() => apiKey(token, { ...context, expected: readExpected(context) }), admit);
+    return admission;
   };
 };
