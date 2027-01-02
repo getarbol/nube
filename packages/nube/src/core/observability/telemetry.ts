@@ -70,11 +70,6 @@ export const annotateSpan = (annotation: SpanAnnotation): void => {
   current?.annotateSpan(annotation);
 };
 
-/** Records an error on the active span, where there is one. */
-const recordException = (error: Error): void => {
-  current?.recordException(error);
-};
-
 /** Whether this is `vp dev`. */
 const inDevelopment = (): boolean => current?.development === true;
 
@@ -150,7 +145,7 @@ export const logFailure = (event: string, fields: LogFields = {}, error?: unknow
       const exception = new Error(exceptionClass(thrown));
       exception.name = exception.message;
       exception.stack = exception.name;
-      recordException(exception);
+      current.recordException(exception);
     }
   } catch {
     // A thrown object may have a getter that throws too. Reporting it must never break the response.
@@ -164,17 +159,14 @@ export const logFailure = (event: string, fields: LogFields = {}, error?: unknow
 export const activeTraceId = (config?: TelemetryConfig): string | null => {
   try {
     const id = config?.traceId?.();
-    if (!id || !/^[0-9a-f]{32}$/v.test(id) || /^0+$/v.test(id)) {
-      return null;
-    }
-    return id;
+    return id && /^(?!0+$)[0-9a-f]{32}$/v.test(id) ? id : null;
   } catch {
     return null;
   }
 };
 
 /** Whether a switch (`enabled` of capture or the meter) is on for this env. */
-export const switchedOn = <E>(
+export const isEnabled = <E>(
   enabled: boolean | ((env: E) => boolean) | undefined,
   env: E,
   failedEvent: string,
@@ -253,8 +245,15 @@ export const reportThrown = (error: unknown, surface: string): void => {
  * header or a body.
  */
 export const logAdmission = (
-  manifest: { name: string; telemetry?: TelemetryConfig },
-  refusal: {
+  { name, telemetry }: { name: string; telemetry?: TelemetryConfig },
+  {
+    operation,
+    requestId,
+    surface,
+    started,
+    errorCode,
+    reason,
+  }: {
     operation: string | null;
     requestId: string;
     surface: 'http' | 'mcp';
@@ -267,23 +266,20 @@ export const logAdmission = (
     return;
   }
   logEvent('nube.admission.rejected', {
-    service: manifest.name,
-    operation: refusal.operation,
-    requestId: refusal.requestId,
-    traceId: activeTraceId(manifest.telemetry),
-    surface: refusal.surface,
+    service: name,
+    operation,
+    requestId,
+    traceId: activeTraceId(telemetry),
+    surface,
     occurredAt: nowMs(),
-    durationMicros: elapsedMicros(refusal.started),
-    errorCode: refusal.errorCode,
-    reason: refusal.reason,
+    durationMicros: elapsedMicros(started),
+    errorCode,
+    reason,
   });
 };
 
-/** Whether a W3C `traceparent` header of version 00 parses: not malformed, and neither id all zeros. */
-const validTraceParent = (header: string | undefined): boolean => {
-  const match = header && /^00-([0-9a-f]{32})-([0-9a-f]{16})-[0-9a-f]{2}$/v.exec(header);
-  return Boolean(match?.[1] && match[2] && !/^0+$/v.test(match[1]) && !/^0+$/v.test(match[2]));
-};
+/** A W3C `traceparent` header of version 00, neither of whose ids is all zeros. */
+const TRACE_PARENT = /^00-(?!0{32})[0-9a-f]{32}-(?!0{16})[0-9a-f]{16}-[0-9a-f]{2}$/v;
 
 /**
  * What durable work keeps with its data to tie each later attempt to the request that started it. No
@@ -311,9 +307,8 @@ export const durableCorrelation = (
   if (!isRequestId(requestId)) {
     throw new TypeError('Invalid correlation id');
   }
-  const correlation: DurableCorrelation = {
+  return {
     requestId,
-    ...(originTraceParent && validTraceParent(originTraceParent) ? { originTraceParent } : {}),
+    ...(originTraceParent && TRACE_PARENT.test(originTraceParent) ? { originTraceParent } : {}),
   };
-  return correlation;
 };

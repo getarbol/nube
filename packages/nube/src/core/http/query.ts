@@ -23,7 +23,7 @@ interface QueryField {
 /** How one key of a query string is read. */
 export interface QueryKey extends QueryField {
   /** Where its value goes in the input: `['tags']`, or `['createdAt', 'gte']` for the key `createdAt[gte]`. */
-  readonly path: readonly [field: string, bound?: string];
+  readonly path: readonly [field: string, ...bound: string[]];
   /** Whether each time it is sent it says one entry of its list, as `tags[]=a&tags[]=b` does. */
   readonly repeats: boolean;
 }
@@ -149,9 +149,6 @@ const READERS: Readonly<Record<Scalar, { read: (text: string) => unknown; one: s
     list: 'must be true or false, separated by commas',
   },
 };
-/** How a key that no field states is read: as text, which the input's schema then refuses. */
-const AS_TEXT: QueryField = { kind: 'string', list: false };
-
 /** A field's value from its text, or null for text that is not of its kind. */
 const readField = ({ kind, list }: QueryField, text: string): unknown => {
   const { read } = READERS[kind];
@@ -219,7 +216,7 @@ const refusedKeys = (
   const places = once.map((key) => (keys.get(key)?.path ?? [key]).join('.'));
   const twice = once.find((_, index) => places.indexOf(places[index] ?? '') !== index);
   if (twice !== undefined) {
-    return { path: [...(keys.get(twice)?.path ?? [twice])] as string[], message: 'must be sent once' };
+    return { path: keys.get(twice)?.path ?? [twice], message: 'must be sent once' };
   }
   const bare = sent.find((key) => !keys.has(key) && boundKeys(keys, key).length > 0);
   return bare === undefined
@@ -249,15 +246,16 @@ export const queryInput = (
   }
   const input: Record<string, unknown> = {};
   for (const [key, text] of params) {
-    const { path, repeats, ...field } = keys.get(key) ?? { ...AS_TEXT, path: [key] as const, repeats: false };
+    // A key that no field states is read as text, which the input's schema then refuses.
+    const field: QueryKey = keys.get(key) ?? { kind: 'string', list: false, path: [key], repeats: false };
+    const { path } = field;
     const parsed = readField(field, text);
     if (parsed === null) {
-      const { one, list } = READERS[field.kind];
-      const at = path.filter((part) => part !== undefined);
-      return { ok: false, error: { path: at, message: field.list ? list : one } };
+      const message = READERS[field.kind][field.list ? 'list' : 'one'];
+      return { ok: false, error: { path, message } };
     }
     const [name, bound] = path;
-    if (repeats) {
+    if (field.repeats) {
       input[name] = [...((input[name] as unknown[] | undefined) ?? []), parsed];
     } else {
       input[name] =

@@ -5,9 +5,8 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { routeName, singular } from '../core/http/names';
+import { routeName, segmentWords, singular } from '../core/http/names';
 import type { HttpMethod } from '../core/http/names';
-import { segmentWords } from '../core/http/routes';
 import { braces, extendModule, PRINT_WIDTH } from './module-text';
 import type { Import } from './module-text';
 import { routePath } from './prepare/files';

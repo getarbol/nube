@@ -8,7 +8,7 @@ import type { MeterConfig } from '../execution/metering';
 import type { Attachment } from '../http/attachment';
 import { isAttachmentSchema } from '../http/binary';
 import type { Principal } from '../identity/admission';
-import type { Credential } from '../identity/principal';
+import type { Admitted } from '../identity/principal';
 /**
  * Capture: one complete record of every operation call and refusal, built and handed to the project's own
  * `send` as background work, so it always states what the caller received and never changes it.
@@ -19,7 +19,7 @@ import { delay } from '../internal/wait';
 import { timeOrderedUuid } from '../schemas/ids';
 import { holdsSecrets, withoutSecrets } from '../schemas/secrets';
 import type { CaptureRecord } from './capture-record';
-import { activeTraceId, elapsedMicros, logFailure, switchedOn } from './telemetry';
+import { activeTraceId, elapsedMicros, isEnabled, logFailure } from './telemetry';
 import type { BackgroundContext, TelemetryConfig } from './telemetry';
 
 /** The most entries a `dimensions` callback's answer keeps. */
@@ -87,15 +87,9 @@ interface CaptureApplication<E> {
   meter?: MeterConfig<E>;
 }
 /** What admission verified about a token, once it has. */
-export interface VerifiedCaller {
-  /** The scopes the token grants. */
-  readonly scopes: readonly string[];
-  /** The id of the OAuth client it was issued to, when it names one. */
-  readonly clientId?: string;
-  /** What it is, when who verified it said so. */
-  readonly credential?: Credential;
+export interface VerifiedCaller extends Readonly<Pick<Admitted, 'scopes' | 'clientId' | 'credential'>> {
   /** The token as presented, which only its digest leaves this module as. */
-  readonly token?: string;
+  readonly token: string | undefined;
 }
 /** One call, or one refusal, as a transport hands it to `recordCapture`. */
 export interface CapturedCall {
@@ -108,7 +102,7 @@ export interface CapturedCall {
   /** The verified caller; null before it was verified. */
   principal: Principal | null;
   /** What admission verified about the token; absent before it did. */
-  verified?: VerifiedCaller;
+  verified?: VerifiedCaller | undefined;
   /** A `performance.now()` reading when the transport began admitting the call. */
   requestStarted: number;
   /** A `performance.now()` reading when execution began; absent for a refusal before it. */
@@ -133,8 +127,7 @@ const recordedInput = (schema: OperationShape['input'], admitted: ExecutionCall[
   try {
     // Decoded values may be class instances: the record states what JSON makes of them.
     // eslint-disable-next-line unicorn/prefer-structured-clone
-    const asJson: unknown = JSON.parse(JSON.stringify(admitted.decoded));
-    return asJson;
+    return JSON.parse(JSON.stringify(admitted.decoded)) as unknown;
   } catch {
     return admitted.checked;
   }
@@ -146,10 +139,7 @@ const recordedOutput = (schema: OperationShape['output'], value: unknown): unkno
     const { contentType, filename, byteLength } = value as Attachment;
     return { contentType, filename, byteLength };
   }
-  if (!holdsSecrets(schema)) {
-    return value;
-  }
-  return withoutSecrets(schema, value) ?? null;
+  return holdsSecrets(schema) ? (withoutSecrets(schema, value) ?? null) : value;
 };
 
 /** What the `dimensions` callback names for this call: bounded identifiers, or nothing when it throws. */
@@ -183,13 +173,12 @@ const recordedDimensions = <E>(
       context: (call?.context ?? {}) as AnyContext,
       ...(call?.admitted ? { input: call.admitted.decoded } : {}),
     });
-    const kept = Object.fromEntries(
+    return Object.fromEntries(
       Object.entries(named)
         .filter((entry): entry is [string, string] => typeof entry[1] === 'string' && entry[1] !== '')
         .slice(0, MAX_DIMENSIONS)
         .map(([name, value]) => [name, value.slice(0, MAX_DIMENSION_LENGTH)]),
     );
-    return kept;
   } catch (error) {
     logFailure('nube.capture.dimensions_failed', { requestId: captured.requestId }, error);
     return {};
@@ -197,13 +186,10 @@ const recordedDimensions = <E>(
 };
 
 /** What is read of the clock and the active trace as a call answers, on the transport's own turn. */
-interface CallMoment {
-  occurredAt: number;
-  startedAt: number;
-  durationMicros: number;
-  admissionMicros: number;
-  traceId: string | null;
-}
+type CallMoment = Pick<
+  CaptureRecord,
+  'occurredAt' | 'startedAt' | 'durationMicros' | 'admissionMicros' | 'traceId'
+>;
 
 /**
  * The usage events of a call that ran, as the meter sends them, so the store can be checked against what the
@@ -218,23 +204,22 @@ const recordedUsage = <E>(
     return [];
   }
   const events = callUsage(application, { operation, principal, result, ...(call ? { call } : {}) });
-  const usage = events.map(({ id, type, data }) => ({
+  return events.map(({ id, type, data }) => ({
     id,
     feature: type,
     value: data.value,
     properties: data.properties ? { ...data.properties } : null,
   }));
-  return usage;
 };
 
 /** The operation a call ran, as its application declares it, or undefined for a refusal that names none. */
 const declaredOperation = <E>(
   application: CaptureApplication<E>,
   operation: string | null,
-): OperationShape | undefined => {
-  const declared = operation !== null && Object.hasOwn(application.operations, operation);
-  return declared ? application.operations[operation] : undefined;
-};
+): OperationShape | undefined =>
+  operation !== null && Object.hasOwn(application.operations, operation)
+    ? application.operations[operation]
+    : undefined;
 
 /** What a record states of the operation it is about, on the surface that served it. */
 const recordedOperation = (declared: OperationShape | undefined, surface: CapturedCall['surface']) => {
@@ -279,7 +264,7 @@ const buildRecord = async <E>(
 ): Promise<CaptureRecord> => {
   const { operation, surface, result } = captured;
   const declared = declaredOperation(application, operation);
-  const record: CaptureRecord = {
+  return {
     id: timeOrderedUuid(),
     service: application.name,
     version: application.version,
@@ -298,7 +283,6 @@ const buildRecord = async <E>(
       ? recordedPayloads(declared, captured)
       : { input: null, output: null, failureData: null }),
   };
-  return record;
 };
 
 /** Captures one call as background work: it never throws and never delays or changes the response. */
@@ -313,17 +297,17 @@ export const recordCapture = <E>(
     return;
   }
   try {
-    if (!switchedOn(capture.enabled, env, 'nube.capture.switch_failed')) {
+    if (!isEnabled(capture.enabled, env, 'nube.capture.switch_failed')) {
       return;
     }
+    const { requestStarted, executionStarted } = captured;
     const occurredAt = nowMs();
-    const admissionMicros = elapsedMicros(captured.requestStarted, captured.executionStarted);
-    const executionMicros =
-      captured.executionStarted === undefined ? 0 : elapsedMicros(captured.executionStarted);
+    const admissionMicros = elapsedMicros(requestStarted, executionStarted);
+    const executionMicros = executionStarted === undefined ? 0 : elapsedMicros(executionStarted);
     const moment: CallMoment = {
       occurredAt,
       startedAt: Math.max(0, Math.round(occurredAt - (admissionMicros + executionMicros) / 1000)),
-      durationMicros: captured.executionStarted === undefined ? admissionMicros : executionMicros,
+      durationMicros: executionStarted === undefined ? admissionMicros : executionMicros,
       admissionMicros,
       traceId: activeTraceId(application.telemetry),
     };

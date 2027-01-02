@@ -7,23 +7,14 @@
 export const LOOPBACK_HOSTS: ReadonlySet<string> = new Set(['localhost', '127.0.0.1', '[::1]']);
 
 /** The origin a request reached. A loopback host keeps its scheme, and any other is named by its HTTPS origin. */
-export const requestOrigin = (url: URL): string => {
-  if (url.protocol === 'http:' && !LOOPBACK_HOSTS.has(url.hostname)) {
-    return `https://${url.host}`;
-  }
-  return url.origin;
-};
+export const requestOrigin = (url: URL): string =>
+  url.protocol === 'http:' && !LOOPBACK_HOSTS.has(url.hostname) ? `https://${url.host}` : url.origin;
 
 /**
  * The origin a Worker names: its configured one, else the one the request reached. A deployed Worker keeps
  * its own, since the caller of a Service Binding writes the URL it sends.
  */
-export const publicOrigin = (url: URL, pinned: string | undefined): string => {
-  if (pinned !== undefined) {
-    return pinned;
-  }
-  return requestOrigin(url);
-};
+export const publicOrigin = (url: URL, pinned: string | undefined): string => pinned ?? requestOrigin(url);
 
 /** The origin a Worker always names, its configured one, or undefined when it names each request's. */
 export const pinnedOrigin = (manifest: { origin: string; requestOrigin?: boolean }): string | undefined =>

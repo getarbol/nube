@@ -1,3 +1,5 @@
+import { refuse } from '../internal/checks';
+
 /** A serializable policy shared by the Vite project and a hand-built handler. */
 export type CorsOptions = (
   | {
@@ -51,28 +53,29 @@ export type CorsOptions = (
 /** The name of a method or a header. */
 const token = /^[!#$%&'*+.^_`\|~0-9a-z\-]+$/iv;
 
+/** Whether a value is an origin exactly as a browser sends it. */
+const isBrowserOrigin = (listed: unknown): boolean => {
+  const url = typeof listed === 'string' ? URL.parse(listed) : null;
+  return url !== null && url.origin === listed && ['https:', 'http:'].includes(url.protocol);
+};
+
 /** Compile the allowlist once. No returned header is copied from untrusted input without a match. */
 export const compileCors = (options: CorsOptions) => {
   const { origin, credentials, maxAge = 600 } = options;
-  if (credentials !== undefined && typeof credentials !== 'boolean') {
-    throw new TypeError('CORS credentials must be a boolean.');
-  }
+  refuse(
+    credentials !== undefined && typeof credentials !== 'boolean',
+    'CORS credentials must be a boolean.',
+  );
   if (origin === '*') {
-    if (options.allowAnyOrigin !== true || credentials) {
-      throw new TypeError('Wildcard CORS needs allowAnyOrigin: true and cannot allow credentials.');
-    }
-  } else if (
-    !Array.isArray(origin) ||
-    origin.length === 0 ||
-    origin.some((listed) => {
-      if (typeof listed !== 'string') {
-        return true;
-      }
-      const url = URL.parse(listed);
-      return url?.origin !== listed || !['https:', 'http:'].includes(url.protocol);
-    })
-  ) {
-    throw new TypeError('List exact browser origins for CORS.');
+    refuse(
+      options.allowAnyOrigin !== true || credentials,
+      'Wildcard CORS needs allowAnyOrigin: true and cannot allow credentials.',
+    );
+  } else {
+    refuse(
+      !Array.isArray(origin) || origin.length === 0 || !origin.every(isBrowserOrigin),
+      'List exact browser origins for CORS.',
+    );
   }
   if (!Number.isSafeInteger(maxAge) || maxAge < 0) {
     throw new RangeError('CORS maxAge must be a nonnegative integer.');
@@ -82,12 +85,11 @@ export const compileCors = (options: CorsOptions) => {
   const allowed = options.headers ?? ['authorization', 'content-type', 'idempotency-key'];
   const expose = options.exposeHeaders ?? ['x-request-id', 'retry-after'];
   for (const list of [methods, allowed, expose]) {
-    if (
+    refuse(
       !Array.isArray(list) ||
-      list.some((name) => typeof name !== 'string' || name === '*' || !token.test(name))
-    ) {
-      throw new TypeError('CORS expects explicit method and header names.');
-    }
+        list.some((name) => typeof name !== 'string' || name === '*' || !token.test(name)),
+      'CORS expects explicit method and header names.',
+    );
   }
   const headers = new Set(allowed.map((name) => name.toLowerCase()));
   const verbs = new Set(methods.map((name) => name.toUpperCase()));

@@ -1,43 +1,31 @@
 import type { Failure } from '../errors/errors';
-import type { Result } from '../errors/result';
+import type { FailureResult, Result } from '../errors/result';
 /**
  * Bounded readers of Web bodies: bytes or UTF-8 text up to a byte limit, chunked bodies included, with every
  * expected failure returned as a Result.
  */
 import { unheard } from '../internal/wait';
 
-/** Every reason a bounded read can fail with: the values of a body failure's `data.reason`. */
-const HTTP_BODY_FAILURES = [
-  'too_large',
-  'invalid_length',
-  'invalid_json',
-  'invalid_utf8',
-  'unexpected_content_type',
-  'aborted',
-  'read_failed',
-] as const;
 /** Why a body could not be read. */
-export type HttpBodyFailureReason = (typeof HTTP_BODY_FAILURES)[number];
+export type HttpBodyFailureReason =
+  | 'too_large'
+  | 'invalid_length'
+  | 'invalid_json'
+  | 'invalid_utf8'
+  | 'unexpected_content_type'
+  | 'aborted'
+  | 'read_failed';
 /** A body that could not be read, with its reason. */
 export interface HttpBodyFailure extends Failure<{ reason: HttpBodyFailureReason }> {
   /** The one code every body read failure carries; `data.reason` says why the body could not be read. */
   code: 'HTTP_BODY_INVALID';
 }
 
-/**
- * The body failure for a reason: `HTTP_BODY_INVALID`, with the reason as its only data and nothing of the
- * body. A reason outside `HTTP_BODY_FAILURES` throws a TypeError.
- */
-export const httpBodyFailure = (reason: HttpBodyFailureReason): HttpBodyFailure => {
-  if (!HTTP_BODY_FAILURES.includes(reason)) {
-    throw new TypeError('Invalid HTTP body reason');
-  }
-  return {
-    code: 'HTTP_BODY_INVALID',
-    retryable: false,
-    data: { reason },
-  };
-};
+/** A read that failed: `HTTP_BODY_INVALID`, with the reason as its only data and nothing of the body. */
+export const failedRead = (reason: HttpBodyFailureReason): FailureResult<HttpBodyFailure> => ({
+  ok: false,
+  error: { code: 'HTTP_BODY_INVALID', retryable: false, data: { reason } },
+});
 
 /** How much of a body to read, and until when. */
 export interface BodyReadOptions {
@@ -106,12 +94,11 @@ export const readBodyBytes = async (
   if (refused) {
     // Cancelled without waiting for it.
     void unheard(source.body?.cancel());
-    return { ok: false, error: httpBodyFailure(refused) };
+    return failedRead(refused);
   }
   const reader: ReadableStreamDefaultReader<Uint8Array> | undefined = source.body?.getReader();
   if (!reader) {
-    const empty = new Uint8Array(0);
-    return { ok: true, value: empty };
+    return { ok: true, value: new Uint8Array(0) };
   }
   /** Cancels the read, without waiting for the remote side. */
   const cancel = () => {
@@ -122,13 +109,13 @@ export const readBodyBytes = async (
     const chunks = await readChunks(reader, options);
     if (typeof chunks === 'string') {
       cancel();
-      return { ok: false, error: httpBodyFailure(chunks) };
+      return failedRead(chunks);
     }
     const bytes = new Uint8Array(await new Blob(chunks as Uint8Array<ArrayBuffer>[]).arrayBuffer());
     return { ok: true, value: bytes };
   } catch {
     cancel();
-    return { ok: false, error: httpBodyFailure(signal?.aborted ? 'aborted' : 'read_failed') };
+    return failedRead(signal?.aborted ? 'aborted' : 'read_failed');
   } finally {
     signal?.removeEventListener('abort', cancel);
     reader.releaseLock();
@@ -154,12 +141,9 @@ export const readBodyText = async (
     return bytes;
   }
   try {
-    const text = new TextDecoder('utf-8', {
-      fatal: options.fatalUtf8 ?? true,
-    }).decode(bytes.value);
-    return { ok: true, value: text };
+    const decoder = new TextDecoder('utf-8', { fatal: options.fatalUtf8 ?? true });
+    return { ok: true, value: decoder.decode(bytes.value) };
   } catch {
-    const failure = httpBodyFailure('invalid_utf8');
-    return { ok: false, error: failure };
+    return failedRead('invalid_utf8');
   }
 };

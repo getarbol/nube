@@ -10,7 +10,6 @@ import type { Result } from '../errors/result';
 import { isRecord } from '../internal/checks';
 import { jsonPointer } from '../schemas/issues';
 import type { SchemaKeywords } from '../schemas/json-schema';
-import { mediaType } from './json';
 import type { HttpRouteMatch } from './paths';
 import { fieldOfKey, queryInput, readsSingleFields } from './query';
 import type { QueryKey, RefusedField } from './query';
@@ -55,18 +54,14 @@ const properPlace = (
   return !readsSingleFields(op.http) && declaresField(op.input, field) ? 'the body' : undefined;
 };
 
-/** The input a JSON body states. */
+/** The input a JSON body states, whose media type admission read before its text. */
 const jsonBodyInput = (request: Request, bodyText: string): Result<unknown, Failure> => {
   // An absent body is the empty input: `fetch(url, { method: 'POST' })` reaches the input schema.
   if (bodyText === '' && !request.headers.has('content-type')) {
     return ok({});
   }
-  if (mediaType(request.headers.get('content-type')) !== 'application/json') {
-    return err(standardErrors.unsupportedMedia.create());
-  }
   try {
-    const parsed: unknown = JSON.parse(bodyText);
-    return ok(parsed);
+    return ok(JSON.parse(bodyText) as unknown);
   } catch {
     return err(refusedBody('must be valid JSON'));
   }

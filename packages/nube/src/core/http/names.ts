@@ -2,9 +2,7 @@
  * The names a route's method and path give it: its operation, `listNotes`, which is also its `operationId`
  * and its client method, and its group, `Notes`. Callers use them already, so these rules do not change.
  */
-import { segmentWords } from './routes';
-
-export { routeGroup } from './routes';
+import { isParameter, isVersion } from './paths';
 
 /** A route's HTTP method. */
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
@@ -12,13 +10,7 @@ export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 /** What a method does to one item: `GET /v1/notes/{noteId}` gets a note. */
 const ITEM_VERBS = { GET: 'get', POST: 'post', PUT: 'replace', PATCH: 'update', DELETE: 'delete' } as const;
 /** What a method does to a collection: `GET /v1/notes` lists notes and `POST /v1/notes` creates one. */
-const COLLECTION_VERBS = {
-  GET: 'list',
-  POST: 'create',
-  PUT: 'replace',
-  PATCH: 'update',
-  DELETE: 'delete',
-} as const;
+const COLLECTION_VERBS = { ...ITEM_VERBS, GET: 'list', POST: 'create' } as const;
 
 /**
  * Words the rules of endings get wrong: `diagnoses`, `alias`, and those that are their own plural, as in `GET
@@ -60,46 +52,47 @@ const VERB_PREFIXES = new Set(['bulk', 'batch']);
 /** The singular of an English word: `notes` is `note`, `categories` `category`, `diagnoses` `diagnosis`. */
 export const singular = (word: string): string => {
   const irregular = IRREGULAR_SINGULARS.get(word);
-  if (irregular !== undefined) {
-    return irregular;
-  }
-  for (const [plural, replacement] of SINGULAR_ENDINGS) {
-    if (plural.test(word)) {
-      return word.replace(plural, replacement);
-    }
-  }
-  return word;
+  const rule = SINGULAR_ENDINGS.find(([plural]) => plural.test(word));
+  return irregular ?? (rule ? word.replace(...rule) : word);
 };
 
+/** A word or a name that starts with a capital. */
+export const capitalize = (word: string): string => word.charAt(0).toUpperCase() + word.slice(1);
+
+/** A segment's words in lowercase: `task-lists`, `task_lists` and `taskLists` are `task` and `lists`. */
+export const segmentWords = (segment: string): string[] =>
+  segment
+    .replaceAll(/([a-z0-9])([A-Z])/gv, '$1 $2')
+    .split(/[\s_\-]+/v)
+    .filter(Boolean)
+    .map((word) => word.toLowerCase());
+
 /** A segment's words with the last one in the singular: `task-lists` is `task` and `list`. */
-const singularWords = (segment: string): string[] => {
-  const words = segmentWords(segment);
-  const last = words.pop();
-  if (last === undefined) {
-    return words;
-  }
-  const singularLast = singular(last);
-  return [...words, singularLast];
-};
+const singularWords = (segment: string): string[] =>
+  segmentWords(segment).map((word, index, { length }) => (index === length - 1 ? singular(word) : word));
 
 /** Whether a segment's last word is a plural its singular differs from. */
 const isPlural = (segment: string): boolean => {
-  const last = segmentWords(segment).at(-1);
-  return last !== undefined && singular(last) !== last;
+  const last = segmentWords(segment).at(-1) ?? '';
+  return singular(last) !== last;
 };
 
-/** Whether a segment is a `{parameter}`. */
-const isParameter = (segment: string | undefined): boolean => segment?.startsWith('{') === true;
-
-/** A path's version and its segments after it: `/v2/notes` is version `v2` and the segment `notes`. */
-const pathParts = (path: string): { version: string | undefined; segments: string[] } => {
+/** A path's segments after its version, and how that version ends a name: `V2`, or nothing for the first. */
+const pathParts = (path: string): { suffix: string; segments: string[] } => {
   const segments = path.split('/').filter(Boolean);
-  const [first] = segments;
-  if (first !== undefined && /^v[1-9][0-9]*$/v.test(first)) {
-    const afterVersion = segments.slice(1);
-    return { version: first, segments: afterVersion };
-  }
-  return { version: undefined, segments };
+  const [version = ''] = segments;
+  return isVersion(version)
+    ? { suffix: version === 'v1' ? '' : version.toUpperCase(), segments: segments.slice(1) }
+    : { suffix: '', segments };
+};
+
+/**
+ * The group a route's path names, its tag in OpenAPI: `Notes` for `/v1/notes/{noteId}` and `Task lists` for
+ * `/v1/task-lists`; undefined when only parameters follow the version.
+ */
+export const routeGroup = (path: string): string | undefined => {
+  const segment = pathParts(path).segments.find((part) => !isParameter(part));
+  return segment && capitalize(segmentWords(segment).join(' '));
 };
 
 /**
@@ -121,80 +114,54 @@ const ownerWords = (segments: readonly string[]): string[] =>
   });
 
 /**
- * What an operation says, in words: its verb, what it acts on and the words that follow, such as `mark`,
- * `note` and `read` for `POST /v1/notes/{noteId}/mark-read`.
+ * The words of an action around what it acts on: its verb first, with a particle that completes it
+ * (`check-in`) or after a prefix that qualifies it (`bulk-delete`), and then the rest (`mark-read`).
  */
-interface OperationPhrase {
-  /** The verb, with the particle or prefix that belongs to it: `get`, `check in`, `bulk delete`. */
-  verb: string[];
-  /** What the operation acts on: `note`, `day booking`, `my notes`. */
-  object: string[];
-  /** The words after the object: `read` in `markNoteRead`. */
-  rest: string[];
-}
-
-/**
- * An action's words split around what it acts on: its verb first, with a particle that completes it
- * (`check-in`) or after a prefix that qualifies it (`bulk-delete`), then the rest (`mark-read`).
- */
-const actionWords = (action: string): { verb: string[]; rest: string[] } => {
-  const words = segmentWords(action);
+const actionWords = (words: readonly string[], owners: readonly string[]): string[] => {
   const [first = '', second] = words;
   const verbLength = second !== undefined && (PARTICLES.has(second) || VERB_PREFIXES.has(first)) ? 2 : 1;
-  const verb = words.slice(0, verbLength);
   const rest = words.slice(verbLength);
-  return { verb, rest };
+  // `me` is the caller's when a word follows it (`verifyMyEmail`), and the caller when none does (`logoutMe`).
+  const nouns = owners.at(-1) === 'my' && rest.length === 0 ? [...owners.slice(0, -1), 'me'] : owners;
+  return [...words.slice(0, verbLength), ...nouns, ...rest];
 };
 
-/** The phrase of an operation on the segments after its version. */
-const operationPhrase = (method: HttpMethod, segments: readonly string[]): OperationPhrase => {
+/**
+ * What an operation on the segments after its version says: its verb, what it acts on and the words that
+ * follow, such as `mark`, `note` and `read` for `POST /v1/notes/{noteId}/mark-read`.
+ */
+const operationWords = (method: HttpMethod, segments: readonly string[]): string[] => {
   const target = segments.at(-1);
-  const bare = { verb: [method.toLowerCase()], object: [], rest: [] };
-  if (target === undefined) {
-    return bare;
+  const collection = segments.at(-2);
+  if (isParameter(target) && collection !== undefined && !isParameter(collection)) {
+    return [ITEM_VERBS[method], ...ownerWords(segments.slice(0, -2)), ...singularWords(collection)];
   }
-  if (isParameter(target)) {
-    const collection = segments.at(-2);
-    if (collection === undefined || isParameter(collection)) {
-      return bare;
-    }
-    const nouns = [...ownerWords(segments.slice(0, -2)), ...singularWords(collection)];
-    return { verb: [ITEM_VERBS[method]], object: nouns, rest: [] };
+  if (target === undefined || isParameter(target)) {
+    return [method.toLowerCase()];
   }
   const owners = ownerWords(segments.slice(0, -1));
+  const words = segmentWords(target);
   if (isPlural(target)) {
-    const words = method === 'POST' ? singularWords(target) : segmentWords(target);
-    return { verb: [COLLECTION_VERBS[method]], object: [...owners, ...words], rest: [] };
+    return [COLLECTION_VERBS[method], ...owners, ...(method === 'POST' ? singularWords(target) : words)];
   }
-  if (method === 'POST' && owners.length === 0) {
-    const createdWords = segmentWords(target);
-    return { verb: ['create'], object: createdWords, rest: [] };
+  if (method !== 'POST') {
+    // A singleton, such as `/v1/me` or `/v1/notes/{noteId}/summary`.
+    return [ITEM_VERBS[method], ...owners, ...words];
   }
-  if (method === 'POST') {
-    const { verb, rest } = actionWords(target);
-    // `me` is the caller's when a word follows it (`verifyMyEmail`), and the caller when none does (`logoutMe`).
-    const nouns = owners.at(-1) === 'my' && rest.length === 0 ? [...owners.slice(0, -1), 'me'] : owners;
-    return { verb, object: nouns, rest };
-  }
-  // A singleton, such as `/v1/me` or `/v1/notes/{noteId}/summary`.
-  const singletonWords = segmentWords(target);
-  return { verb: [ITEM_VERBS[method]], object: [...owners, ...singletonWords], rest: [] };
+  return owners.length === 0 ? ['create', ...words] : actionWords(words, owners);
 };
 
 /** Words in camelCase: `get`, `day` and `booking` are `getDayBooking`. */
 const camelCase = (words: readonly string[]): string =>
-  words.map((word, index) => (index === 0 ? word : word.charAt(0).toUpperCase() + word.slice(1))).join('');
+  words.map((word, index) => (index === 0 ? word : capitalize(word))).join('');
 
 /**
  * A route's operation name: `GET /v1/notes` is `listNotes`, `GET /v1/notes/{noteId}` is `getNote`, `POST
  * /v1/notes/{noteId}/archive` is `archiveNote` and `GET /v1/days/{date}/slots` is `listDaySlots`.
  */
 export const routeName = (method: HttpMethod, path: string): string => {
-  const { version, segments } = pathParts(path);
-  const { verb, object, rest } = operationPhrase(method, segments);
-  const suffix = version === undefined || version === 'v1' ? '' : version.toUpperCase();
-  const name = camelCase([...verb, ...object, ...rest]);
-  return `${name}${suffix}`;
+  const { suffix, segments } = pathParts(path);
+  return `${camelCase(operationWords(method, segments))}${suffix}`;
 };
 
 /** A tool's operation name, from its file's: `summarize-tasks` is `summarizeTasks`. */
@@ -210,7 +177,7 @@ export const snakeCase = (operation: string): string =>
  * `getNoteByPost`.
  */
 export const formerName = (operation: string, method: HttpMethod): string =>
-  `${operation}By${method.charAt(0)}${method.slice(1).toLowerCase()}`;
+  `${operation}By${capitalize(method.toLowerCase())}`;
 
 /** A segment as the web client writes it, `testSessions`. Its types read the group from the path the same way. */
 const clientName = (segment: string): string =>
@@ -223,14 +190,10 @@ const clientName = (segment: string): string =>
 export const clientMethod = (operation: string, path: string): { group: string; method: string } => {
   const [resource = operation] = pathParts(path).segments;
   const group = clientName(resource);
-  const plural = group.charAt(0).toUpperCase() + group.slice(1);
-  const single = plural.replace(/[A-Z][a-z0-9]*$/v, (word) => {
-    const noun = singular(word.toLowerCase());
-    return noun.charAt(0).toUpperCase() + noun.slice(1);
-  });
+  const plural = capitalize(group);
+  const single = plural.replace(/[A-Z][a-z0-9]*$/v, (word) => capitalize(singular(word.toLowerCase())));
   const bare = operation.replace(operation.includes(plural) ? plural : single, '') || operation;
-  const method = bare.charAt(0).toLowerCase() + bare.slice(1);
-  return { group, method };
+  return { group, method: bare.charAt(0).toLowerCase() + bare.slice(1) };
 };
 
 /**
@@ -266,14 +229,13 @@ export const resourceMethod = (
   /** Whether it answers a `List`, which a singular resource may, such as `history`. */
   answersList: boolean,
 ): string[] => {
-  const { version, segments } = pathParts(path);
+  const { suffix, segments } = pathParts(path);
   const resources = segments.filter((segment) => !isParameter(segment));
   if (operation !== routeName(method, path) || resources.length === 0) {
     const flat = clientMethod(operation, path);
     return [flat.group, flat.method];
   }
   const { name, isAction } = lastMethod(method, segments, answersList);
-  const suffix = version === undefined || version === 'v1' ? '' : version.toUpperCase();
   const owners = isAction ? resources.slice(0, -1) : resources;
   return [...owners.map(clientName), `${name}${suffix}`];
 };

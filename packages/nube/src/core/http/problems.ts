@@ -2,7 +2,8 @@
  * A failure as RFC 9457 problem details, which every answer that is no success carries: its address, its code
  * and only the data a caller may read.
  */
-import type { Failure } from '../errors/errors';
+import { answeredData, correctsFields } from '../errors/errors';
+import type { ErrorCatalog, Failure, FieldIssues } from '../errors/errors';
 import { STANDARD_ERRORS } from '../errors/standard';
 
 /** The codes of the standard errors, which Nube owns in every catalog. */
@@ -38,12 +39,7 @@ export interface ProblemContext {
   /** The names of the data the answer carries, when the error declares some. */
   dataFields?: readonly string[] | undefined;
   requestId: string;
-  retryable: boolean;
 }
-
-/** The fields of a value that have these names. */
-const pick = (fields: object, names: readonly string[]) =>
-  Object.fromEntries(Object.entries(fields).filter(([name]) => names.includes(name)));
 
 /**
  * A failure as RFC 9457 problem details. A client branches on `code`, and no text of a language goes out but
@@ -53,33 +49,47 @@ const pick = (fields: object, names: readonly string[]) =>
 export const problem = (
   application: ProblemOwner,
   status: number,
-  failure: Failure,
-  context: ProblemContext,
+  { code, retryable, data }: Failure,
+  { correctsFields: corrects, dataFields, requestId }: ProblemContext,
 ) => {
-  const { code, data } = failure;
-  const { issues, features } = data as {
-    issues?: { path: string; message: string; code?: string }[];
-    features?: readonly string[];
-  };
-  const corrections = context.correctsFields ? issues : undefined;
+  const { issues, features } = data as { issues?: FieldIssues; features?: readonly string[] };
+  const answered = Object.entries(data).filter(([name]) => dataFields?.includes(name));
   const base = {
     type: problemType(application, code),
     status,
     code,
-    retryable: context.retryable,
-    requestId: context.requestId,
-    ...(context.dataFields ? { data: pick(data, context.dataFields) } : {}),
+    retryable,
+    requestId,
+    ...(dataFields ? { data: Object.fromEntries(answered) } : {}),
   };
   if (code === 'FEATURE_NOT_ENABLED' && features) {
-    return { ...base, features: [...features] };
+    return { ...base, features };
   }
-  if (!corrections) {
+  if (!corrects || !issues) {
     return base;
   }
-  const errors = corrections.map(({ path: pointer, message: issue, code: rule }) => ({
+  const errors = issues.map(({ path: pointer, message: detail, code: rule }) => ({
     pointer,
-    detail: issue,
+    detail,
     ...(rule ? { code: rule } : {}),
   }));
   return { ...base, errors };
+};
+
+/** Writes each failure of an application's catalog as its problem, as a response or an event carries it. */
+export const createProblemWriter = (application: ProblemOwner & { errors: ErrorCatalog }) => {
+  const { errors } = application;
+  const definitions = new Map(
+    Object.values(errors.definitions).map((definition) => [definition.code, definition]),
+  );
+  return (failure: Failure, requestId: string) => {
+    const { code } = errors.validate(failure);
+    const definition = definitions.get(code);
+    const answered = definition && answeredData(definition);
+    return problem(application, errors.status(code), failure, {
+      correctsFields: definition !== undefined && correctsFields(definition),
+      dataFields: answered && Object.keys(answered.properties),
+      requestId,
+    });
+  };
 };
