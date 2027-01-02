@@ -5,6 +5,7 @@
 import { Type } from 'typebox';
 import type { TArray, TObject, TProperties, TSchema, TString, TUnsafe } from 'typebox';
 
+import { compactNumber } from './documents';
 import type { StaticDecode } from './json-schema';
 import { fromNube, isFromNube } from './named';
 import { readName, readState } from './names';
@@ -163,8 +164,7 @@ const valueReader = (schema: TSchema, { words = {}, read }: PayerField | PayerDe
       code,
     ]),
   );
-  const plain = (text: string) =>
-    readSchemaId(schema) === 'DocumentNumber' ? text.replaceAll(/[\s.\-]/gv, '').toUpperCase() : text;
+  const plain = (text: string) => (readSchemaId(schema) === 'DocumentNumber' ? compactNumber(text) : text);
   return (text: string): unknown => codes.get(folded(text)) ?? plain(text);
 };
 

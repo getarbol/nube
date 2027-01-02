@@ -103,9 +103,11 @@ export {
   DocumentType,
   IdentityDocument,
   PayerDocument,
+  readDocument,
   UsDocument,
   UsDocumentType,
 } from './core/schemas/documents';
+export type { CleanDocument } from './core/schemas/documents';
 export {
   AffiliateType,
   AffiliationStatus,

@@ -112,6 +112,53 @@ export const DocumentNumber = named(
 /** The number of an identity document of either country. */
 export type DocumentNumber = Static<typeof DocumentNumber>;
 
+/** A number with no spaces, points or dashes, and its letters in capitals. */
+export const compactNumber = (text: string): string => text.replaceAll(/[\s.\-]/gv, '').toUpperCase();
+/** The types whose number is of digits, so the zeros before it say nothing. */
+const NUMERIC: ReadonlySet<DocumentType> = new Set(['CN', 'RC', 'TI', 'CC', 'CD', 'CE', 'PT', 'PPT', 'DE']);
+/**
+ * The types with which a number is not of one person: who has an AS, an MS or an SI has no document, `custom`
+ * is any other type, and each state or country counts its own MA, DL and PPN.
+ */
+const OF_SEVERAL: ReadonlySet<DocumentType> = new Set(['AS', 'MS', 'SI', 'custom', 'MA', 'DL', 'PPN']);
+
+/** A document whose number is written in the one way that every service compares. */
+export interface CleanDocument<Type extends DocumentType = DocumentType> {
+  /** Its type, as it came. */
+  readonly documentType: Type;
+  /** Its number, of 3 to 20 digits and capital letters. */
+  readonly documentNumber: string;
+  /** Whether both are of one person. When `false`, two people may have the same ones: join nobody by them. */
+  readonly identifiesPerson: boolean;
+}
+/**
+ * A document with its number as every service compares it, or `undefined` when what came is no number: it is
+ * never cut nor guessed, so keep it as it came and join it to nobody. It removes spaces, points and dashes,
+ * writes capitals, and removes the zeros before the number of a CN, RC, TI, CC, CD, CE, PT, PPT or DE. It
+ * does not say whether the number is one that the type can have, which `ColombianDocument` checks.
+ *
+ * The ids of patients are computed from what this answers, so it never changes: another rule is another name.
+ *
+ * @example
+ *   readDocument({ documentType: 'CC', documentNumber: '01.020.304-050' });
+ *   // { documentType: 'CC', documentNumber: '1020304050', identifiesPerson: true }
+ *
+ * @see [docs/guides/schemas-and-validation.md](https://github.com/getarbol/nube/blob/main/docs/guides/schemas-and-validation.md)
+ */
+export const readDocument = <const Type extends DocumentType>({
+  documentType,
+  documentNumber,
+}: {
+  readonly documentType: Type;
+  readonly documentNumber: string;
+}): CleanDocument<Type> | undefined => {
+  const compact = compactNumber(documentNumber);
+  const number = NUMERIC.has(documentType) ? compact.replace(/^0+(?=\d)/v, '') : compact;
+  return /^[0-9A-Z]{3,20}$/v.test(number)
+    ? { documentType, documentNumber: number, identifiesPerson: !OF_SEVERAL.has(documentType) }
+    : undefined;
+};
+
 /** How the number of a document is written, and how to say it. */
 interface NumberRule {
   readonly number: RegExp;
