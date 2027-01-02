@@ -70,7 +70,7 @@ const writeField = (name: string, part: ElementRule, owner: Owner): Written<Fiel
     return leaveOut([name, `_${name}`], part, owner);
   }
   if (name.startsWith('_')) {
-    return writeBeside(name, part, owner);
+    return writeExtensions(name, part, owner);
   }
   if (WORDING.has(name) && part.only !== undefined) {
     // An id is only for a guide that asks for one, or a resource that has it.
@@ -104,7 +104,7 @@ const leaveOut = (
  * The extensions of a primitive value: those of `gender` are in `_gender`, and only a value that is there
  * needs them.
  */
-const writeBeside = (name: string, part: ElementRule, owner: Owner): Written<Fields> => {
+const writeExtensions = (name: string, part: ElementRule, owner: Owner): Written<Fields> => {
   const beside = name.slice(1);
   const rule = owner.rule.parts?.[beside];
   const written = rule ? writeField(beside, rule, owner).json : {};
@@ -275,7 +275,7 @@ export const translateToGuide = (
  * A resource by the rules of a profile, with the notes of all that did not go as it was said. `now` is the
  * moment of the document that it goes in. One alone has none, so it reads the same however old it is.
  */
-export const writeWith = <R extends FhirResource>(
+export const applyProfile = <R extends FhirResource>(
   profile: ProfileGuide,
   resource: R,
   at = '',
@@ -302,7 +302,7 @@ export const writeChecked = (
   at = '',
   now?: Temporal.Instant,
 ): Written<FhirResource> => {
-  const { json, notes } = writeWith(profile, resource, at, now);
+  const { json, notes } = applyProfile(profile, resource, at, now);
   const issues: GuideNote[] = findSchemaIssues(profile.schema, resource, at);
   return { json, notes: [...issues, ...notes] };
 };

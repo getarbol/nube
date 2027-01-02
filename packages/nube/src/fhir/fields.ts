@@ -90,7 +90,7 @@ export const listedCode = (...codes: string[]): TSchema => Type.Enum(codes);
 export const itself = (name: string): TSchema => Type.Ref(name);
 
 /** What a schema says of itself: what a field that holds it says too, unless it has words of its own. */
-const describe = (schema: TSchema): string | undefined => (schema as { description?: string }).description;
+const describe = (schema: TSchema): string => (schema as { description?: string }).description ?? '';
 
 /** A field that holds one value. Memory keeps what TypeBox hides on a schema, such as a rule of its own. */
 export const one = (schema: TSchema, description = describe(schema)): TSchema =>

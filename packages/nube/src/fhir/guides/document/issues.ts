@@ -1,11 +1,11 @@
 /** What a whole document lacks, which none of its resources can say alone. */
 import type { GuideIssue } from '../../../core/schemas/writer';
 import { missing, refused } from '../issues';
-import { referencesIn, relativeUrl } from '../page';
+import { listReferences, relativeUrl } from '../page';
 import type { Page } from '../page';
 import type { Visit } from './parts';
 import type { Plan } from './plan';
-import { listResourcesAt } from './resources';
+import { collectResources } from './resources';
 import type { VisitResource } from './resources';
 
 /** The resources of a document that have no id, and those that its registry has under the id of another. */
@@ -31,7 +31,7 @@ export const findBrokenLinks = (
   }
   // What clarifies the document points to its first page.
   const own = [`Composition/${visit.id}`, ...given.map(({ resource }) => relativeUrl(resource))];
-  const asked = referencesIn([held.map(({ resource }) => resource), visit.event]);
+  const asked = listReferences([held.map(({ resource }) => resource), visit.event]);
   const lost = new Set(asked.filter((address) => /^[A-Z][A-Za-z]+\/./v.test(address)))
     .difference(new Set(own))
     .difference(plan.known);
@@ -48,7 +48,7 @@ export const findMissingResources = (
     .filter(
       (name) =>
         !Object.entries(takes).some(
-          ([field, taken]) => taken.includes(name) && listResourcesAt(field, visit[field]).length === 0,
+          ([field, taken]) => taken.includes(name) && collectResources(field, visit[field]).length === 0,
         ),
     )
     .map((name) => missing('/included', `must have a ${name}`));

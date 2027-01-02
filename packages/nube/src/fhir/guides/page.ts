@@ -17,13 +17,13 @@ const LOCAL = /^(?<type>[A-Z][A-Za-z]+)\/(?<id>[^\/]+)$/v;
 export const relativeUrl = ({ resourceType, id = '' }: FhirResource): string => `${resourceType}/${id}`;
 
 /** Every reference inside a value. */
-export const referencesIn = (said: unknown): string[] => {
+export const listReferences = (said: unknown): string[] => {
   if (Array.isArray(said)) {
-    return said.flatMap(referencesIn);
+    return said.flatMap(listReferences);
   }
   return isObject(said)
     ? Object.entries(said).flatMap(([name, held]) =>
-        name === 'reference' && typeof held === 'string' ? [held] : referencesIn(held),
+        name === 'reference' && typeof held === 'string' ? [held] : listReferences(held),
       )
     : [];
 };

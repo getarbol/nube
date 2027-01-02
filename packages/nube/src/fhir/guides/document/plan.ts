@@ -1,4 +1,4 @@
-import { referencesIn } from '../page';
+import { listReferences } from '../page';
 /** The rules of a document as writing one needs them. */
 import type { DocumentRules, ElementRule, ProfileGuide } from '../rules';
 import { fieldRules, sliceRules } from '../rules';
@@ -25,7 +25,7 @@ export interface Plan extends DocumentRules {
 }
 /** The references that a rule writes itself. */
 const fixedReferences = (rule: ElementRule): string[] => [
-  ...referencesIn(rule.only),
+  ...listReferences(rule.only),
   ...[...fieldRules(rule), ...sliceRules(rule)].flatMap(([name, part]) =>
     name === 'reference' && typeof part.only === 'string' ? [part.only] : fixedReferences(part),
   ),

@@ -106,7 +106,7 @@ const fitShape = ({ $id = '', type }: Shape, fact: unknown): unknown => {
 };
 
 /** The types a choice such as `value[x]` takes a fact in, the best first. */
-const choicesFor = (fact: unknown): readonly string[] => {
+const listChoiceTypes = (fact: unknown): readonly string[] => {
   if (typeof fact === 'string') {
     const dates = /^\d{4}-\d{2}-\d{2}/v.test(fact) ? ['DateTime', 'Date'] : [];
     return [...dates, 'String', 'CodeableConcept'];
@@ -154,7 +154,7 @@ const createExtensions = (base: string, name: string, fact: unknown): Extension[
   [fact].flat().map((one) => ({ url: `${base}${encodeURIComponent(name)}`, ...extensionValue(one) }));
 
 /** The required fields a source did not say, each with the mark of HL7 that says so. */
-const absentFrom = (schema: TSchema, fields: Facts): Facts => {
+const markAbsent = (schema: TSchema, fields: Facts): Facts => {
   const { properties = {}, required = [] } = toShape(schema);
   const marks = required
     .filter((name) => !(name in fields) && !(`_${name}` in fields))
@@ -166,7 +166,7 @@ const absentFrom = (schema: TSchema, fields: Facts): Facts => {
 };
 
 /** What `extensionUrl` makes of a type and the facts of a source: the type, with every fact in it. */
-const readerWith = (extensionUrl: string) => {
+const createReader = (extensionUrl: string) => {
   /** A fact as a schema takes it, or undefined when there is no room for it. */
   const fit = (schema: TSchema, fact: unknown): unknown => {
     const shape = toShape(schema);
@@ -189,7 +189,7 @@ const readerWith = (extensionUrl: string) => {
     }
     const fields = placeFields(schema, written);
     return Object.keys(fields).some((name) => name !== 'extension')
-      ? { ...fields, ...absentFrom(schema, fields) }
+      ? { ...fields, ...markAbsent(schema, fields) }
       : undefined;
   };
 
@@ -199,7 +199,7 @@ const readerWith = (extensionUrl: string) => {
     const choices = typeChoices.get(schema) ?? [];
     const isFree = (field: string) =>
       [field, ...choices.filter((names) => names.includes(field)).flat()].every((one) => !(one in taken));
-    return (properties[name] ? [name] : choicesFor(fact).map((type) => `${name}${type}`))
+    return (properties[name] ? [name] : listChoiceTypes(fact).map((type) => `${name}${type}`))
       .filter((field) => properties[field] && isFree(field))
       .map((field) => [field, fit(properties[field] as TSchema, fact)] as const)
       .find(
@@ -272,6 +272,6 @@ export const readResource = <R extends FhirResource>(
   const { resourceType: ofType } = toShape(schema).properties ?? {};
   const { const: resourceType } = ofType as unknown as { const: string };
   const said = withoutBlanks(datesAsText({ ...facts, resourceType })) as Facts;
-  const fields = readerWith(options.extensionUrl)(schema, said);
-  return { ...fields, ...absentFrom(schema, fields) } as KnownResource<R>;
+  const fields = createReader(options.extensionUrl)(schema, said);
+  return { ...fields, ...markAbsent(schema, fields) } as KnownResource<R>;
 };

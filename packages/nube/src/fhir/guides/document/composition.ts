@@ -9,14 +9,14 @@ import type { Visit } from './parts';
 import { NAMED } from './plan';
 import type { Plan } from './plan';
 
-const linkTo = (resource: FhirResource): Reference => ({ reference: relativeUrl(resource) });
+const createLink = (resource: FhirResource): Reference => ({ reference: relativeUrl(resource) });
 
 /** The first page of a document: who and when, and what each section has. */
 export const buildComposition = ({ title: own, sections, emptyText }: Plan, visit: Visit): FhirResource => {
   const { id, status, title = own, date, confidentiality, event, relatesTo, attester } = visit;
   const named = Object.entries(NAMED).map(([field, name]) => {
     const held = visit[field] as FhirResource | FhirResource[] | undefined;
-    return [name, Array.isArray(held) ? held.map(linkTo) : held && linkTo(held)] as const;
+    return [name, Array.isArray(held) ? held.map(createLink) : held && createLink(held)] as const;
   });
   return {
     resourceType: 'Composition',
@@ -28,7 +28,7 @@ export const buildComposition = ({ title: own, sections, emptyText }: Plan, visi
     event,
     relatesTo,
     ...Object.fromEntries(named),
-    attester: attester?.map(({ party, ...one }) => ({ ...one, ...(party && { party: linkTo(party) }) })),
+    attester: attester?.map(({ party, ...one }) => ({ ...one, ...(party && { party: createLink(party) }) })),
     section: sections.flatMap((section) => writeSection(section, visit[section.field], emptyText)),
   } as unknown as FhirResource;
 };
