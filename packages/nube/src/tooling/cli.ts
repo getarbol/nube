@@ -7,6 +7,7 @@ import { basename, relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 
 import { checkNode } from './node';
+import { checkDirectory, runDev, WorkspaceError } from './workspace';
 
 /** The help the command prints for `--help` or a usage mistake. */
 const USAGE = [
@@ -17,11 +18,13 @@ const USAGE = [
   "       nube gen cron <name> ['0 8 * * *'] [--root <directory>]",
   '       nube gen queue|workflow|durable-object <name> [--root <directory>]',
   '       nube gen email <address> [--root <directory>]',
+  '       nube dev [app] [-- <vite options>]',
   '       nube skills [directory]',
   '       nube check [directory] [--mode <environment>] [--json]',
   '       nube prepare [directory] [--mode production|development|<environment>]',
   '       nube openapi [directory] [--mode <environment>] [--out <file>] [--check]',
   '       nube roles [directory] [--workos [--push]]',
+  '       nube crons [directory] [--push]',
   '',
   'init      creates a workspace with its first app in apps/, or adds an app to the workspace it runs in: an API',
   '          whose greeting route is also an MCP tool, and a React app unless --no-web.',
@@ -33,6 +36,8 @@ const USAGE = [
   'openapi   writes the OpenAPI document of the routes with openapi: true, openapi.json; --check fails if it changed.',
   'roles     says what each role of auth.ts may call. --workos says what the WorkOS environment of WORKOS_API_KEY lacks',
   '          of its scopes and roles, and fails if it lacks any; --push creates them there.',
+  'crons     says which crons of the deployed Worker differ from those of its build, and fails if any does; --push',
+  '          leaves it with those of the build. Run it after cf deploy, with the same credentials.',
   '',
   'Each command says what it did; with --json it prints that as JSON instead, for scripts.',
 ].join('\n');
@@ -100,7 +105,11 @@ interface Report {
 const counted = (count: number, noun: string): string => `${count} ${noun}${count === 1 ? '' : 's'}`;
 
 /** `nube check` */
-const checkContract = async ([directory = '.']: readonly string[], { mode }: Flags): Promise<Report> => {
+const checkContract = async (
+  [directory = '.']: readonly string[],
+  { mode, json }: Flags,
+): Promise<Report> => {
+  checkDirectory(directory, [...(mode ? ['--mode', mode] : []), ...(json ? ['--json'] : [])]);
   const { checkProject } = await import('./project-check');
   const details = await checkProject(directory, mode);
   const { operations, routes, tools } = details;
@@ -258,14 +267,37 @@ const roles = async ([directory = '.']: readonly string[], flags: Flags): Promis
   return { details, sentence: `${said}Created in ${environment}.` };
 };
 
+/** `nube crons` */
+const crons = async ([directory = '.']: readonly string[], { push }: Flags): Promise<Report> => {
+  const { compareCrons, cronChangesText, cronsClient, pushCrons, readBuiltCrons } = await import('./crons');
+  const built = readBuiltCrons(directory);
+  const ask = cronsClient(built, process.env);
+  const changes = await compareCrons(ask, built);
+  const details = { worker: built.worker, crons: built.crons, ...changes };
+  const listed = cronChangesText(changes);
+  if (!listed) {
+    return { details, sentence: `${built.worker} has the crons of its build: ${built.crons.length}.` };
+  }
+  if (!push) {
+    const sentence = `${listed}\n${built.worker} does not have the crons of its build. Run nube crons --push.`;
+    return { details, sentence, failed: true };
+  }
+  await pushCrons(ask, built);
+  return { details, sentence: `${listed}\nChanged in ${built.worker}.` };
+};
+
 /** Each command by its name. */
 const COMMANDS = new Map(
-  Object.entries({ check: checkContract, init, gen, skills, prepare, openapi, roles }),
+  Object.entries({ check: checkContract, init, gen, skills, prepare, openapi, roles, crons }),
 );
 
 /** Runs the command the arguments name; an unknown or incomplete option is a refusal like any other. */
 const main = async (): Promise<void> => {
   checkNode();
+  if (process.argv[2] === 'dev' && !process.argv.slice(3).includes('--help')) {
+    await runDev(process.argv.slice(3));
+    return;
+  }
   const { values: flags, positionals } = parseArgs({
     allowPositionals: true,
     allowNegative: true,
@@ -296,7 +328,9 @@ try {
   // NUBE_DEBUG=1 shows the stack.
   const message = error instanceof Error ? error.message : String(error);
   if (process.argv.includes('--json')) {
-    console.info(JSON.stringify({ error: message }));
+    console.info(
+      JSON.stringify({ error: message, ...(error instanceof WorkspaceError && error.diagnostic) }),
+    );
   }
   console.error(process.env.NUBE_DEBUG ? error : `nube: ${message}`);
   process.exitCode = 1;

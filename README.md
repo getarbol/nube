@@ -11,6 +11,10 @@ bun install
 bun run dev
 ```
 
+Once the server is ready, run the MCP Inspector command it prints in a second terminal. In the Inspector, connect with the
+`DEVELOPMENT_TOKEN` in `apps/acme/.dev.vars` as a Bearer token. Choose **Tools**, list the tools and call
+`list_greetings` with `{"limit":2}`. [Read the same two greetings over HTTP](docs/getting-started.md#make-the-first-call).
+
 That is a workspace with one app in `apps/acme`; `bun create nube apps/laboratory` adds another, and
 [every app shares the tools](docs/guides/monorepo.md). [Configure the starter](docs/getting-started.md),
 [read the examples](examples/README.md) or [contribute to the framework](CONTRIBUTING.md).

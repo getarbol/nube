@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'bun:test';
+import { describe, expect, it, vi } from 'bun:test';
 
 /** A service that answers what a guide asks for, as whoever calls it sees it. */
 import { validate } from '@scalar/openapi-parser';
@@ -72,6 +72,30 @@ describe('a route whose output is a guide', () => {
         { pointer: '/patient/birthDate', code: 'MISSING', detail: 'must be present' },
       ],
     });
+  });
+
+  it('leaves in the log the fields that the guide misses, and no other text of the record', async () => {
+    const warned = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await ask(one({ ...unsigned, patient: { ...unborn, 'Ana Prueba': 1 } as never }));
+    await ask(
+      defineHandler({
+        ...open,
+        description: 'Read a visit.',
+        errors: ['RECORD_INCOMPLETE'],
+        handler: ({ errors }: { errors: Record<string, (details: object) => Error> }) => {
+          const issues = [{ path: '/Ana Prueba', message: 'Ana Prueba', code: 'MISSING' }];
+          throw errors.RECORD_INCOMPLETE?.({ issues }) ?? new Error('errors.ts has no RECORD_INCOMPLETE.');
+        },
+      } as never),
+    );
+    const lines = warned.mock.calls.map(([line]) => JSON.parse(String(line)) as Record<string, unknown>);
+    warned.mockRestore();
+    const line = { event: 'nube.operation.failed', errorCode: 'RECORD_INCOMPLETE', httpStatus: 409 };
+    expect(lines).toEqual([
+      expect.objectContaining({ ...line, fields: ['/addendumDocuments', '/*/*', '/patient/birthDate'] }),
+      expect.objectContaining({ ...line, fields: ['/*'] }),
+    ]);
+    expect(JSON.stringify(lines)).not.toContain('Ana');
   });
 
   it('answers two documents, a list and a patient of another country', async () => {

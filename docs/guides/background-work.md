@@ -58,6 +58,23 @@ though due before a time, and the second sends their messages in batches of a hu
 Under `vp dev`, adding or removing a cron module, or changing a schedule, restarts the server so the
 Worker's triggers follow the files.
 
+### Remove the last cron
+
+`cf deploy` replaces the Worker's crons with those of the build, except when the build has none: it then leaves the
+ones that Cloudflare has, also in `cf` 1.4.0. A Worker whose last cron module was deleted is called on the old schedule, and each
+call fails with `Handler does not export a scheduled() function`. End the deploy command of production with
+`nube crons --push`, which leaves the Worker with exactly the crons of its build and prints each one it takes away:
+
+```sh
+bunx cf deploy --prebuilt --mode production && bunx nube crons --push
+```
+
+It reads `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`, and the token needs **Workers Scripts: Edit**, which
+`cf deploy` needs too. It writes nothing when both lists are the same. It changes no cron, and fails, when the build is of a
+Preview, which has the name of production's Worker, or when it cannot read the list of triggers. A cron added by hand in the
+dashboard is taken away: declare it in `triggers` of `nube.config.ts` to keep it. Without `--push` it only reads, and fails if the
+lists differ.
+
 ## Consume a queue
 
 A module of `queues/` consumes one queue, and the Worker sends to it through the binding of the same name:

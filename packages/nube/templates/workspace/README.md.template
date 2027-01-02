@@ -12,6 +12,10 @@ __RUN__ test       # every app's tests
 The root verification checks shared files and runs every app’s full verification. Workers Builds runs that same app verification from its folder.
 Each app has its own Worker. Run `__EXEC__ cf dev` or `__EXEC__ cf build --mode production` from that app's directory.
 
+With several apps, choose one at the prompt or pass its folder explicitly with `__EXEC__ nube dev apps/__PROJECT_NAME__`.
+[Make the first request](.agents/skills/nube/docs/getting-started.md#make-the-first-call)
+at the local address the server prints, using the token in `apps/__PROJECT_NAME__/.dev.vars`.
+
 ## Add another app
 
 ```sh

@@ -1,0 +1,63 @@
+import { defineHandler, nube, standardErrors, t } from '@arbol-ai/nube';
+import type { HttpTransport } from '@arbol-ai/nube';
+import { bindRoute } from '@arbol-ai/nube/bind';
+import { createTestHandler } from '@arbol-ai/nube/testing';
+
+import { Scope } from '../../auth';
+
+// A private record in a test store. A real store uses the verified organization in its query too.
+const greeting = {
+  id: 'greeting_1',
+  organizationId: 'org_first',
+  ownerId: 'user_owner',
+  text: 'Private greeting',
+};
+const base = nube({
+  name: '__PROJECT_NAME__',
+  namespace: '__PROJECT_NAME__',
+  title: 'Private greetings',
+  version: '1',
+  origin: 'https://greetings.example.test',
+  tokens: {},
+  errors: standardErrors,
+});
+const readGreeting = defineHandler({
+  description: 'Read a private greeting as its owner in the current organization.',
+  permissions: [Scope.GREETINGS_READ],
+__MCP_TOOL__  input: { greetingId: t.String({ description: 'The greeting to read.' }) },
+  output: { text: t.String({ description: 'The private text.' }) },
+  handler({ input, principal, errors }) {
+    if (
+      input.greetingId !== greeting.id ||
+      principal.organizationId !== greeting.organizationId ||
+      principal.actorId !== greeting.ownerId
+    ) {
+      throw errors.FORBIDDEN();
+    }
+    return { text: greeting.text };
+  },
+});
+const app = base
+  .mount(
+    bindRoute(base, readGreeting, { method: 'GET', path: '/v1/greetings/{greetingId}', name: 'getGreeting' }),
+  )
+  .build();
+
+/** Each caller has the route's scope. Only the owner in the record's organization may see its contents. */
+export const callers = [
+  { token: 'owner', sub: greeting.ownerId, org_id: greeting.organizationId, allowed: true },
+  { token: 'neighbor', sub: 'user_neighbor', org_id: greeting.organizationId, allowed: false },
+  { token: 'other-org', sub: greeting.ownerId, org_id: 'org_second', allowed: false },
+];
+
+/** These synthetic tokens and their issuer stand-in exist only in the test dispatcher. */
+export const privateGreetings = (transports: HttpTransport[] = []) =>
+  createTestHandler(app, {
+    transports,
+    verify: async (token) => {
+      const caller = callers.find((person) => person.token === token);
+      return caller
+        ? { sub: caller.sub, org_id: caller.org_id, client_id: 'client_test', scope: Scope.GREETINGS_READ }
+        : null;
+    },
+  });

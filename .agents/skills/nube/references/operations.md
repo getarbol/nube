@@ -60,6 +60,8 @@ observers and no switch of Nube's own: the Worker's `observability` settings in 
   FROM spans ORDER BY start_ms DESC LIMIT 20"}`. Do this before you add a `console.log`.
 - In production, start from the issue, then its trace, then the Workers Logs query `event = "nube.unexpected"` and its
   `requestId`. A `ProjectError` is a mistake of the project, and its message names the operation and the field to correct.
+  A call that answered an error of `errors.ts`, an `INVALID_INPUT` or an `UpstreamError` is `nube.operation.failed`, with its
+  `errorCode`, the `fields` to correct and, for another service, the `fault`, `reason` and `status` the caller never learns.
   Refusals before execution are `nube.admission.rejected` with their `errorCode` and, for a credential, the `reason`. A
   webhook refused is `nube.webhook.rejected` with its `reason`.
 - Report an error you catch with `reportUnexpected(error, surface, requestId)`, so it opens an issue without its message.

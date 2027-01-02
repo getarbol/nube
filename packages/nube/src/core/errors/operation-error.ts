@@ -1,6 +1,11 @@
 /** The exception that ends a call with an error of the catalog. */
 import type { Failure } from './errors';
 
+/** The error each failure was thrown with, which the log describes and no caller learns of. */
+const thrownWith = new WeakMap<Failure, Error>();
+/** The error a failure was thrown with, or undefined for one that was answered with `err()`. */
+export const errorThrownWith = (failure: Failure): Error | undefined => thrownWith.get(failure);
+
 /**
  * An error of the catalog, which ends the call with its status and code: `throw errors.NOTE_NOT_FOUND()`.
  * Thrown inside a database transaction, it rolls it back. Any other exception is unexpected:
@@ -16,10 +21,13 @@ export class OperationError<Code extends string = string> extends Error {
       /** The code `code` then has. */
       code: Code;
     },
+    /** Its `cause`, which the log names and no caller learns of. */
+    options?: ErrorOptions,
   ) {
-    super(failure.code);
+    super(failure.code, options);
     this.name = 'OperationError';
     this.code = failure.code;
     this.failure = failure;
+    thrownWith.set(failure, this);
   }
 }

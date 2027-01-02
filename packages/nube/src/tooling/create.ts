@@ -84,7 +84,7 @@ const readManifest = (directory: string): Manifest | undefined => {
  * The globs of a workspace's packages, as its package.json or `pnpm-workspace.yaml` lists them; none for no
  * workspace.
  */
-const workspaceGlobs = (directory: string): readonly string[] => {
+export const workspaceGlobs = (directory: string): readonly string[] => {
   const workspaces = readManifest(directory)?.workspaces;
   const pnpm = join(directory, 'pnpm-workspace.yaml');
   if (existsSync(pnpm)) {
@@ -171,6 +171,19 @@ const COMMANDS: Record<PackageManager, { run: string; exec: string; create: stri
   bun: { run: 'bun run', exec: 'bunx', create: 'bun create nube' },
   pnpm: { run: 'pnpm run', exec: 'pnpm exec', create: 'pnpm create nube' },
   npm: { run: 'npm run', exec: 'npx', create: 'npm create nube@latest' },
+};
+
+/** How to run an installed tool with the package manager the workspace declares. */
+export const projectExecutor = (root: string): string[] => {
+  const packageManager = readManifest(root)?.packageManager?.split('@')[0];
+  const declared = PACKAGE_MANAGERS.find((candidate) => candidate === packageManager);
+  if (declared) {
+    return COMMANDS[declared].exec.split(' ');
+  }
+  if (existsSync(join(root, 'pnpm-workspace.yaml')) || existsSync(join(root, 'pnpm-lock.yaml'))) {
+    return ['pnpm', 'exec'];
+  }
+  return existsSync(join(root, 'bun.lock')) ? ['bunx'] : ['npx'];
 };
 
 /** What AGENTS.md says the repository is: a workspace, or one app. */

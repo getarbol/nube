@@ -1,0 +1,38 @@
+import { expect, it } from 'bun:test';
+
+import { mcp } from '@arbol-ai/nube/mcp';
+
+import { callers, privateGreetings } from './fixtures/private-greeting';
+
+const dispatch = privateGreetings([mcp({ scope: false })]);
+
+for (const { token, allowed } of callers) {
+  it(`reads the same private greeting over MCP as ${token}`, async () => {
+    const response = await dispatch(
+      new Request('https://greetings.example.test/mcp', {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${token}`,
+          'content-type': 'application/json',
+          accept: 'application/json, text/event-stream',
+        },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'tools/call',
+          params: { name: 'get_greeting', arguments: { greetingId: 'greeting_1' } },
+        }),
+      }),
+      {},
+    );
+    expect(response.status).toBe(200);
+    const answer = await response.text();
+    if (allowed) {
+      expect(answer).toContain('"structuredContent":{"text":"Private greeting"}');
+    } else {
+      expect(answer).toContain('"isError":true');
+      expect(answer).toContain('FORBIDDEN');
+      expect(answer).not.toContain('Private greeting');
+    }
+  });
+}

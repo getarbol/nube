@@ -38,6 +38,12 @@ Worker's own health, and the build is red when it does not:
 bunx cf deploy --prebuilt --mode production && curl -fsS --retry 4 --retry-all-errors https://notebook.example.com/health
 ```
 
+`cf deploy` leaves the crons of a Worker whose build has none, and each then fails. In a project that has or had `crons/`, add
+`&& bunx nube crons --push` right after `cf deploy`: it leaves the Worker with the crons of the build. First run `bunx nube crons`, which
+only reads, and ask the owner about each cron it would take away: one added by hand is not in the build. Never add it to a Preview
+command. [Remove the last cron](https://github.com/getarbol/nube/blob/main/docs/guides/background-work.md#remove-the-last-cron)
+has the details.
+
 A container adds its image to the deployment. Docker waits 30 seconds for the registry to store each layer, with no setting for more,
 and a layer of 100 MB or more, such as a browser, can take longer: `timeout awaiting response headers`. The Worker of a container with
 `schedulingPolicy: 'durable-object'` is then not published, and the former version stays. Publish that image apart, when what it runs
