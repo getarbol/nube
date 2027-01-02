@@ -28,15 +28,8 @@ export const releasePlan = async <T extends { name: string; version: string }>(
     if (!response.ok) {
       throw new Error(`Cannot check ${pkg.name}@${version} on npm (HTTP ${response.status}).`);
     }
-    const published = await response.json();
-    if (
-      !published ||
-      typeof published !== 'object' ||
-      !('name' in published) ||
-      published.name !== pkg.name ||
-      !('version' in published) ||
-      published.version !== version
-    ) {
+    const published = (await response.json()) as Partial<T> | null;
+    if (published?.name !== pkg.name || published.version !== version) {
       throw new Error(`Unexpected registry response for ${pkg.name}@${version}.`);
     }
   }

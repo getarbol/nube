@@ -5,7 +5,7 @@
  * grows. `--keep` leaves them all.
  */
 import { strict as assert } from 'node:assert';
-import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import {
   cpSync,
   existsSync,
@@ -22,26 +22,30 @@ import { dirname, join, resolve } from 'node:path';
 
 import { checkApp, checkService } from './check-app';
 import { checkGrowth } from './check-growth';
+import { installArchive, readJson, runCommand, tryCommand } from './project';
 import { checkStarterGreetings } from './starter-greetings';
 
 const directory = mkdtempSync(join(tmpdir(), 'nube-build-'));
 const workspace = join(directory, 'workspace');
 const cwd = join(directory, 'starter');
-try {
-  const source = resolve('packages/nube');
-  const archive = join(directory, 'nube.tgz');
-  execFileSync('bun', ['pm', 'pack', '--filename', archive], { cwd: source, stdio: 'pipe' });
-  // Every entry resolves to its code and its types, for a bundler and for Node.
-  execFileSync(resolve('node_modules/.bin/publint'), ['--strict', archive], { stdio: 'inherit' });
-  execFileSync(resolve('node_modules/.bin/attw'), [archive, '--profile', 'esm-only', '--quiet'], {
-    stdio: 'inherit',
-  });
-  // Install the two release candidates together so the creator also loads the packed framework.
-  const creator = join(directory, 'create-nube.tgz');
-  execFileSync('bun', ['pm', 'pack', '--filename', creator], {
-    cwd: resolve('packages/create-nube'),
+
+/** Packs one of the packages as it is published, and answers its archive. */
+const pack = (name: string): string => {
+  const archive = join(directory, `${name}.tgz`);
+  execFileSync('bun', ['pm', 'pack', '--filename', archive], {
+    cwd: resolve('packages', name),
     stdio: 'pipe',
   });
+  return archive;
+};
+
+try {
+  const archive = pack('nube');
+  // Every entry resolves to its code and its types, for a bundler and for Node.
+  runCommand('.', resolve('node_modules/.bin/publint'), ['--strict', archive]);
+  runCommand('.', resolve('node_modules/.bin/attw'), [archive, '--profile', 'esm-only', '--quiet']);
+  // Install the two release candidates together so the creator also loads the packed framework.
+  const creator = pack('create-nube');
   const installer = join(directory, 'installer');
   mkdirSync(installer);
   writeFileSync(
@@ -52,31 +56,24 @@ try {
       overrides: { '@arbol-ai/nube': `file:${archive}` },
     }),
   );
-  execFileSync('bun', ['install'], { cwd: installer, stdio: 'inherit' });
+  runCommand(installer, 'bun', ['install']);
   /** Creates a project as a person does, with Nube from the archive. */
   const create = (target: string, manifests: readonly string[], ...flags: string[]) => {
-    execFileSync('bun', ['create', 'nube', target, '--yes', ...flags], { cwd: installer, stdio: 'inherit' });
+    runCommand(installer, 'bun', ['create', 'nube', target, '--yes', ...flags]);
     for (const folder of manifests) {
-      const file = join(folder, 'package.json');
-      const manifest = JSON.parse(readFileSync(file, 'utf-8'));
-      const field = manifest.workspaces ? 'devDependencies' : 'dependencies';
-      manifest[field]['@arbol-ai/nube'] = `file:${archive}`;
-      writeFileSync(file, `${JSON.stringify(manifest, null, 2)}\n`);
+      installArchive(folder, archive);
     }
   };
   const developmentToken = 'a-developer-is-somebody-under-vp-dev-alone';
   const env = { ...process.env, VITE_DEVELOPMENT_TOKEN: developmentToken };
   const verify = (project: string) => {
-    execFileSync('bun', ['install', '--ignore-scripts'], { cwd: project, stdio: 'inherit' });
-    execFileSync('bun', ['run', 'verify'], { cwd: project, stdio: 'inherit', env });
+    runCommand(project, 'bun', ['install', '--ignore-scripts']);
+    runCommand(project, 'bun', ['run', 'verify'], env);
   };
   create(workspace, [workspace, join(workspace, 'apps/workspace')]);
-  execFileSync('bun', ['install'], { cwd: workspace, stdio: 'inherit' });
+  runCommand(workspace, 'bun', ['install']);
   const checkAtRoot = () =>
-    spawnSync('bun', ['x', 'nube', 'check', '--mode', 'preview', '--json'], {
-      cwd: workspace,
-      encoding: 'utf-8',
-    });
+    tryCommand(workspace, 'bun', ['x', 'nube', 'check', '--mode', 'preview', '--json']);
   const misplaced = checkAtRoot();
   assert.equal(misplaced.status, 1);
   const refusal = JSON.parse(misplaced.stdout);
@@ -92,11 +89,7 @@ try {
   const laboratory = join(workspace, 'apps/laboratory');
   create(laboratory, [laboratory], '--no-web');
   assert.deepEqual(JSON.parse(checkAtRoot().stdout).apps, ['apps/laboratory', 'apps/workspace']);
-  const choose = spawnSync('bun', ['run', 'dev'], {
-    cwd: workspace,
-    encoding: 'utf-8',
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
+  const choose = tryCommand(workspace, 'bun', ['run', 'dev']);
   assert.equal(choose.status, 1);
   assert.match(choose.stderr, /apps\/laboratory, apps\/workspace/v);
   verify(workspace);
@@ -107,7 +100,7 @@ try {
     ['debugger;\n', /no-debugger/v],
   ] as const) {
     writeFileSync(memberProbe, invalid);
-    const refused = spawnSync('bun', ['run', 'verify'], { cwd: laboratory, encoding: 'utf-8', env });
+    const refused = tryCommand(laboratory, 'bun', ['run', 'verify'], env);
     assert.equal(refused.status, 1);
     assert.match(refused.stdout + refused.stderr, diagnostic);
   }
@@ -129,7 +122,7 @@ export const later = { run: function () { return 1; } };
 export const send = () => { fetch('https://example.test'); };
 `,
   );
-  const lint = spawnSync('bun', ['lint', '--format', 'json', probe], { cwd, encoding: 'utf-8' });
+  const lint = tryCommand(cwd, 'bun', ['lint', '--format', 'json', probe]);
   assert.equal(lint.status, 1, lint.stderr);
   const [report] = JSON.parse(lint.stdout) as { messages: { ruleId: string; severity: number }[] }[];
   const errors = new Set(
@@ -192,22 +185,17 @@ export const send = () => { fetch('https://example.test'); };
   // Nube reads a sound project as one module, and says so when it cannot. The larger example is held to the same.
   const example = resolve('examples/clinic');
   for (const project of [join(workspace, 'apps/workspace'), laboratory, cwd, example]) {
-    const { status, stderr } = spawnSync('bun', ['x', 'nube', 'prepare'], {
-      cwd: project,
-      encoding: 'utf-8',
+    const { status, stderr } = tryCommand(project, 'bun', ['x', 'nube', 'prepare'], {
+      ...process.env,
       // This repository installs the peers of the deprecated presets, for their tests. A new project has none.
-      env: { ...process.env, ...(project === example && { NODE_OPTIONS: '--no-deprecation' }) },
+      ...(project === example && { NODE_OPTIONS: '--no-deprecation' }),
     });
     assert.deepEqual({ status, stderr }, { status: 0, stderr: '' });
   }
   // `verify` checks the types and builds at once: what one says is read whole, and its failure is that of `verify`.
   mkdirSync(join(cwd, 'lib'), { recursive: true });
   writeFileSync(join(cwd, 'lib/wrong.ts'), 'export const wrong: string = 1;\n');
-  const refused = spawnSync('bun', ['run', 'verify'], {
-    cwd,
-    env: { ...env, NO_COLOR: '1' },
-    encoding: 'utf-8',
-  });
+  const refused = tryCommand(cwd, 'bun', ['run', 'verify'], { ...env, NO_COLOR: '1' });
   rmSync(join(cwd, 'lib/wrong.ts'));
   assert.notEqual(refused.status, 0);
   assert.match(
@@ -223,15 +211,13 @@ export const send = () => { fetch('https://example.test'); };
     join(cwd, 'tests/skill-greetings.test.ts'),
   );
   rmSync(join(cwd, '.nube'), { recursive: true });
-  execFileSync('bun', ['run', 'test'], { cwd, stdio: 'inherit' });
+  runCommand(cwd, 'bun', ['run', 'test']);
 
   // Resolve the published subpaths in a consuming project, outside the source workspace.
-  execFileSync(
-    'node',
-    [
-      '--input-type=module',
-      '-e',
-      `
+  runCommand(cwd, 'node', [
+    '--input-type=module',
+    '-e',
+    `
     import assert from 'node:assert/strict';
     import { apiKey } from '@arbol-ai/nube/api-key';
     import { authJwt } from '@arbol-ai/nube/auth-jwt';
@@ -247,9 +233,7 @@ export const send = () => { fetch('https://example.test'); };
     }
     assert.equal(Diagnosis.$id, 'Diagnosis');
   `,
-    ],
-    { cwd, stdio: 'inherit' },
-  );
+  ]);
 
   // Exercise the packed CLI with a named build. The starter itself needs no Preview or credentials.
   writeFileSync(
@@ -284,10 +268,9 @@ export default defineCapture({ send: async () => {} });
   // Both commands compile the installed project. The metering Queue belongs to production alone.
   const cf = join(cwd, 'node_modules/.bin/cf');
   for (const mode of ['production', 'preview']) {
-    execFileSync(cf, ['build', '--mode', mode], { cwd, stdio: 'inherit', env });
-    const output = JSON.parse(readFileSync(join(built, 'config.json'), 'utf-8'));
-    const worker = JSON.parse(readFileSync(join(built, 'workers/default/worker.config.json'), 'utf-8'));
-    assert.deepEqual(output.buildContext, { mode, isPreview: mode === 'preview' });
+    runCommand(cwd, cf, ['build', '--mode', mode], env);
+    const worker = readJson(built, 'workers/default/worker.config.json');
+    assert.deepEqual(readJson(built, 'config.json').buildContext, { mode, isPreview: mode === 'preview' });
     assert.deepEqual(worker.env.BUILD_TARGET, { type: 'text', value: mode });
     assert.equal(worker.env.NUBE_USAGE?.type, mode === 'production' ? 'queue' : undefined);
     assert.equal(worker.env.DEVELOPMENT_TOKEN, undefined);
@@ -310,15 +293,11 @@ export default defineCapture({ send: async () => {} });
     assert.deepEqual(configurations(), original);
   }
   const previewBuild = { ...env, CLOUDFLARE_PREVIEW_BUILD: 'true' };
-  execFileSync(cf, ['build'], { cwd, stdio: 'inherit', env: previewBuild });
-  const automatic = JSON.parse(readFileSync(join(built, 'workers/default/worker.config.json'), 'utf-8'));
+  runCommand(cwd, cf, ['build'], previewBuild);
+  const automatic = readJson(built, 'workers/default/worker.config.json');
   assert.deepEqual(automatic.env.BUILD_TARGET, { type: 'text', value: 'preview' });
   assert.equal(automatic.env.NUBE_USAGE, undefined);
-  const productionPreview = spawnSync(cf, ['build', '--mode', 'production'], {
-    cwd,
-    env: previewBuild,
-    encoding: 'utf-8',
-  });
+  const productionPreview = tryCommand(cwd, cf, ['build', '--mode', 'production'], previewBuild);
   assert.notEqual(productionPreview.status, 0);
   assert.match(
     productionPreview.stdout + productionPreview.stderr,
@@ -335,7 +314,7 @@ export default async (context) => {
   return { ...config, worker: { ...config.worker, name: 'other' } };
 };`,
   );
-  const competing = spawnSync(cf, ['build'], { cwd, encoding: 'utf-8' });
+  const competing = tryCommand(cwd, cf, ['build']);
   assert.notEqual(competing.status, 0);
   assert.match(competing.stdout + competing.stderr, /use cloudflareConfig/v);
   writeFileSync(bridge, generated);
@@ -395,25 +374,21 @@ export const logins = workosLogins({
    * Signs people in as the guide of an identity provider says: with the SDK it installs and the
    * `app/auth.tsx` it shows.
    */
-  const signInWith = (provider: string) => {
+  const addSignIn = (provider: string) => {
     const guide = readFileSync(resolve(`docs/guides/${provider}.md`), 'utf-8');
     const [, sdk] = /^bun add (\S+)$/mv.exec(guide) ?? [];
     const [, file] = /^```tsx\n(\/\/ app\/auth\.tsx\n.+?)^```$/msv.exec(guide) ?? [];
     assert.ok(sdk && file, `docs/guides/${provider}.md: no "bun add" line, or no app/auth.tsx`);
-    execFileSync('bun', ['add', '--ignore-scripts', sdk], { cwd, stdio: 'inherit' });
+    runCommand(cwd, 'bun', ['add', '--ignore-scripts', sdk]);
     writeFileSync(join(cwd, 'app/auth.tsx'), file);
   };
   // Preview omits the Queue. Type-check the files as generated, without regenerating the default mode.
   const typecheck = (...flags: string[]) =>
-    execFileSync(join(cwd, 'node_modules/.bin/tsc'), ['-p', '.', ...flags], { cwd, stdio: 'inherit' });
+    runCommand(cwd, join(cwd, 'node_modules/.bin/tsc'), ['-p', '.', ...flags]);
   for (const provider of ['workos', 'auth0']) {
-    signInWith(provider);
+    addSignIn(provider);
     typecheck();
-    execFileSync(join(cwd, 'node_modules/.bin/vp'), ['build', '--mode', 'preview'], {
-      cwd,
-      stdio: 'inherit',
-      env,
-    });
+    runCommand(cwd, join(cwd, 'node_modules/.bin/vp'), ['build', '--mode', 'preview'], env);
     checkSignIn('YOUR_CLIENT_ID');
     const files = readdirSync(built, { recursive: true, encoding: 'utf-8' });
     const page = files.find((file) => file.endsWith('index.html')) ?? '';
@@ -424,11 +399,9 @@ export const logins = workosLogins({
     assert.match(pages, /starter:greetings:read|greetings:read/v);
     assert.doesNotMatch(pages, /[`'"]listGreeting[`'"]/v);
   }
-  const output = JSON.parse(readFileSync(join(built, 'config.json'), 'utf-8'));
-  assert.equal(output.buildContext.isPreview, true);
-  assert.equal(output.buildContext.mode, 'preview');
+  assert.deepEqual(readJson(built, 'config.json').buildContext, { mode: 'preview', isPreview: true });
   // The types and the lint below read this one.
-  signInWith('clerk');
+  addSignIn('clerk');
   // What a person starts a resource from compiles, passes the lint and the formatter, and describes itself, as it is.
   const taskList = '/v1/task-lists/$listId';
   for (const [method, path] of [
@@ -466,20 +439,17 @@ export const logins = workosLogins({
   typecheck('--exactOptionalPropertyTypes');
   // The description that `nube gen` writes is the only thing it leaves for a person, and the lint says so.
   const scaffolds = globSync('routes/v1/{me,projects,task-lists}/**/*.ts', { cwd });
-  const linted = spawnSync('bun', ['lint', '-f', 'json', ...scaffolds], { cwd, encoding: 'utf-8' });
+  const linted = tryCommand(cwd, 'bun', ['lint', '-f', 'json', ...scaffolds]);
   const reports = JSON.parse(linted.stdout) as { messages: { ruleId: string }[] }[];
   assert.deepEqual(
     reports.flatMap(({ messages }) => messages.map(({ ruleId }) => ruleId)),
     scaffolds.map(() => 'nube/no-generated-description'),
   );
-  for (const file of scaffolds) {
-    const text = readFileSync(join(cwd, file), 'utf-8');
-    writeFileSync(
-      join(cwd, file),
-      text.replace('Write one sentence that tells callers what', 'Answers what'),
-    );
+  for (const file of scaffolds.map((name) => join(cwd, name))) {
+    const text = readFileSync(file, 'utf-8');
+    writeFileSync(file, text.replace('Write one sentence that tells callers what', 'Answers what'));
   }
-  execFileSync('bun', ['run', 'check'], { cwd, stdio: 'inherit' });
+  runCommand(cwd, 'bun', ['run', 'check']);
   checkGrowth(cwd);
 } finally {
   if (process.argv.includes('--keep')) {
